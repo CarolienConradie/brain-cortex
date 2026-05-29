@@ -1,0 +1,345 @@
+import React from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Alert,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuthStore } from '../store/authStore';
+import {
+  useProgressStore,
+  getLevelProgress,
+  ACHIEVEMENTS,
+  RARITY_COLORS,
+  AchievementId,
+} from '../store/progressStore';
+import {
+  Colors,
+  FontSize,
+  FontWeight,
+  Spacing,
+  Radius,
+  Shadow,
+} from '../constants/theme';
+import Card from '../components/Card';
+import ProgressBar from '../components/ProgressBar';
+
+const ACHIEVEMENT_ORDER: AchievementId[] = [
+  'first_workout',
+  'workouts_10',
+  'streak_3',
+  'streak_7',
+  'streak_30',
+  'accuracy_90',
+  'accuracy_100',
+  'speed_demon',
+  'xp_1000',
+  'xp_5000',
+  'level_5',
+  'level_10',
+];
+
+export default function ProfileScreen() {
+  const insets = useSafeAreaInsets();
+  const user = useAuthStore((s) => s.user);
+  const logout = useAuthStore((s) => s.logout);
+  const {
+    xp,
+    level,
+    brainScore,
+    streak,
+    recoveryShields,
+    totalExercisesCompleted,
+    bestAccuracy,
+    fastestAvgResponseTimeMs,
+    unlockedAchievements,
+  } = useProgressStore();
+
+  const levelProgress = getLevelProgress(xp);
+  const unlockedIds = new Set(unlockedAchievements.map((a) => a.id));
+
+  const handleLogout = () => {
+    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign Out', style: 'destructive', onPress: () => logout() },
+    ]);
+  };
+
+  return (
+    <ScrollView
+      style={styles.flex}
+      contentContainerStyle={[
+        styles.container,
+        { paddingTop: insets.top + Spacing.md, paddingBottom: insets.bottom + 100 },
+      ]}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Avatar & name */}
+      <View style={styles.profileHeader}>
+        <View style={styles.avatarCircle}>
+          <Text style={styles.avatarText}>
+            {user?.name?.charAt(0).toUpperCase() ?? 'U'}
+          </Text>
+        </View>
+        <Text style={styles.userName}>{user?.name ?? 'Trainer'}</Text>
+        <Text style={styles.userEmail}>{user?.email}</Text>
+        <View style={styles.levelBadge}>
+          <Text style={styles.levelText}>⭐ Level {level}</Text>
+        </View>
+        {recoveryShields > 0 && (
+          <View style={styles.shieldBadge}>
+            <Text style={styles.shieldText}>🛡️ {recoveryShields} streak shield{recoveryShields > 1 ? 's' : ''}</Text>
+          </View>
+        )}
+      </View>
+
+      {/* XP Progress */}
+      <Card variant="elevated" style={styles.xpCard}>
+        <View style={styles.xpRow}>
+          <Text style={styles.xpLabel}>Progress to Level {level + 1}</Text>
+          <Text style={styles.xpValue}>
+            {levelProgress.xpInLevel.toLocaleString()} / {levelProgress.xpNeeded.toLocaleString()} XP
+          </Text>
+        </View>
+        <View style={{ marginTop: Spacing.sm }}>
+          <ProgressBar
+            progress={levelProgress.progress}
+            color={Colors.accent}
+            trackColor={Colors.accentLight}
+            height={10}
+            animated
+            showPercent
+          />
+        </View>
+        <Text style={styles.xpTotal}>Total XP: {xp.toLocaleString()}</Text>
+      </Card>
+
+      {/* Stats grid */}
+      <View style={styles.statsGrid}>
+        <StatCard icon="🧠" label="Brain Score" value={`${brainScore}`} suffix="/100" />
+        <StatCard icon="🔥" label="Day Streak" value={`${streak}`} suffix=" days" />
+        <StatCard icon="💪" label="Exercises" value={`${totalExercisesCompleted}`} suffix=" done" />
+        <StatCard
+          icon="🎯"
+          label="Best Accuracy"
+          value={bestAccuracy > 0 ? `${Math.round(bestAccuracy * 100)}` : '—'}
+          suffix={bestAccuracy > 0 ? '%' : ''}
+        />
+        <StatCard icon="⭐" label="Level" value={`${level}`} suffix="" />
+        <StatCard
+          icon="⚡"
+          label="Fastest Avg"
+          value={fastestAvgResponseTimeMs > 0 ? `${(fastestAvgResponseTimeMs / 1000).toFixed(1)}` : '—'}
+          suffix={fastestAvgResponseTimeMs > 0 ? 's' : ''}
+        />
+      </View>
+
+      {/* Achievements */}
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>🏆 Achievements</Text>
+        <Text style={styles.sectionCount}>
+          {unlockedAchievements.length}/{ACHIEVEMENT_ORDER.length}
+        </Text>
+      </View>
+
+      <View style={styles.achievementsGrid}>
+        {ACHIEVEMENT_ORDER.map((id) => {
+          const meta = ACHIEVEMENTS[id];
+          const unlocked = unlockedIds.has(id);
+          const colors = RARITY_COLORS[meta.rarity];
+          return (
+            <View
+              key={id}
+              style={[
+                styles.achievementCard,
+                unlocked
+                  ? { backgroundColor: colors.bg, borderColor: colors.border }
+                  : styles.achievementCardLocked,
+              ]}
+            >
+              <Text style={[styles.achievementIcon, !unlocked && styles.iconLocked]}>
+                {unlocked ? meta.icon : '🔒'}
+              </Text>
+              <Text
+                style={[
+                  styles.achievementTitle,
+                  { color: unlocked ? colors.text : Colors.textMuted },
+                ]}
+                numberOfLines={2}
+              >
+                {meta.title}
+              </Text>
+              <Text style={styles.achievementDesc} numberOfLines={2}>
+                {meta.description}
+              </Text>
+              {unlocked && (
+                <View style={[styles.rarityBadge, { backgroundColor: colors.border }]}>
+                  <Text style={[styles.rarityText, { color: colors.text }]}>
+                    {meta.rarity.toUpperCase()}
+                  </Text>
+                </View>
+              )}
+            </View>
+          );
+        })}
+      </View>
+
+      {/* Sign out */}
+      <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.8}>
+        <Text style={styles.logoutText}>Sign Out</Text>
+      </TouchableOpacity>
+    </ScrollView>
+  );
+}
+
+function StatCard({
+  icon,
+  label,
+  value,
+  suffix,
+}: {
+  icon: string;
+  label: string;
+  value: string;
+  suffix: string;
+}) {
+  return (
+    <Card variant="elevated" style={statStyles.card} padding="md">
+      <Text style={statStyles.icon}>{icon}</Text>
+      <Text style={statStyles.value}>
+        {value}
+        <Text style={statStyles.suffix}>{suffix}</Text>
+      </Text>
+      <Text style={statStyles.label}>{label}</Text>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, backgroundColor: Colors.background },
+  container: { paddingHorizontal: Spacing.md },
+
+  profileHeader: {
+    alignItems: 'center',
+    marginBottom: Spacing.lg,
+    paddingTop: Spacing.md,
+    gap: 4,
+  },
+  avatarCircle: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.sm,
+    ...Shadow.md,
+  },
+  avatarText: { fontSize: FontSize.xxxl, fontWeight: FontWeight.extrabold, color: Colors.white },
+  userName: { fontSize: FontSize.xxl, fontWeight: FontWeight.extrabold, color: Colors.text, letterSpacing: -0.5 },
+  userEmail: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 2 },
+  levelBadge: {
+    marginTop: Spacing.sm,
+    backgroundColor: Colors.primaryLight,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: Radius.full,
+  },
+  levelText: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.primary },
+  shieldBadge: {
+    marginTop: 4,
+    backgroundColor: '#FFF4E0',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: Radius.full,
+  },
+  shieldText: { fontSize: FontSize.sm, fontWeight: FontWeight.medium, color: Colors.warning },
+
+  xpCard: { marginBottom: Spacing.md },
+  xpRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  xpLabel: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.text },
+  xpValue: { fontSize: FontSize.sm, fontWeight: FontWeight.medium, color: Colors.accent },
+  xpTotal: { fontSize: FontSize.xs, color: Colors.textMuted, marginTop: Spacing.sm, textAlign: 'right' },
+
+  statsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.sm,
+  },
+  sectionTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.semibold, color: Colors.text },
+  sectionCount: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.semibold,
+    color: Colors.primary,
+    backgroundColor: Colors.primaryLight,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: Radius.full,
+  },
+
+  achievementsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  achievementCard: {
+    width: '47.5%',
+    padding: Spacing.md,
+    borderRadius: Radius.md,
+    borderWidth: 1.5,
+    gap: 4,
+    alignItems: 'flex-start',
+  },
+  achievementCardLocked: {
+    backgroundColor: Colors.surfaceAlt,
+    borderColor: Colors.border,
+  },
+  achievementIcon: { fontSize: 26, marginBottom: 2 },
+  iconLocked: { opacity: 0.4 },
+  achievementTitle: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.bold,
+    lineHeight: 18,
+  },
+  achievementDesc: {
+    fontSize: FontSize.xs,
+    color: Colors.textMuted,
+    lineHeight: 16,
+  },
+  rarityBadge: {
+    marginTop: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: Radius.full,
+  },
+  rarityText: { fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 0.4 },
+
+  logoutBtn: {
+    backgroundColor: Colors.errorLight,
+    borderRadius: Radius.full,
+    paddingVertical: 16,
+    alignItems: 'center',
+    marginBottom: Spacing.lg,
+  },
+  logoutText: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.error },
+});
+
+const statStyles = StyleSheet.create({
+  card: { width: '47.5%', alignItems: 'center', gap: 4 },
+  icon: { fontSize: 24 },
+  value: { fontSize: FontSize.xxl, fontWeight: FontWeight.extrabold, color: Colors.text, marginTop: 4 },
+  suffix: { fontSize: FontSize.sm, fontWeight: FontWeight.regular, color: Colors.textSecondary },
+  label: { fontSize: FontSize.xs, color: Colors.textSecondary, fontWeight: FontWeight.medium },
+});
