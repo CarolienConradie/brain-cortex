@@ -1,0 +1,720 @@
+import React, { useMemo } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  useWindowDimensions,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  VictoryChart,
+  VictoryBar,
+  VictoryLine,
+  VictoryArea,
+  VictoryAxis,
+  VictoryScatter,
+} from 'victory-native';
+import { useProgressStore } from '../store/progressStore';
+import { useWorkoutStore } from '../store/workoutStore';
+import {
+  getLast7DayStats,
+  getAccuracyPoints,
+  getResponseTimePoints,
+  getScorePoints,
+  getCategoryBreakdown,
+  getWeekSummary,
+  deriveInsights,
+  DayStats,
+  CategoryStat,
+} from '../utils/analyticsHelpers';
+import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../constants/theme';
+import Card from '../components/Card';
+import ProgressBar from '../components/ProgressBar';
+
+// ─── Chart palette ────────────────────────────────────────────────────────────
+
+const CHART_COLORS = {
+  score:    Colors.primary,
+  accuracy: Colors.accent,
+  speed:    Colors.warning,
+  category: '#7C3AED',
+};
+
+// ─── Shared axis styles ───────────────────────────────────────────────────────
+
+const yAxisStyle = {
+  axis: { stroke: Colors.border, strokeWidth: 1 },
+  ticks: { stroke: 'transparent' },
+  tickLabels: { fontSize: 10, fill: Colors.textSecondary, padding: 6, fontFamily: 'System' },
+  grid: { stroke: Colors.border, strokeDasharray: '4,4', strokeWidth: 0.8 },
+};
+
+const xAxisStyle = {
+  axis: { stroke: Colors.border, strokeWidth: 1 },
+  ticks: { stroke: 'transparent' },
+  tickLabels: { fontSize: 10, fill: Colors.textSecondary, padding: 8, fontFamily: 'System' },
+  grid: { stroke: 'transparent' },
+};
+
+const CHART_PAD_BAR = { top: 12, bottom: 44, left: 52, right: 12 };
+const CHART_PAD_LINE = { top: 16, bottom: 44, left: 52, right: 16 };
+const CHART_H = 196;
+
+// ─── Main screen ─────────────────────────────────────────────────────────────
+
+export default function AnalyticsScreen() {
+  const insets = useSafeAreaInsets();
+  const { width: screenWidth } = useWindowDimensions();
+  const cw = screenWidth - Spacing.md * 2; // chart width = screen minus padding
+
+  const {
+    sessionHistory,
+    totalExercisesCompleted,
+    bestAccuracy,
+    fastestAvgResponseTimeMs,
+    brainScore,
+    streak,
+  } = useProgressStore();
+
+  const { workouts } = useWorkoutStore();
+
+  // ── Derived data (memoised) ─────────────────────────────────────────────────
+  const dayStats   = useMemo(() => getLast7DayStats(sessionHistory), [sessionHistory]);
+  const accPoints  = useMemo(() => getAccuracyPoints(sessionHistory),    [sessionHistory]);
+  const rspPoints  = useMemo(() => getResponseTimePoints(sessionHistory), [sessionHistory]);
+  const scrPoints  = useMemo(() => getScorePoints(sessionHistory),        [sessionHistory]);
+  const catStats   = useMemo(() => getCategoryBreakdown(workouts),        [workouts]);
+  const weekSum    = useMemo(() => getWeekSummary(sessionHistory),        [sessionHistory]);
+  const insights   = useMemo(
+    () => deriveInsights(sessionHistory, streak, bestAccuracy, fastestAvgResponseTimeMs),
+    [sessionHistory, streak, bestAccuracy, fastestAvgResponseTimeMs]
+  );
+
+  const allTimeAvgAcc =
+    sessionHistory.length > 0
+      ? sessionHistory.reduce((s, r) => s + r.accuracy, 0) / sessionHistory.length
+      : 0;
+  const allTimeAvgScore =
+    sessionHistory.length > 0
+      ? Math.round(sessionHistory.reduce((s, r) => s + r.totalScore, 0) / sessionHistory.length)
+      : 0;
+
+  const hasLinear = sessionHistory.length >= 2;
+  const hasAny    = sessionHistory.length >= 1;
+
+  // Bar chart domain max — at least 1 to avoid empty domain
+  const xpMax = Math.max(...dayStats.map((d) => d.xpEarned), 10);
+  const catMax = catStats.length > 0 ? Math.max(...catStats.map((c) => c.count), 1) : 1;
+
+  const barW = Math.max(14, Math.min(28, (cw - 64) / 8));
+
+  return (
+    <ScrollView
+      style={styles.flex}
+      contentContainerStyle={[
+        styles.container,
+        { paddingTop: insets.top + Spacing.md, paddingBottom: insets.bottom + 100 },
+      ]}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* ── Header ─────────────────────────────────────────────────────────── */}
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.headerTitle}>Analytics</Text>
+          <Text style={styles.headerSub}>Your brain performance</Text>
+        </View>
+        <View style={styles.brainScorePill}>
+          <Text style={styles.brainScorePillLabel}>🧠</Text>
+          <Text style={styles.brainScorePillValue}>{brainScore}</Text>
+        </View>
+      </View>
+
+      {/* ── Quick summary cards ─────────────────────────────────────────────── */}
+      <View style={styles.summaryGrid}>
+        <SummaryCard
+          icon="🏋️"
+          label="Sessions"
+          value={totalExercisesCompleted.toString()}
+          color={Colors.primaryLight}
+          textColor={Colors.primary}
+        />
+        <SummaryCard
+          icon="🎯"
+          label="Avg Accuracy"
+          value={allTimeAvgAcc > 0 ? `${Math.round(allTimeAvgAcc * 100)}%` : '—'}
+          color={Colors.accentLight}
+          textColor={Colors.accent}
+        />
+        <SummaryCard
+          icon="⚡"
+          label="Avg Score"
+          value={allTimeAvgScore > 0 ? allTimeAvgScore.toLocaleString() : '—'}
+          color="#FFF4E0"
+          textColor={Colors.warning}
+        />
+        <SummaryCard
+          icon="⏱"
+          label="Best Time"
+          value={fastestAvgResponseTimeMs > 0 ? `${(fastestAvgResponseTimeMs / 1000).toFixed(1)}s` : '—'}
+          color="#F3E8FF"
+          textColor="#7C3AED"
+        />
+      </View>
+
+      {/* ── This week card ──────────────────────────────────────────────────── */}
+      <Card variant="elevated" style={styles.weekCard}>
+        <View style={styles.weekHeader}>
+          <Text style={styles.weekTitle}>This Week</Text>
+          <Text style={styles.weekRange}>Last 7 days</Text>
+        </View>
+        <View style={styles.weekStats}>
+          <WeekStat value={weekSum.totalSessions.toString()} label="Sessions" />
+          <WeekDivider />
+          <WeekStat value={weekSum.totalXP.toLocaleString()} label="XP Earned" />
+          <WeekDivider />
+          <WeekStat
+            value={weekSum.avgAccuracy > 0 ? `${Math.round(weekSum.avgAccuracy * 100)}%` : '—'}
+            label="Avg Accuracy"
+          />
+          <WeekDivider />
+          <WeekStat value={`${weekSum.activeDays}/7`} label="Active Days" />
+        </View>
+
+        {/* 7-day activity dots */}
+        <View style={styles.activityRow}>
+          {dayStats.map((day, i) => (
+            <ActivityDot key={i} day={day} />
+          ))}
+        </View>
+      </Card>
+
+      {/* ── XP per day — bar chart ──────────────────────────────────────────── */}
+      <ChartCard
+        title="XP Earned — Last 7 Days"
+        subtitle="Points awarded per day including streak bonus"
+        color={CHART_COLORS.score}
+      >
+        <VictoryChart
+          width={cw}
+          height={CHART_H}
+          padding={CHART_PAD_BAR}
+          domain={{ x: [0.5, 7.5], y: [0, xpMax * 1.3] }}
+        >
+          <VictoryAxis
+            tickValues={[1, 2, 3, 4, 5, 6, 7]}
+            tickFormat={(t: number) => dayStats[t - 1]?.label ?? ''}
+            style={xAxisStyle}
+          />
+          <VictoryAxis
+            dependentAxis
+            tickFormat={(t: number) => (t === 0 ? '0' : `${t}`)}
+            style={yAxisStyle}
+            tickCount={5}
+          />
+          <VictoryBar
+            data={dayStats.map((d, i) => ({ x: i + 1, y: d.xpEarned }))}
+            style={{ data: { fill: CHART_COLORS.score } }}
+            cornerRadius={{ top: 5 } as any}
+            barWidth={barW}
+          />
+        </VictoryChart>
+      </ChartCard>
+
+      {/* ── Score per session — line + area ─────────────────────────────────── */}
+      <ChartCard
+        title="Score Trend"
+        subtitle={hasLinear ? `Last ${scrPoints.length} sessions` : 'Play at least 2 sessions to see the trend'}
+        color={CHART_COLORS.score}
+        empty={!hasLinear}
+        emptyText="Play 2+ sessions to unlock the score trend"
+      >
+        {hasLinear && (
+          <VictoryChart
+            width={cw}
+            height={CHART_H}
+            padding={CHART_PAD_LINE}
+          >
+            <VictoryAxis
+              tickFormat={(t: number) => `#${t}`}
+              style={xAxisStyle}
+            />
+            <VictoryAxis
+              dependentAxis
+              tickFormat={(t: number) => (t >= 1000 ? `${(t / 1000).toFixed(1)}k` : `${t}`)}
+              style={yAxisStyle}
+              tickCount={5}
+            />
+            <VictoryArea
+              data={scrPoints}
+              style={{
+                data: { fill: `${CHART_COLORS.score}18`, stroke: CHART_COLORS.score, strokeWidth: 2.5 },
+              }}
+              interpolation="catmullRom"
+            />
+            <VictoryScatter
+              data={scrPoints}
+              size={4}
+              style={{ data: { fill: Colors.surface, stroke: CHART_COLORS.score, strokeWidth: 2 } }}
+            />
+          </VictoryChart>
+        )}
+      </ChartCard>
+
+      {/* ── Accuracy trend ─────────────────────────────────────────────────── */}
+      <ChartCard
+        title="Accuracy Trend"
+        subtitle={hasLinear ? `Last ${accPoints.length} sessions` : 'Play at least 2 sessions to see the trend'}
+        color={CHART_COLORS.accuracy}
+        badge="% correct"
+        badgeColor={CHART_COLORS.accuracy}
+        empty={!hasLinear}
+        emptyText="Play 2+ sessions to unlock accuracy tracking"
+      >
+        {hasLinear && (
+          <VictoryChart
+            width={cw}
+            height={CHART_H}
+            padding={CHART_PAD_LINE}
+            domain={{ y: [0, 100] }}
+          >
+            <VictoryAxis
+              tickFormat={(t: number) => `#${t}`}
+              style={xAxisStyle}
+            />
+            <VictoryAxis
+              dependentAxis
+              tickFormat={(t: number) => `${t}%`}
+              style={yAxisStyle}
+              tickCount={5}
+            />
+            <VictoryArea
+              data={accPoints}
+              style={{
+                data: { fill: `${CHART_COLORS.accuracy}18`, stroke: CHART_COLORS.accuracy, strokeWidth: 2.5 },
+              }}
+              interpolation="catmullRom"
+            />
+            <VictoryScatter
+              data={accPoints}
+              size={4}
+              style={{ data: { fill: Colors.surface, stroke: CHART_COLORS.accuracy, strokeWidth: 2 } }}
+            />
+          </VictoryChart>
+        )}
+      </ChartCard>
+
+      {/* ── Response time ──────────────────────────────────────────────────── */}
+      <ChartCard
+        title="Response Time"
+        subtitle={hasLinear ? `Last ${rspPoints.length} sessions` : 'Play at least 2 sessions to see the trend'}
+        color={CHART_COLORS.speed}
+        badge="Lower is better"
+        badgeColor={CHART_COLORS.speed}
+        empty={!hasLinear}
+        emptyText="Play 2+ sessions to unlock response time tracking"
+      >
+        {hasLinear && (
+          <VictoryChart
+            width={cw}
+            height={CHART_H}
+            padding={CHART_PAD_LINE}
+          >
+            <VictoryAxis
+              tickFormat={(t: number) => `#${t}`}
+              style={xAxisStyle}
+            />
+            <VictoryAxis
+              dependentAxis
+              tickFormat={(t: number) => `${t}s`}
+              style={yAxisStyle}
+              tickCount={5}
+            />
+            <VictoryLine
+              data={rspPoints}
+              style={{ data: { stroke: CHART_COLORS.speed, strokeWidth: 2.5 } }}
+              interpolation="catmullRom"
+            />
+            <VictoryScatter
+              data={rspPoints}
+              size={4}
+              style={{ data: { fill: Colors.surface, stroke: CHART_COLORS.speed, strokeWidth: 2 } }}
+            />
+          </VictoryChart>
+        )}
+      </ChartCard>
+
+      {/* ── Category breakdown ─────────────────────────────────────────────── */}
+      <ChartCard
+        title="Exercises by Category"
+        subtitle="All-time completions per category"
+        color={CHART_COLORS.category}
+        empty={catStats.length === 0}
+        emptyText="Complete exercises to see your category breakdown"
+      >
+        {catStats.length > 0 && (
+          <VictoryChart
+            width={cw}
+            height={Math.max(CHART_H, catStats.length * 52 + 60)}
+            padding={{ top: 12, bottom: 44, left: 90, right: 16 }}
+            domain={{ y: [0, catMax * 1.3] }}
+            domainPadding={{ x: 24 }}
+          >
+            <VictoryAxis style={xAxisStyle} />
+            <VictoryAxis
+              dependentAxis
+              tickFormat={(t: number) => (Number.isInteger(t) ? `${t}` : '')}
+              style={yAxisStyle}
+              tickCount={Math.min(catMax + 1, 6)}
+            />
+            <VictoryBar
+              horizontal
+              data={catStats.map((c, i) => ({ x: c.label, y: c.count }))}
+              style={{ data: { fill: CHART_COLORS.category } }}
+              cornerRadius={{ top: 5 } as any}
+              barWidth={20}
+            />
+          </VictoryChart>
+        )}
+      </ChartCard>
+
+      {/* ── Insights ───────────────────────────────────────────────────────── */}
+      {insights.length > 0 && (
+        <View style={styles.insightsSection}>
+          <Text style={styles.sectionTitle}>Insights</Text>
+          {insights.map((ins, i) => (
+            <View
+              key={i}
+              style={[
+                styles.insightRow,
+                { backgroundColor: ins.positive ? Colors.successLight : Colors.warningLight },
+              ]}
+            >
+              <Text style={styles.insightIcon}>{ins.icon}</Text>
+              <Text style={[styles.insightText, { color: ins.positive ? Colors.success : Colors.warning }]}>
+                {ins.text}
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {/* ── All-time bests ─────────────────────────────────────────────────── */}
+      {hasAny && (
+        <Card variant="elevated" style={styles.bestsCard}>
+          <Text style={styles.sectionTitle}>All-Time Bests</Text>
+          <View style={styles.bestsGrid}>
+            <BestStat icon="🎯" label="Best Accuracy" value={`${Math.round(bestAccuracy * 100)}%`} />
+            <BestStat
+              icon="⏱"
+              label="Fastest Response"
+              value={fastestAvgResponseTimeMs > 0 ? `${(fastestAvgResponseTimeMs / 1000).toFixed(1)}s` : '—'}
+            />
+            <BestStat
+              icon="🔥"
+              label="Best Streak"
+              value={streak > 0 ? `${streak} days` : '—'}
+            />
+            <BestStat
+              icon="⚡"
+              label="Best Session Score"
+              value={
+                sessionHistory.length > 0
+                  ? Math.max(...sessionHistory.map((r) => r.totalScore)).toLocaleString()
+                  : '—'
+              }
+            />
+          </View>
+        </Card>
+      )}
+
+      {/* ── Empty state banner when brand new ─────────────────────────────── */}
+      {!hasAny && (
+        <View style={styles.emptyBanner}>
+          <Text style={styles.emptyEmoji}>🧠</Text>
+          <Text style={styles.emptyTitle}>No data yet</Text>
+          <Text style={styles.emptyBody}>
+            Complete your first workout on the Home tab and come back to track your performance.
+          </Text>
+        </View>
+      )}
+    </ScrollView>
+  );
+}
+
+// ─── Sub-components ───────────────────────────────────────────────────────────
+
+function SummaryCard({
+  icon, label, value, color, textColor,
+}: { icon: string; label: string; value: string; color: string; textColor: string }) {
+  return (
+    <View style={[styles.summaryCard, { backgroundColor: color }]}>
+      <Text style={styles.summaryIcon}>{icon}</Text>
+      <Text style={[styles.summaryValue, { color: textColor }]}>{value}</Text>
+      <Text style={styles.summaryLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function WeekStat({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={styles.weekStat}>
+      <Text style={styles.weekStatValue}>{value}</Text>
+      <Text style={styles.weekStatLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function WeekDivider() {
+  return <View style={styles.weekDivider} />;
+}
+
+function ActivityDot({ day }: { day: DayStats }) {
+  const active = day.sessions > 0;
+  return (
+    <View style={styles.activityDayWrap}>
+      <View
+        style={[
+          styles.activityDot,
+          active ? styles.activityDotActive : styles.activityDotInactive,
+        ]}
+      >
+        {active && <Text style={styles.activityDotCount}>{day.sessions}</Text>}
+      </View>
+      <Text style={styles.activityDayLabel}>{day.label}</Text>
+    </View>
+  );
+}
+
+function ChartCard({
+  title,
+  subtitle,
+  color,
+  badge,
+  badgeColor,
+  empty = false,
+  emptyText,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  color: string;
+  badge?: string;
+  badgeColor?: string;
+  empty?: boolean;
+  emptyText?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <Card variant="elevated" style={styles.chartCard} padding="none">
+      {/* Colour accent strip */}
+      <View style={[styles.chartAccent, { backgroundColor: color }]} />
+      <View style={styles.chartInner}>
+        <View style={styles.chartHeader}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.chartTitle}>{title}</Text>
+            {subtitle && <Text style={styles.chartSubtitle}>{subtitle}</Text>}
+          </View>
+          {badge && (
+            <View style={[styles.chartBadge, { backgroundColor: `${badgeColor ?? color}18` }]}>
+              <Text style={[styles.chartBadgeText, { color: badgeColor ?? color }]}>{badge}</Text>
+            </View>
+          )}
+        </View>
+        {empty ? (
+          <View style={styles.chartEmpty}>
+            <Text style={styles.chartEmptyText}>{emptyText}</Text>
+          </View>
+        ) : (
+          children
+        )}
+      </View>
+    </Card>
+  );
+}
+
+function BestStat({ icon, label, value }: { icon: string; label: string; value: string }) {
+  return (
+    <View style={styles.bestStatItem}>
+      <Text style={styles.bestStatIcon}>{icon}</Text>
+      <Text style={styles.bestStatValue}>{value}</Text>
+      <Text style={styles.bestStatLabel}>{label}</Text>
+    </View>
+  );
+}
+
+// ─── Styles ───────────────────────────────────────────────────────────────────
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, backgroundColor: Colors.background },
+  container: { paddingHorizontal: Spacing.md },
+
+  // Header
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.lg,
+  },
+  headerTitle: { fontSize: FontSize.xxl, fontWeight: FontWeight.extrabold, color: Colors.text },
+  headerSub: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 2 },
+  brainScorePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: Colors.primaryLight,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: Radius.full,
+  },
+  brainScorePillLabel: { fontSize: 16 },
+  brainScorePillValue: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold, color: Colors.primary },
+
+  // Summary grid
+  summaryGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  summaryCard: {
+    width: '47.5%',
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    alignItems: 'center',
+    gap: 4,
+  },
+  summaryIcon: { fontSize: 22 },
+  summaryValue: { fontSize: FontSize.xl, fontWeight: FontWeight.extrabold, marginTop: 2 },
+  summaryLabel: { fontSize: FontSize.xs, color: Colors.textSecondary, fontWeight: FontWeight.medium },
+
+  // This week card
+  weekCard: { marginBottom: Spacing.md },
+  weekHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.md,
+  },
+  weekTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.semibold, color: Colors.text },
+  weekRange: { fontSize: FontSize.sm, color: Colors.textSecondary },
+  weekStats: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.md,
+  },
+  weekStat: { flex: 1, alignItems: 'center' },
+  weekStatValue: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold, color: Colors.text },
+  weekStatLabel: { fontSize: FontSize.xs, color: Colors.textSecondary, marginTop: 2, textAlign: 'center' },
+  weekDivider: { width: 1, height: 32, backgroundColor: Colors.border },
+
+  // Activity strip
+  activityRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingTop: Spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+  },
+  activityDayWrap: { alignItems: 'center', gap: 4 },
+  activityDot: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activityDotActive: { backgroundColor: Colors.primary },
+  activityDotInactive: { backgroundColor: Colors.surfaceAlt },
+  activityDotCount: { fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white },
+  activityDayLabel: { fontSize: 10, color: Colors.textSecondary, fontWeight: FontWeight.medium },
+
+  // Chart cards
+  chartCard: { marginBottom: Spacing.md, overflow: 'hidden' },
+  chartAccent: { height: 3, width: '100%' },
+  chartInner: { padding: Spacing.md },
+  chartHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.sm,
+    gap: Spacing.sm,
+  },
+  chartTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.semibold, color: Colors.text },
+  chartSubtitle: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 2 },
+  chartBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: Radius.full,
+    alignSelf: 'flex-start',
+  },
+  chartBadgeText: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
+  chartEmpty: {
+    height: 100,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.md,
+  },
+  chartEmptyText: {
+    fontSize: FontSize.sm,
+    color: Colors.textMuted,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+
+  // Insights
+  insightsSection: { marginBottom: Spacing.md },
+  sectionTitle: {
+    fontSize: FontSize.lg,
+    fontWeight: FontWeight.semibold,
+    color: Colors.text,
+    marginBottom: Spacing.sm,
+  },
+  insightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: Radius.md,
+    marginBottom: Spacing.sm,
+  },
+  insightIcon: { fontSize: 20 },
+  insightText: { flex: 1, fontSize: FontSize.sm, fontWeight: FontWeight.medium, lineHeight: 20 },
+
+  // All-time bests
+  bestsCard: { marginBottom: Spacing.md },
+  bestsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginTop: Spacing.xs,
+  },
+  bestStatItem: {
+    width: '47.5%',
+    backgroundColor: Colors.surfaceAlt,
+    borderRadius: Radius.md,
+    padding: Spacing.md,
+    alignItems: 'center',
+    gap: 4,
+  },
+  bestStatIcon: { fontSize: 22 },
+  bestStatValue: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold, color: Colors.text },
+  bestStatLabel: { fontSize: FontSize.xs, color: Colors.textSecondary, textAlign: 'center' },
+
+  // Empty banner
+  emptyBanner: {
+    alignItems: 'center',
+    paddingVertical: Spacing.xxl,
+    paddingHorizontal: Spacing.xl,
+    gap: Spacing.sm,
+  },
+  emptyEmoji: { fontSize: 56 },
+  emptyTitle: { fontSize: FontSize.xl, fontWeight: FontWeight.extrabold, color: Colors.text },
+  emptyBody: {
+    fontSize: FontSize.md,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+});

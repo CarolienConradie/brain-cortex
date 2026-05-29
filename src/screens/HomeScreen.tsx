@@ -1,0 +1,444 @@
+import React, { useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useAuthStore } from '../store/authStore';
+import { useWorkoutStore } from '../store/workoutStore';
+import { useProgressStore, getLevelProgress, ACHIEVEMENTS, RARITY_COLORS } from '../store/progressStore';
+import { RootStackParamList } from '../types';
+import { AssignedExercise } from '../types/workout';
+import {
+  Colors,
+  FontSize,
+  FontWeight,
+  Spacing,
+  Radius,
+  Shadow,
+} from '../constants/theme';
+import Card from '../components/Card';
+import ProgressBar from '../components/ProgressBar';
+import { getCategoryColor } from '../utils/workoutScheduler';
+
+type Nav = NativeStackNavigationProp<RootStackParamList>;
+
+export default function HomeScreen() {
+  const insets = useSafeAreaInsets();
+  const navigation = useNavigation<Nav>();
+  const user = useAuthStore((s) => s.user);
+  const getTodaysWorkout = useWorkoutStore((s) => s.getTodaysWorkout);
+  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, adaptiveDifficulty, checkAndUpdateStreak } =
+    useProgressStore();
+
+  useEffect(() => {
+    checkAndUpdateStreak();
+  }, []);
+
+  const workout = getTodaysWorkout(adaptiveDifficulty);
+  const completedCount = workout.exercises.filter((e) => e.completed).length;
+  const totalCount = workout.exercises.length;
+  const allDone = completedCount === totalCount;
+  const xpTotal = workout.exercises.reduce((sum, e) => sum + e.xpReward, 0);
+  const levelProgress = getLevelProgress(xp);
+
+  // Last 3 achievements for preview strip
+  const recentAchievements = [...unlockedAchievements]
+    .sort((a, b) => (a.unlockedAt > b.unlockedAt ? -1 : 1))
+    .slice(0, 3);
+
+  const greeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  };
+
+  const handleStartExercise = (ex: AssignedExercise) => {
+    if (ex.completed) return;
+    navigation.navigate('ExerciseGame', {
+      difficulty: ex.difficulty,
+      exerciseType: ex.exerciseType,
+      workoutDate: workout.date,
+      workoutExerciseId: ex.id,
+    });
+  };
+
+  return (
+    <ScrollView
+      style={styles.flex}
+      contentContainerStyle={[
+        styles.container,
+        { paddingTop: insets.top + Spacing.md, paddingBottom: insets.bottom + 100 },
+      ]}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Greeting */}
+      <View style={styles.greetingRow}>
+        <View>
+          <Text style={styles.greeting}>{greeting()},</Text>
+          <Text style={styles.name}>{user?.name?.split(' ')[0] ?? 'Trainer'} 👋</Text>
+        </View>
+        <View style={styles.levelPill}>
+          <Text style={styles.levelPillText}>⭐ Lv.{level}</Text>
+        </View>
+      </View>
+
+      {/* Stats row */}
+      <View style={styles.statsRow}>
+        <StatCard icon="🧠" value={`${brainScore}`} label="Brain Score" color={Colors.primaryLight} textColor={Colors.primary} />
+        <StatCard icon="🔥" value={`${streak}`} label="Day Streak" color="#FFF4E0" textColor={Colors.warning} />
+        <StatCard icon="⚡" value={`${xpEarnedToday}`} label="XP Today" color={Colors.accentLight} textColor={Colors.accent} />
+      </View>
+
+      {/* Daily Workout banner */}
+      {allDone ? (
+        <WorkoutCompleteBanner totalXp={xpTotal} exerciseCount={totalCount} />
+      ) : (
+        <WorkoutProgressBanner
+          completed={completedCount}
+          total={totalCount}
+          xpTotal={xpTotal}
+          onStartNext={() => {
+            const next = workout.exercises.find((e) => !e.completed);
+            if (next) handleStartExercise(next);
+          }}
+        />
+      )}
+
+      {/* XP / Level progress */}
+      <Card variant="elevated" style={styles.sectionCard}>
+        <View style={styles.cardHeader}>
+          <View>
+            <Text style={styles.cardTitle}>Level {level}</Text>
+            <Text style={styles.cardSubtitle}>
+              {levelProgress.xpInLevel.toLocaleString()} / {levelProgress.xpNeeded.toLocaleString()} XP to Level {level + 1}
+            </Text>
+          </View>
+          <View style={styles.xpBadge}>
+            <Text style={styles.xpBadgeText}>⚡ {xp.toLocaleString()} XP</Text>
+          </View>
+        </View>
+        <View style={{ marginTop: Spacing.md }}>
+          <ProgressBar
+            progress={levelProgress.progress}
+            color={Colors.primary}
+            trackColor={Colors.primaryLight}
+            height={10}
+            showPercent
+            animated
+          />
+        </View>
+      </Card>
+
+      {/* Today's Workout list */}
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>Today's Workout</Text>
+        <Text style={styles.sectionCount}>{completedCount}/{totalCount}</Text>
+      </View>
+
+      {workout.exercises.map((exercise) => (
+        <ExerciseItem
+          key={exercise.id}
+          exercise={exercise}
+          onPress={() => handleStartExercise(exercise)}
+        />
+      ))}
+
+      {/* Achievement preview */}
+      {recentAchievements.length > 0 && (
+        <>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Recent Achievements</Text>
+            <Text style={styles.sectionCountAlt}>{unlockedAchievements.length} unlocked</Text>
+          </View>
+          <View style={styles.achievementStrip}>
+            {recentAchievements.map(({ id }) => {
+              const meta = ACHIEVEMENTS[id];
+              const colors = RARITY_COLORS[meta.rarity];
+              return (
+                <View
+                  key={id}
+                  style={[styles.achievementChip, { backgroundColor: colors.bg, borderColor: colors.border }]}
+                >
+                  <Text style={styles.achievementChipIcon}>{meta.icon}</Text>
+                  <Text style={[styles.achievementChipTitle, { color: colors.text }]}>{meta.title}</Text>
+                </View>
+              );
+            })}
+          </View>
+        </>
+      )}
+    </ScrollView>
+  );
+}
+
+// ─── Sub-components ──────────────────────────────────────────────────────────
+
+function WorkoutProgressBanner({
+  completed,
+  total,
+  xpTotal,
+  onStartNext,
+}: {
+  completed: number;
+  total: number;
+  xpTotal: number;
+  onStartNext: () => void;
+}) {
+  const progress = total > 0 ? completed / total : 0;
+  return (
+    <TouchableOpacity style={styles.workoutBanner} activeOpacity={0.85} onPress={onStartNext}>
+      <View style={styles.workoutBannerLeft}>
+        <Text style={styles.workoutBannerTitle}>
+          {completed === 0 ? "Start Today's Workout" : 'Continue Workout'}
+        </Text>
+        <Text style={styles.workoutBannerSub}>
+          {completed === 0
+            ? `${total} exercises · ${xpTotal} XP available`
+            : `${completed}/${total} done · ${xpTotal} XP available`}
+        </Text>
+        <View style={styles.workoutProgressTrack}>
+          <View style={[styles.workoutProgressFill, { width: `${Math.round(progress * 100)}%` }]} />
+        </View>
+      </View>
+      <View style={styles.workoutBannerBtn}>
+        <Text style={styles.workoutBannerBtnText}>▶</Text>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+function WorkoutCompleteBanner({ totalXp, exerciseCount }: { totalXp: number; exerciseCount: number }) {
+  return (
+    <View style={styles.completeBanner}>
+      <Text style={styles.completeEmoji}>🎉</Text>
+      <View style={styles.completeBannerText}>
+        <Text style={styles.completeBannerTitle}>Workout Complete!</Text>
+        <Text style={styles.completeBannerSub}>{exerciseCount} exercises · +{totalXp} XP earned</Text>
+      </View>
+      <View style={styles.completeCheck}>
+        <Text style={{ fontSize: 18, color: Colors.success }}>✓</Text>
+      </View>
+    </View>
+  );
+}
+
+function ExerciseItem({
+  exercise,
+  onPress,
+}: {
+  exercise: AssignedExercise;
+  onPress: () => void;
+}) {
+  const catColor = getCategoryColor(exercise.category);
+  return (
+    <TouchableOpacity activeOpacity={exercise.completed ? 1 : 0.8} onPress={onPress} disabled={exercise.completed}>
+      <Card variant="default" style={styles.exerciseCard} padding="md">
+        <View style={styles.exerciseRow}>
+          <View style={[styles.exerciseIconWrap, { backgroundColor: `${catColor}18` }]}>
+            <Text style={{ fontSize: 22 }}>{exercise.icon}</Text>
+          </View>
+          <View style={styles.exerciseInfo}>
+            <View style={styles.exerciseTopRow}>
+              <Text style={[styles.exerciseName, exercise.completed && styles.exerciseNameDone]}>
+                {exercise.title}
+              </Text>
+              <DifficultyPill difficulty={exercise.difficulty} />
+            </View>
+            <Text style={styles.exerciseMeta}>{exercise.durationMinutes} min · +{exercise.xpReward} XP</Text>
+          </View>
+          <View style={[styles.exerciseStatus, exercise.completed && styles.exerciseStatusDone]}>
+            <Text style={{ fontSize: 14, color: exercise.completed ? Colors.success : Colors.primary }}>
+              {exercise.completed ? '✓' : '▶'}
+            </Text>
+          </View>
+        </View>
+        {exercise.completed && exercise.score !== undefined && (
+          <View style={styles.scoreRow}>
+            <Text style={styles.scoreLabel}>Score: </Text>
+            <Text style={styles.scoreValue}>{exercise.score.toLocaleString()} pts</Text>
+          </View>
+        )}
+      </Card>
+    </TouchableOpacity>
+  );
+}
+
+function DifficultyPill({ difficulty }: { difficulty: string }) {
+  const color =
+    difficulty === 'easy' ? Colors.success : difficulty === 'medium' ? Colors.warning : Colors.error;
+  return (
+    <View style={[styles.difficultyPill, { backgroundColor: `${color}18` }]}>
+      <Text style={[styles.difficultyPillText, { color }]}>{difficulty.toUpperCase()}</Text>
+    </View>
+  );
+}
+
+function StatCard({
+  icon, value, label, color, textColor,
+}: { icon: string; value: string; label: string; color: string; textColor: string }) {
+  return (
+    <View style={[styles.statCard, { backgroundColor: color }]}>
+      <Text style={{ fontSize: 20 }}>{icon}</Text>
+      <Text style={[styles.statValue, { color: textColor }]}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
+// ─── Styles ──────────────────────────────────────────────────────────────────
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, backgroundColor: Colors.background },
+  container: { paddingHorizontal: Spacing.md },
+
+  greetingRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.lg,
+  },
+  greeting: { fontSize: FontSize.md, color: Colors.textSecondary },
+  name: { fontSize: FontSize.xxl, fontWeight: FontWeight.extrabold, color: Colors.text, marginTop: 2 },
+  levelPill: {
+    backgroundColor: Colors.primaryLight,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: Radius.full,
+  },
+  levelPillText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.primary },
+
+  statsRow: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md },
+  statCard: { flex: 1, padding: Spacing.md, borderRadius: Radius.lg, alignItems: 'center', gap: 4 },
+  statValue: { fontSize: FontSize.xl, fontWeight: FontWeight.extrabold, marginTop: 2 },
+  statLabel: { fontSize: FontSize.xs, color: Colors.textSecondary, fontWeight: FontWeight.medium, textAlign: 'center' },
+
+  workoutBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+    ...Shadow.md,
+  },
+  workoutBannerLeft: { flex: 1, marginRight: Spacing.sm },
+  workoutBannerTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold, color: Colors.white },
+  workoutBannerSub: { fontSize: FontSize.sm, color: 'rgba(255,255,255,0.75)', marginTop: 2, marginBottom: Spacing.sm },
+  workoutProgressTrack: { height: 4, backgroundColor: 'rgba(255,255,255,0.3)', borderRadius: 2, overflow: 'hidden' },
+  workoutProgressFill: { height: 4, backgroundColor: Colors.white, borderRadius: 2 },
+  workoutBannerBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  workoutBannerBtnText: { fontSize: 18, color: Colors.white },
+
+  completeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.successLight,
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+    borderWidth: 1.5,
+    borderColor: `${Colors.success}40`,
+    gap: Spacing.sm,
+  },
+  completeEmoji: { fontSize: 28 },
+  completeBannerText: { flex: 1 },
+  completeBannerTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold, color: Colors.success },
+  completeBannerSub: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 2 },
+  completeCheck: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Colors.successLight,
+    borderWidth: 2,
+    borderColor: Colors.success,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  sectionCard: { marginBottom: Spacing.md },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  cardTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.semibold, color: Colors.text },
+  cardSubtitle: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 2 },
+  xpBadge: { backgroundColor: Colors.primaryLight, paddingHorizontal: 10, paddingVertical: 5, borderRadius: Radius.full },
+  xpBadgeText: { fontSize: FontSize.xs, fontWeight: FontWeight.bold, color: Colors.primary },
+
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.sm,
+    marginTop: Spacing.sm,
+  },
+  sectionTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.semibold, color: Colors.text },
+  sectionCount: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.semibold,
+    color: Colors.primary,
+    backgroundColor: Colors.primaryLight,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: Radius.full,
+  },
+  sectionCountAlt: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.medium,
+    color: Colors.textSecondary,
+  },
+
+  exerciseCard: { marginBottom: Spacing.sm },
+  exerciseRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  exerciseIconWrap: { width: 48, height: 48, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
+  exerciseInfo: { flex: 1 },
+  exerciseTopRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, flexWrap: 'wrap' },
+  exerciseName: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.text },
+  exerciseNameDone: { color: Colors.textMuted, textDecorationLine: 'line-through' },
+  exerciseMeta: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 2 },
+  exerciseStatus: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: Colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exerciseStatusDone: { backgroundColor: Colors.successLight },
+  scoreRow: {
+    flexDirection: 'row',
+    marginTop: Spacing.sm,
+    paddingTop: Spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+  },
+  scoreLabel: { fontSize: FontSize.sm, color: Colors.textSecondary },
+  scoreValue: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.primary },
+  difficultyPill: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: Radius.full },
+  difficultyPillText: { fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.4 },
+
+  achievementStrip: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.md },
+  achievementChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: Radius.full,
+    borderWidth: 1.5,
+  },
+  achievementChipIcon: { fontSize: 16 },
+  achievementChipTitle: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
+});

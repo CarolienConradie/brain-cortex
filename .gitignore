@@ -30,8 +30,16 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
+# local env files — keep the .example template committed
+.env
+.env.*
 .env*.local
+!.env.example
+
+# Firebase native config (contains API keys — add your own)
+google-services.json
+GoogleService-Info.plist
+firebase-adminsdk*.json
 
 # typescript
 *.tsbuildinfo

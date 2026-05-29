@@ -1,0 +1,599 @@
+import React, { useRef, useEffect, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Animated,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../../types';
+import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../constants/theme';
+import { gradeSession } from '../../utils/scoringEngine';
+import {
+  useProgressStore,
+  getLevelProgress,
+  ACHIEVEMENTS,
+  RARITY_COLORS,
+  AchievementId,
+} from '../../store/progressStore';
+import Card from '../../components/Card';
+import ProgressBar from '../../components/ProgressBar';
+import PrimaryButton from '../../components/PrimaryButton';
+
+type Props = NativeStackScreenProps<RootStackParamList, 'Results'>;
+
+const GRADE_META: Record<string, { color: string; bg: string; label: string }> = {
+  S: { color: '#7C3AED', bg: '#F3E8FF', label: 'Perfect!' },
+  A: { color: Colors.success,  bg: Colors.successLight, label: 'Excellent!' },
+  B: { color: Colors.primary,  bg: Colors.primaryLight, label: 'Great work!' },
+  C: { color: Colors.warning,  bg: Colors.warningLight, label: 'Keep going!' },
+  D: { color: Colors.error,    bg: Colors.errorLight,   label: 'Keep practising' },
+};
+
+function formatMs(ms: number): string {
+  if (ms < 1000) return `${ms}ms`;
+  return `${(ms / 1000).toFixed(1)}s`;
+}
+
+function formatDuration(ms: number): string {
+  const s = Math.floor(ms / 1000);
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return m > 0 ? `${m}m ${rem}s` : `${rem}s`;
+}
+
+export default function ResultsScreen({ navigation, route }: Props) {
+  const insets = useSafeAreaInsets();
+  const { sessionResult, workoutDate, workoutExerciseId } = route.params;
+  const {
+    totalScore,
+    accuracy,
+    avgResponseTimeMs,
+    totalDurationMs,
+    xpEarned,
+    difficulty,
+    questions,
+    exerciseType,
+  } = sessionResult;
+
+  // Read gamification outcomes that were set by recordExercise in finishGame
+  const {
+    pendingLevelUps,
+    pendingAchievements,
+    pendingDifficultyChange,
+    level: currentLevel,
+    xp,
+    clearPending,
+  } = useProgressStore();
+  const [levelUps] = useState(pendingLevelUps);
+  const [newAchievements] = useState<AchievementId[]>([...pendingAchievements]);
+  const [difficultyChange] = useState(pendingDifficultyChange);
+  const levelProgress = getLevelProgress(xp);
+
+  useEffect(() => {
+    // Clear after we've captured them into local state
+    clearPending();
+  }, []);
+
+  const grade = gradeSession(accuracy, totalScore);
+  const gradeMeta = GRADE_META[grade];
+  const correctCount = questions.filter((q) => q.isCorrect).length;
+
+  // ─── Entry animations ───────────────────────────────────────────────────────
+  const headerScale = useRef(new Animated.Value(0.7)).current;
+  const headerOpacity = useRef(new Animated.Value(0)).current;
+  const contentOpacity = useRef(new Animated.Value(0)).current;
+  const contentSlide = useRef(new Animated.Value(24)).current;
+  const bonusOpacity = useRef(new Animated.Value(0)).current;
+  const bonusSlide = useRef(new Animated.Value(16)).current;
+
+  useEffect(() => {
+    Animated.sequence([
+      Animated.parallel([
+        Animated.spring(headerScale, { toValue: 1, tension: 60, friction: 8, useNativeDriver: true }),
+        Animated.timing(headerOpacity, { toValue: 1, duration: 400, useNativeDriver: true }),
+      ]),
+      Animated.parallel([
+        Animated.timing(contentOpacity, { toValue: 1, duration: 300, useNativeDriver: true }),
+        Animated.spring(contentSlide, { toValue: 0, tension: 70, friction: 12, useNativeDriver: true }),
+      ]),
+      Animated.parallel([
+        Animated.timing(bonusOpacity, { toValue: 1, duration: 350, useNativeDriver: true }),
+        Animated.spring(bonusSlide, { toValue: 0, tension: 80, friction: 10, useNativeDriver: true }),
+      ]),
+    ]).start();
+  }, []);
+
+  const handlePlayAgain = () => {
+    navigation.replace('ExerciseGame', { difficulty, exerciseType });
+  };
+
+  const handleHome = () => {
+    navigation.navigate('Main');
+  };
+
+  return (
+    <ScrollView
+      style={styles.flex}
+      contentContainerStyle={[
+        styles.container,
+        { paddingTop: insets.top + Spacing.lg, paddingBottom: insets.bottom + Spacing.xl },
+      ]}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Grade hero */}
+      <Animated.View
+        style={[
+          styles.heroSection,
+          { transform: [{ scale: headerScale }], opacity: headerOpacity },
+        ]}
+      >
+        <View style={[styles.gradeBadge, { backgroundColor: gradeMeta.bg }]}>
+          <Text style={[styles.gradeText, { color: gradeMeta.color }]}>{grade}</Text>
+        </View>
+        <Text style={styles.gradeLabel}>{gradeMeta.label}</Text>
+        <View style={styles.scoreRow}>
+          <Text style={styles.scoreValue}>{totalScore.toLocaleString()}</Text>
+          <Text style={styles.scoreUnit}>pts</Text>
+        </View>
+        <View style={styles.xpBadge}>
+          <Text style={styles.xpText}>⚡ +{xpEarned} XP earned</Text>
+        </View>
+        <View style={[styles.difficultyBadge, { backgroundColor: getDifficultyBg(difficulty) }]}>
+          <Text style={[styles.difficultyText, { color: getDifficultyColor(difficulty) }]}>
+            {difficulty.toUpperCase()} · Times Tables
+          </Text>
+        </View>
+      </Animated.View>
+
+      {/* Stats */}
+      <Animated.View
+        style={{ opacity: contentOpacity, transform: [{ translateY: contentSlide }] }}
+      >
+        {/* Accuracy card */}
+        <Card variant="elevated" style={styles.card}>
+          <View style={styles.cardHeader}>
+            <Text style={styles.cardTitle}>Accuracy</Text>
+            <Text style={styles.accuracyFraction}>
+              {correctCount} / {questions.length} correct
+            </Text>
+          </View>
+          <View style={{ marginTop: Spacing.sm }}>
+            <ProgressBar
+              progress={accuracy}
+              color={accuracy >= 0.8 ? Colors.success : accuracy >= 0.6 ? Colors.warning : Colors.error}
+              height={12}
+              showPercent
+              animated
+            />
+          </View>
+        </Card>
+
+        {/* Key stats grid */}
+        <View style={styles.statsGrid}>
+          <StatCard icon="⏱" label="Avg response" value={formatMs(avgResponseTimeMs)} />
+          <StatCard icon="⏳" label="Total time" value={formatDuration(totalDurationMs)} />
+          <StatCard icon="🔥" label="Best streak" value={`${bestStreak(questions)}x`} />
+          <StatCard
+            icon="💡"
+            label="Difficulty"
+            value={difficulty.charAt(0).toUpperCase() + difficulty.slice(1)}
+          />
+        </View>
+
+        {/* Question breakdown */}
+        <Text style={styles.breakdownTitle}>Question Breakdown</Text>
+        <Card variant="default" padding="none" style={styles.breakdownCard}>
+          {questions.map((result, i) => (
+            <View
+              key={result.question.id}
+              style={[styles.breakdownRow, i > 0 && styles.breakdownBorder]}
+            >
+              <View style={[styles.resultDot, result.isCorrect ? styles.dotGreen : styles.dotRed]} />
+              <Text style={styles.breakdownQ}>{result.question.displayText}</Text>
+              <Text style={styles.breakdownAnswer}>= {result.question.answer}</Text>
+              {!result.isCorrect && result.userAnswer !== null && (
+                <Text style={styles.breakdownWrong}>You: {result.userAnswer}</Text>
+              )}
+              {!result.isCorrect && result.userAnswer === null && (
+                <Text style={styles.breakdownWrong}>Timed out</Text>
+              )}
+              <Text style={styles.breakdownTime}>{formatMs(result.responseTimeMs)}</Text>
+              <Text style={styles.breakdownPts}>
+                {result.isCorrect ? `+${result.pointsEarned}` : '—'}
+              </Text>
+            </View>
+          ))}
+        </Card>
+      </Animated.View>
+
+      {/* Level up + achievements (animated in after stats) */}
+      <Animated.View style={{ opacity: bonusOpacity, transform: [{ translateY: bonusSlide }] }}>
+        {/* Level up banner */}
+        {levelUps > 0 && (
+          <View style={styles.levelUpBanner}>
+            <Text style={styles.levelUpEmoji}>🎉</Text>
+            <View style={styles.levelUpText}>
+              <Text style={styles.levelUpTitle}>Level Up!</Text>
+              <Text style={styles.levelUpSub}>You are now Level {currentLevel}</Text>
+            </View>
+            <View style={styles.levelBadge}>
+              <Text style={styles.levelBadgeText}>Lv.{currentLevel}</Text>
+            </View>
+          </View>
+        )}
+
+        {/* New achievements */}
+        {newAchievements.length > 0 && (
+          <View style={styles.achievementsSection}>
+            <Text style={styles.achievementsTitle}>🏆 Achievement{newAchievements.length > 1 ? 's' : ''} Unlocked</Text>
+            {newAchievements.map((id) => {
+              const meta = ACHIEVEMENTS[id];
+              const rarityStyle = RARITY_COLORS[meta.rarity];
+              return (
+                <View key={id} style={[styles.achievementRow, { backgroundColor: rarityStyle.bg, borderColor: rarityStyle.border }]}>
+                  <Text style={styles.achievementIcon}>{meta.icon}</Text>
+                  <View style={styles.achievementInfo}>
+                    <Text style={[styles.achievementTitle, { color: rarityStyle.text }]}>{meta.title}</Text>
+                    <Text style={styles.achievementDesc}>{meta.description}</Text>
+                  </View>
+                  <View style={[styles.rarityBadge, { backgroundColor: rarityStyle.border }]}>
+                    <Text style={[styles.rarityText, { color: rarityStyle.text }]}>
+                      {meta.rarity.toUpperCase()}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
+
+        {/* Difficulty change notification */}
+        {difficultyChange && (() => {
+          const ORDER = ['easy', 'medium', 'hard'];
+          const isPromotion = ORDER.indexOf(difficultyChange.to) > ORDER.indexOf(difficultyChange.from);
+          const toLabel = difficultyChange.to.charAt(0).toUpperCase() + difficultyChange.to.slice(1);
+          return (
+            <View style={[
+              styles.difficultyChangeCard,
+              isPromotion ? styles.difficultyChangeUp : styles.difficultyChangeDown,
+            ]}>
+              <Text style={styles.difficultyChangeEmoji}>{isPromotion ? '🔥' : '🌱'}</Text>
+              <View style={styles.difficultyChangeText}>
+                <Text style={styles.difficultyChangeTitle}>
+                  {isPromotion ? `Ready for ${toLabel}!` : `Building confidence at ${toLabel}`}
+                </Text>
+                <Text style={styles.difficultyChangeSub}>
+                  {isPromotion
+                    ? `Your daily workout will level up to ${toLabel}`
+                    : `Easing to ${toLabel} to rebuild momentum`}
+                </Text>
+              </View>
+            </View>
+          );
+        })()}
+
+        {/* XP level progress */}
+        <Card variant="elevated" style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View>
+              <Text style={styles.cardTitle}>Level {currentLevel}</Text>
+              <Text style={styles.xpProgressSub}>
+                {levelProgress.xpInLevel.toLocaleString()} / {levelProgress.xpNeeded.toLocaleString()} XP to Level {currentLevel + 1}
+              </Text>
+            </View>
+            <Text style={{ fontSize: 24 }}>⭐</Text>
+          </View>
+          <View style={{ marginTop: Spacing.sm }}>
+            <ProgressBar
+              progress={levelProgress.progress}
+              color={Colors.primary}
+              trackColor={Colors.primaryLight}
+              height={10}
+              showPercent
+              animated
+            />
+          </View>
+        </Card>
+
+        {/* Actions */}
+        <View style={styles.actions}>
+          <PrimaryButton label="Play Again" onPress={handlePlayAgain} variant="primary" />
+          <PrimaryButton
+            label="Back to Home"
+            onPress={handleHome}
+            variant="ghost"
+            style={{ marginTop: Spacing.sm }}
+          />
+        </View>
+      </Animated.View>
+    </ScrollView>
+  );
+}
+
+function StatCard({ icon, label, value }: { icon: string; label: string; value: string }) {
+  return (
+    <Card variant="elevated" style={statStyles.card} padding="md">
+      <Text style={statStyles.icon}>{icon}</Text>
+      <Text style={statStyles.value}>{value}</Text>
+      <Text style={statStyles.label}>{label}</Text>
+    </Card>
+  );
+}
+
+function bestStreak(questions: { isCorrect: boolean }[]): number {
+  let best = 0;
+  let current = 0;
+  for (const r of questions) {
+    if (r.isCorrect) { current++; best = Math.max(best, current); }
+    else current = 0;
+  }
+  return best;
+}
+
+function getDifficultyColor(d: string) {
+  return d === 'easy' ? Colors.success : d === 'medium' ? Colors.warning : Colors.error;
+}
+function getDifficultyBg(d: string) {
+  return d === 'easy' ? Colors.successLight : d === 'medium' ? Colors.warningLight : Colors.errorLight;
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, backgroundColor: Colors.background },
+  container: { paddingHorizontal: Spacing.md },
+  heroSection: { alignItems: 'center', marginBottom: Spacing.xl, gap: Spacing.sm },
+  gradeBadge: {
+    width: 96,
+    height: 96,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Shadow.md,
+  },
+  gradeText: {
+    fontSize: 52,
+    fontWeight: FontWeight.extrabold,
+    lineHeight: 60,
+  },
+  gradeLabel: {
+    fontSize: FontSize.xl,
+    fontWeight: FontWeight.extrabold,
+    color: Colors.text,
+    marginTop: 4,
+  },
+  scoreRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  scoreValue: {
+    fontSize: 52,
+    fontWeight: FontWeight.extrabold,
+    color: Colors.text,
+    letterSpacing: -2,
+    lineHeight: 58,
+  },
+  scoreUnit: {
+    fontSize: FontSize.xl,
+    fontWeight: FontWeight.semibold,
+    color: Colors.textSecondary,
+    paddingBottom: 8,
+  },
+  xpBadge: {
+    backgroundColor: Colors.primaryLight,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: Radius.full,
+  },
+  xpText: {
+    fontSize: FontSize.md,
+    fontWeight: FontWeight.bold,
+    color: Colors.primary,
+  },
+  difficultyBadge: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: Radius.full,
+  },
+  difficultyText: {
+    fontSize: FontSize.xs,
+    fontWeight: FontWeight.bold,
+    letterSpacing: 0.5,
+  },
+  card: { marginBottom: Spacing.md },
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  cardTitle: {
+    fontSize: FontSize.lg,
+    fontWeight: FontWeight.semibold,
+    color: Colors.text,
+  },
+  accuracyFraction: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.medium,
+    color: Colors.textSecondary,
+  },
+  statsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  breakdownTitle: {
+    fontSize: FontSize.lg,
+    fontWeight: FontWeight.semibold,
+    color: Colors.text,
+    marginBottom: Spacing.sm,
+  },
+  breakdownCard: { marginBottom: Spacing.lg, overflow: 'hidden' },
+  breakdownRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 11,
+    gap: Spacing.sm,
+  },
+  breakdownBorder: { borderTopWidth: 1, borderTopColor: Colors.border },
+  resultDot: { width: 8, height: 8, borderRadius: 4 },
+  dotGreen: { backgroundColor: Colors.success },
+  dotRed: { backgroundColor: Colors.error },
+  breakdownQ: {
+    fontSize: FontSize.md,
+    fontWeight: FontWeight.semibold,
+    color: Colors.text,
+    flex: 1,
+  },
+  breakdownAnswer: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.bold,
+    color: Colors.textSecondary,
+    minWidth: 40,
+  },
+  breakdownWrong: {
+    fontSize: FontSize.xs,
+    color: Colors.error,
+    fontWeight: FontWeight.medium,
+  },
+  breakdownTime: {
+    fontSize: FontSize.xs,
+    color: Colors.textMuted,
+    minWidth: 36,
+    textAlign: 'right',
+  },
+  breakdownPts: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.bold,
+    color: Colors.primary,
+    minWidth: 36,
+    textAlign: 'right',
+  },
+  // ── Level up ──
+  levelUpBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.primaryLight,
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+    borderWidth: 1.5,
+    borderColor: `${Colors.primary}40`,
+    gap: Spacing.sm,
+  },
+  levelUpEmoji: { fontSize: 28 },
+  levelUpText: { flex: 1 },
+  levelUpTitle: {
+    fontSize: FontSize.lg,
+    fontWeight: FontWeight.extrabold,
+    color: Colors.primary,
+  },
+  levelUpSub: {
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+    marginTop: 2,
+  },
+  levelBadge: {
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Radius.full,
+  },
+  levelBadgeText: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.bold,
+    color: Colors.white,
+  },
+  // ── Achievements ──
+  achievementsSection: { marginBottom: Spacing.sm },
+  achievementsTitle: {
+    fontSize: FontSize.lg,
+    fontWeight: FontWeight.semibold,
+    color: Colors.text,
+    marginBottom: Spacing.sm,
+  },
+  achievementRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: Radius.md,
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+    borderWidth: 1.5,
+    gap: Spacing.sm,
+  },
+  achievementIcon: { fontSize: 26 },
+  achievementInfo: { flex: 1 },
+  achievementTitle: {
+    fontSize: FontSize.md,
+    fontWeight: FontWeight.bold,
+  },
+  achievementDesc: {
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+    marginTop: 2,
+  },
+  rarityBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.full,
+  },
+  rarityText: {
+    fontSize: 10,
+    fontWeight: FontWeight.bold,
+    letterSpacing: 0.5,
+  },
+  // ── Difficulty change ──
+  difficultyChangeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: Radius.md,
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+    borderWidth: 1.5,
+    gap: Spacing.sm,
+  },
+  difficultyChangeUp: {
+    backgroundColor: Colors.primaryLight,
+    borderColor: `${Colors.primary}40`,
+  },
+  difficultyChangeDown: {
+    backgroundColor: Colors.successLight,
+    borderColor: `${Colors.success}40`,
+  },
+  difficultyChangeEmoji: { fontSize: 28 },
+  difficultyChangeText: { flex: 1 },
+  difficultyChangeTitle: {
+    fontSize: FontSize.md,
+    fontWeight: FontWeight.bold,
+    color: Colors.text,
+  },
+  difficultyChangeSub: {
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+    marginTop: 2,
+  },
+  // ── Level progress ──
+  xpProgressSub: {
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+    marginTop: 2,
+  },
+  // ── Actions ──
+  actions: { gap: 0 },
+});
+
+const statStyles = StyleSheet.create({
+  card: { width: '47.5%', alignItems: 'center', gap: 4 },
+  icon: { fontSize: 22 },
+  value: {
+    fontSize: FontSize.xl,
+    fontWeight: FontWeight.extrabold,
+    color: Colors.text,
+    marginTop: 2,
+  },
+  label: { fontSize: FontSize.xs, color: Colors.textSecondary, fontWeight: FontWeight.medium },
+});
