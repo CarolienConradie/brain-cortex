@@ -67,9 +67,9 @@ function linearTrend(values: number[]): number {
   return Math.max(-1, Math.min(1, (num / den) / 0.04));
 }
 
-const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'medium', 'hard'];
+const DIFFICULTY_ORDER: Difficulty[] = ['beginner', 'easy', 'medium', 'hard'];
 const DIFFICULTY_LABELS: Record<Difficulty, string> = {
-  easy: 'Easy', medium: 'Medium', hard: 'Hard',
+  beginner: 'Beginner', easy: 'Easy', medium: 'Medium', hard: 'Hard',
 };
 
 // ─── Core engine ──────────────────────────────────────────────────────────────
@@ -139,9 +139,11 @@ export function assessDifficulty(
   const canPromote = currentIdx < DIFFICULTY_ORDER.length - 1;
   const canDemote  = currentIdx > 0;
 
+  // Progressing out of Beginner is intentionally quick (fast early momentum).
+  const minToPromote = currentDifficulty === 'beginner' ? 2 : MIN_SESSIONS;
   const shouldPromote =
     canPromote &&
-    sessionCount >= MIN_SESSIONS &&
+    sessionCount >= minToPromote &&
     readinessScore >= PROMOTE_THRESHOLD &&
     avgAccuracy >= PROMOTE_ACCURACY;
 

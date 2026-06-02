@@ -1,9 +1,10 @@
 import { Difficulty, ExerciseType, QuestionResult, SessionResult } from '../types';
 
 export const TIME_LIMITS_MS: Record<Difficulty, number> = {
-  easy:   10_000,
-  medium:  8_000,
-  hard:    6_000,
+  beginner: 13_000,
+  easy:     10_000,
+  medium:    8_000,
+  hard:      6_000,
 };
 
 const BASE_SCORE = 100;
@@ -38,7 +39,7 @@ export function calculateXP(
   accuracy: number,
   difficulty: Difficulty
 ): number {
-  const difficultyBonus: Record<Difficulty, number> = { easy: 1, medium: 1.3, hard: 1.7 };
+  const difficultyBonus: Record<Difficulty, number> = { beginner: 0.9, easy: 1, medium: 1.3, hard: 1.7 };
   const base = Math.round(totalScore / 6);
   const accuracyBonus = Math.round(accuracy * 40);
   return Math.round((base + accuracyBonus) * difficultyBonus[difficulty]);

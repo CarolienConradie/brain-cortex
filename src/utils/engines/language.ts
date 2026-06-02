@@ -3,6 +3,14 @@ import { ExerciseEngine } from './types';
 
 // Word → closest-in-meaning answer, by difficulty tier.
 const BANK: Record<Difficulty, { word: string; match: string }[]> = {
+  beginner: [
+    { word: 'BIG', match: 'large' },
+    { word: 'HOT', match: 'warm' },
+    { word: 'SAD', match: 'unhappy' },
+    { word: 'FAST', match: 'quick' },
+    { word: 'SMALL', match: 'tiny' },
+    { word: 'HAPPY', match: 'glad' },
+  ],
   easy: [
     { word: 'BIG', match: 'large' },
     { word: 'HAPPY', match: 'glad' },

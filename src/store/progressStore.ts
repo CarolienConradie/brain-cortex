@@ -38,7 +38,7 @@ export const COGNITIVE_DOMAINS: CognitiveDomain[] = [
 ];
 
 function emptyDomainStat(): DomainStat {
-  return { score: 50, sessions: 0, bestAccuracy: 0, lastPlayed: null, adaptiveDifficulty: 'medium' };
+  return { score: 50, sessions: 0, bestAccuracy: 0, lastPlayed: null, adaptiveDifficulty: 'beginner' };
 }
 
 function initDomains(): Record<CognitiveDomain, DomainStat> {

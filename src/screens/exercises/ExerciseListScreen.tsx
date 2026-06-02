@@ -22,9 +22,10 @@ import { CognitiveDomain } from '../../types';
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 const DIFFICULTY_META: Record<Difficulty, { label: string; color: string; bg: string; icon: string }> = {
-  easy:   { label: 'Easy',   color: Colors.success, bg: Colors.successLight, icon: '🟢' },
-  medium: { label: 'Medium', color: Colors.warning, bg: Colors.warningLight, icon: '🟡' },
-  hard:   { label: 'Hard',   color: Colors.error,   bg: Colors.errorLight,   icon: '🔴' },
+  beginner: { label: 'Beginner', color: Colors.accent,  bg: Colors.accentLight,  icon: '🌱' },
+  easy:     { label: 'Easy',     color: Colors.success, bg: Colors.successLight, icon: '🟢' },
+  medium:   { label: 'Medium',   color: Colors.warning, bg: Colors.warningLight, icon: '🟡' },
+  hard:     { label: 'Hard',     color: Colors.error,   bg: Colors.errorLight,   icon: '🔴' },
 };
 
 export default function ExerciseListScreen() {
@@ -154,7 +155,7 @@ function EngineCard({
       <Text style={styles.difficultyLabel}>Choose difficulty</Text>
 
       <View style={styles.difficultyRow}>
-        {(['easy', 'medium', 'hard'] as Difficulty[]).map((d) => {
+        {(['beginner', 'easy', 'medium', 'hard'] as Difficulty[]).map((d) => {
           const meta = DIFFICULTY_META[d];
           const isRecommended = hasData && assessment.recommendedDifficulty === d;
           return (
@@ -281,9 +282,10 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  difficultyRow: { flexDirection: 'row', gap: Spacing.sm },
+  difficultyRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   difficultyBtn: {
-    flex: 1,
+    width: '48%',
+    flexGrow: 1,
     alignItems: 'center',
     paddingVertical: 12,
     borderRadius: Radius.md,
