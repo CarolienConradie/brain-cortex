@@ -1,4 +1,4 @@
-import { Difficulty, QuestionResult, SessionResult } from '../types';
+import { Difficulty, ExerciseType, QuestionResult, SessionResult } from '../types';
 
 export const TIME_LIMITS_MS: Record<Difficulty, number> = {
   easy:   10_000,
@@ -47,6 +47,7 @@ export function calculateXP(
 /** Build a full SessionResult from collected question results. */
 export function buildSessionResult(
   results: QuestionResult[],
+  exerciseType: ExerciseType,
   difficulty: Difficulty,
   sessionStartMs: number
 ): SessionResult {
@@ -61,7 +62,7 @@ export function buildSessionResult(
   const xpEarned = calculateXP(totalScore, accuracy, difficulty);
 
   return {
-    exerciseType: 'multiplication',
+    exerciseType,
     difficulty,
     questions: results,
     totalScore,

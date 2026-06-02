@@ -68,23 +68,42 @@ export interface DailyStats {
 // ─── Game Engine ──────────────────────────────────────────────────────────────
 
 export type Difficulty = 'easy' | 'medium' | 'hard';
-export type ExerciseType = 'multiplication';
+
+/** All exercise types. Only those registered in the engine registry are playable. */
+export type ExerciseType = 'multiplication' | 'memory-sequence' | 'pattern' | 'reaction';
+
+/** Cognitive domains the app trains. */
+export type CognitiveDomain = 'speed' | 'memory' | 'attention' | 'reasoning' | 'language';
+
+/** How a question is presented and answered — selects the interaction UI. */
+export type InteractionKind = 'numeric-input' | 'multiple-choice' | 'sequence-recall' | 'tap-target';
 
 export type GamePhase = 'loading' | 'countdown' | 'question' | 'feedback' | 'done';
 
-export interface MultiplicationQuestion {
+/** Generic question shape shared by every exercise type. */
+export interface ExerciseQuestion {
   id: string;
-  type: ExerciseType;
+  /** Prompt shown to the user, e.g. "8 × 7". May be empty for purely visual exercises. */
+  displayText: string;
+  /** Options for multiple-choice / tap interactions. */
+  choices?: string[];
+  /** Exercise-specific payload (e.g. the sequence to recall). */
+  payload?: Record<string, unknown>;
+}
+
+export interface MultiplicationQuestion extends ExerciseQuestion {
+  type: 'multiplication';
   a: number;
   b: number;
   answer: number;
-  /** Display string e.g. "8 × 7" */
-  displayText: string;
 }
 
 export interface QuestionResult {
-  question: MultiplicationQuestion;
-  userAnswer: number | null;
+  question: ExerciseQuestion;
+  /** Display string of the user's answer; null if they ran out of time. */
+  userAnswerLabel: string | null;
+  /** Display string of the correct answer. */
+  correctAnswerLabel: string;
   isCorrect: boolean;
   responseTimeMs: number;
   pointsEarned: number;

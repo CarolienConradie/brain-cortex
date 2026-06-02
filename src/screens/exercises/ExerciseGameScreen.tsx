@@ -13,14 +13,14 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
+  ExerciseQuestion,
   GamePhase,
-  MultiplicationQuestion,
   QuestionResult,
   RootStackParamList,
 } from '../../types';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../constants/theme';
-import { generateQuestions } from '../../utils/questionGenerator';
-import { scoreQuestion, buildSessionResult, TIME_LIMITS_MS } from '../../utils/scoringEngine';
+import { scoreQuestion, buildSessionResult } from '../../utils/scoringEngine';
+import { getEngine } from '../../utils/engines';
 import { useGameTimer } from '../../hooks/useGameTimer';
 import { useWorkoutStore } from '../../store/workoutStore';
 import { useProgressStore } from '../../store/progressStore';
@@ -38,9 +38,13 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const timer = useGameTimer();
 
+  // ─── Engine (resolved from registry) ────────────────────────────────────────
+  const engine = useMemo(() => getEngine(exerciseType), [exerciseType]);
+  const timeLimitMs = useMemo(() => engine.timeLimitMs(difficulty), [engine, difficulty]);
+
   // ─── Questions (generated once) ────────────────────────────────────────────
-  const questions = useMemo<MultiplicationQuestion[]>(
-    () => generateQuestions(exerciseType, difficulty, TOTAL_QUESTIONS),
+  const questions = useMemo<ExerciseQuestion[]>(
+    () => engine.generate(difficulty, TOTAL_QUESTIONS),
     []
   );
 
@@ -135,7 +139,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     timerBarAnim.setValue(1);
     const anim = Animated.timing(timerBarAnim, {
       toValue: 0,
-      duration: TIME_LIMITS_MS[difficulty],
+      duration: timeLimitMs,
       useNativeDriver: false,
     });
     timerAnimRef.current = anim;
@@ -144,7 +148,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     });
 
     setTimeout(() => inputRef.current?.focus(), 150);
-  }, [difficulty]);
+  }, [difficulty, timeLimitMs]);
 
   // ─── Timeout (time ran out) ──────────────────────────────────────────────────
   const handleTimeout = useCallback((index: number) => {
@@ -157,15 +161,14 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     if (phase !== 'question' || userInput.trim() === '') return;
     timerAnimRef.current?.stop();
     timerAnimRef.current = null;
-    const parsed = parseInt(userInput, 10);
-    commitAnswer(currentIndex, isNaN(parsed) ? null : parsed);
+    commitAnswer(currentIndex, userInput);
   }, [phase, userInput, currentIndex]);
 
   const commitAnswer = useCallback(
-    (index: number, answer: number | null) => {
+    (index: number, rawAnswer: string | null) => {
       const question = questions[index];
       const responseTime = timer.getQuestionElapsed();
-      const isCorrect = answer !== null && answer === question.answer;
+      const isCorrect = rawAnswer !== null && engine.isCorrect(question, rawAnswer);
 
       const newStreak = isCorrect ? streakRef.current + 1 : 0;
       streakRef.current = newStreak;
@@ -174,15 +177,16 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
         setLastIsCorrect(isCorrect);
       }
 
-      const points = scoreQuestion(isCorrect, responseTime, TIME_LIMITS_MS[difficulty], newStreak);
+      const points = scoreQuestion(isCorrect, responseTime, timeLimitMs, newStreak);
 
       const result: QuestionResult = {
         question,
-        userAnswer: answer,
+        userAnswerLabel: rawAnswer === null ? null : engine.formatUserAnswer(rawAnswer),
+        correctAnswerLabel: engine.correctAnswerLabel(question),
         isCorrect,
-        responseTimeMs: Math.min(responseTime, TIME_LIMITS_MS[difficulty]),
+        responseTimeMs: Math.min(responseTime, timeLimitMs),
         pointsEarned: points,
-        timeLimitMs: TIME_LIMITS_MS[difficulty],
+        timeLimitMs,
       };
 
       const newResults = [...resultsRef.current, result];
@@ -214,7 +218,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
 
       return () => clearTimeout(t);
     },
-    [questions, difficulty]
+    [questions, difficulty, engine, timeLimitMs]
   );
 
   // ─── Finish ──────────────────────────────────────────────────────────────────
@@ -222,6 +226,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     setPhase('done');
     const sessionResult = buildSessionResult(
       finalResults,
+      exerciseType,
       difficulty,
       timer.getSessionElapsed()
     );
@@ -234,7 +239,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
         navigation.replace('Results', { sessionResult, workoutDate, workoutExerciseId });
       }
     }, 300);
-  }, [difficulty, navigation, workoutDate, workoutExerciseId, markExerciseComplete, recordExercise]);
+  }, [exerciseType, difficulty, navigation, workoutDate, workoutExerciseId, markExerciseComplete, recordExercise]);
 
   // ─── Back / quit ─────────────────────────────────────────────────────────────
   const handleQuit = () => {
@@ -253,7 +258,6 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
 
   // ─── Derived display values ───────────────────────────────────────────────
   const question = questions[currentIndex];
-  const timeLimitMs = TIME_LIMITS_MS[difficulty];
   const difficultyColor = { easy: Colors.success, medium: Colors.warning, hard: Colors.error }[difficulty];
   const timerBarColor = timerBarAnim.interpolate({
     inputRange: [0, 0.3, 1],
@@ -416,7 +420,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
           <Text style={styles.feedbackIcon}>{lastIsCorrect ? '✓' : '✗'}</Text>
           {!lastIsCorrect && question && (
             <Text style={styles.feedbackCorrect}>
-              Answer: {question.answer}
+              Answer: {engine.correctAnswerLabel(question)}
             </Text>
           )}
         </Animated.View>
