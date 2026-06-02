@@ -41,4 +41,10 @@ export interface ExerciseEngine {
 
   /** Display label for the user's raw answer (shown in the results breakdown). */
   formatUserAnswer(rawAnswer: string): string;
+
+  /**
+   * Optional: for exercises with a "study then recall" flow (e.g. memory),
+   * how long the study phase lasts in ms. Absent = no study phase.
+   */
+  studyDurationMs?(difficulty: Difficulty): number;
 }

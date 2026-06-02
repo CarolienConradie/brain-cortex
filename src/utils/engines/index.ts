@@ -1,6 +1,8 @@
 import { ExerciseType } from '../../types';
 import { ExerciseEngine } from './types';
 import { multiplicationEngine } from './multiplication';
+import { patternEngine } from './pattern';
+import { memoryEngine } from './memory';
 
 export * from './types';
 
@@ -12,6 +14,8 @@ export * from './types';
  */
 const ENGINES: Partial<Record<ExerciseType, ExerciseEngine>> = {
   multiplication: multiplicationEngine,
+  pattern: patternEngine,
+  'memory-sequence': memoryEngine,
 };
 
 /** Get the engine for a type. Throws if the type isn't registered (yet). */

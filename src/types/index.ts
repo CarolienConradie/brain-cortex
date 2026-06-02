@@ -78,7 +78,7 @@ export type CognitiveDomain = 'speed' | 'memory' | 'attention' | 'reasoning' | '
 /** How a question is presented and answered — selects the interaction UI. */
 export type InteractionKind = 'numeric-input' | 'multiple-choice' | 'sequence-recall' | 'tap-target';
 
-export type GamePhase = 'loading' | 'countdown' | 'question' | 'feedback' | 'done';
+export type GamePhase = 'loading' | 'countdown' | 'study' | 'question' | 'feedback' | 'done';
 
 /** Generic question shape shared by every exercise type. */
 export interface ExerciseQuestion {
@@ -121,15 +121,4 @@ export interface SessionResult {
   totalDurationMs: number;
   xpEarned: number;
   completedAt: string;
-}
-
-// ─── Exercise catalogue entry (shown on ExerciseListScreen) ──────────────────
-
-export interface ExerciseCatalogItem {
-  type: ExerciseType;
-  title: string;
-  description: string;
-  icon: string;
-  category: ExerciseCategory;
-  available: boolean;
 }
