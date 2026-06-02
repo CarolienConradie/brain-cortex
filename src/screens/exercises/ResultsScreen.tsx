@@ -12,6 +12,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../constants/theme';
 import { gradeSession } from '../../utils/scoringEngine';
+import { getEngine } from '../../utils/engines';
 import {
   useProgressStore,
   getLevelProgress,
@@ -58,6 +59,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
     questions,
     exerciseType,
   } = sessionResult;
+  const engine = getEngine(exerciseType);
 
   // Read gamification outcomes that were set by recordExercise in finishGame
   const {
@@ -144,7 +146,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
         </View>
         <View style={[styles.difficultyBadge, { backgroundColor: getDifficultyBg(difficulty) }]}>
           <Text style={[styles.difficultyText, { color: getDifficultyColor(difficulty) }]}>
-            {difficulty.toUpperCase()} · Times Tables
+            {difficulty.toUpperCase()} · {engine.meta.title}
           </Text>
         </View>
       </Animated.View>
@@ -194,11 +196,11 @@ export default function ResultsScreen({ navigation, route }: Props) {
             >
               <View style={[styles.resultDot, result.isCorrect ? styles.dotGreen : styles.dotRed]} />
               <Text style={styles.breakdownQ}>{result.question.displayText}</Text>
-              <Text style={styles.breakdownAnswer}>= {result.question.answer}</Text>
-              {!result.isCorrect && result.userAnswer !== null && (
-                <Text style={styles.breakdownWrong}>You: {result.userAnswer}</Text>
+              <Text style={styles.breakdownAnswer}>= {result.correctAnswerLabel}</Text>
+              {!result.isCorrect && result.userAnswerLabel !== null && (
+                <Text style={styles.breakdownWrong}>You: {result.userAnswerLabel}</Text>
               )}
-              {!result.isCorrect && result.userAnswer === null && (
+              {!result.isCorrect && result.userAnswerLabel === null && (
                 <Text style={styles.breakdownWrong}>Timed out</Text>
               )}
               <Text style={styles.breakdownTime}>{formatMs(result.responseTimeMs)}</Text>
