@@ -18,7 +18,7 @@ import ProgressBar from '../../components/ProgressBar';
 import ChoiceAnswer from '../exercises/interactions/ChoiceAnswer';
 import SequenceTiles from '../exercises/interactions/SequenceTiles';
 
-const QUESTIONS_PER_DOMAIN = 3;
+const QUESTIONS_PER_DOMAIN = 2;
 
 /** Map a domain accuracy (0–1) to an encouraging starting score (45–85). */
 function baselineScoreFor(correct: number, total: number): number {
@@ -188,6 +188,11 @@ export default function BaselineScreen() {
   const isStudy = interaction === 'sequence-recall' && subPhase === 'study';
   const sequence = (current.question.payload?.sequence as string[] | undefined) ?? [];
   const tiles = current.question.choices ?? [];
+  const promptText =
+    current.question.prompt ??
+    (interaction === 'numeric-input' ? 'What is' : interaction === 'multiple-choice' ? 'What comes next?' : 'Recall the sequence');
+  const dtLen = current.question.displayText.length;
+  const qFontSize = dtLen > 24 ? 22 : dtLen > 12 ? 34 : 48;
 
   return (
     <View style={[styles.flex, { paddingTop: insets.top + Spacing.md, paddingBottom: insets.bottom + Spacing.lg }]}>
@@ -218,9 +223,7 @@ export default function BaselineScreen() {
           </>
         ) : (
           <>
-            <Text style={styles.prompt}>
-              {interaction === 'numeric-input' ? 'What is' : interaction === 'multiple-choice' ? 'What comes next?' : 'Recall the sequence'}
-            </Text>
+            <Text style={styles.prompt}>{promptText}</Text>
             {interaction === 'sequence-recall' ? (
               <View style={styles.slotsRow}>
                 {sequence.map((_, k) => (
@@ -230,7 +233,7 @@ export default function BaselineScreen() {
                 ))}
               </View>
             ) : (
-              <Text style={styles.questionText}>
+              <Text style={[styles.questionText, { fontSize: qFontSize }]}>
                 {interaction === 'numeric-input' ? `${current.question.displayText} = ?` : current.question.displayText}
               </Text>
             )}

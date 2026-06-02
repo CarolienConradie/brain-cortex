@@ -21,7 +21,9 @@ export default function ChoiceAnswer({
           disabled={disabled}
           activeOpacity={0.8}
         >
-          <Text style={styles.choiceText}>{c}</Text>
+          <Text style={styles.choiceText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+            {c}
+          </Text>
         </TouchableOpacity>
       ))}
     </View>

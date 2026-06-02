@@ -366,10 +366,13 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const timerBarWidth = timerBarAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
   const studyBarWidth = studyBarAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
 
-  const promptText =
+  const defaultPrompt =
     interaction === 'numeric-input' ? 'What is'
     : interaction === 'multiple-choice' ? 'What comes next?'
     : 'Recall the sequence';
+  const promptText = question?.prompt ?? defaultPrompt;
+  const dtLen = question?.displayText?.length ?? 0;
+  const qFontSize = dtLen > 24 ? 24 : dtLen > 12 ? 38 : 54;
 
   // ─── Countdown screen ────────────────────────────────────────────────────────
   if (phase === 'loading' || phase === 'countdown') {
@@ -518,6 +521,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
                 <Animated.Text
                   style={[
                     styles.questionText,
+                    { fontSize: qFontSize },
                     { opacity: questionOpacity, transform: [{ translateY: questionSlide }] },
                   ]}
                 >
