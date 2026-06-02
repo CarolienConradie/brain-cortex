@@ -156,6 +156,27 @@ function applyStreakBonus(baseXP: number, streak: number): number {
   return Math.round(baseXP * multiplier);
 }
 
+// ─── Cloud sync snapshot ──────────────────────────────────────────────────────
+
+/** The persisted/syncable slice of progress (no transient fields, no actions). */
+export interface ProgressSnapshot {
+  xp: number;
+  level: number;
+  brainScore: number;
+  streak: number;
+  recoveryShields: number;
+  lastActiveDate: string | null;
+  totalExercisesCompleted: number;
+  bestAccuracy: number;
+  fastestAvgResponseTimeMs: number;
+  xpEarnedToday: number;
+  xpEarnedTodayDate: string | null;
+  sessionHistory: SessionRecord[];
+  domains: Record<CognitiveDomain, DomainStat>;
+  unlockedAchievements: UnlockedAchievement[];
+  updatedAt: number;            // ms epoch of last change — used to resolve sync conflicts
+}
+
 // ─── Store interface ──────────────────────────────────────────────────────────
 
 interface ProgressState {
@@ -174,6 +195,7 @@ interface ProgressState {
 
   sessionHistory: SessionRecord[];
   domains: Record<CognitiveDomain, DomainStat>;
+  updatedAt: number;
 
   // Transient — cleared after ResultsScreen reads them
   pendingLevelUps: number;
@@ -183,6 +205,28 @@ interface ProgressState {
   recordExercise: (result: SessionResult) => void;
   checkAndUpdateStreak: () => void;
   clearPending: () => void;
+  hydrateFromCloud: (snapshot: ProgressSnapshot) => void;
+}
+
+/** Extract the syncable snapshot from full store state. */
+export function getProgressSnapshot(s: ProgressState): ProgressSnapshot {
+  return {
+    xp: s.xp,
+    level: s.level,
+    brainScore: s.brainScore,
+    streak: s.streak,
+    recoveryShields: s.recoveryShields,
+    lastActiveDate: s.lastActiveDate,
+    totalExercisesCompleted: s.totalExercisesCompleted,
+    bestAccuracy: s.bestAccuracy,
+    fastestAvgResponseTimeMs: s.fastestAvgResponseTimeMs,
+    xpEarnedToday: s.xpEarnedToday,
+    xpEarnedTodayDate: s.xpEarnedTodayDate,
+    sessionHistory: s.sessionHistory,
+    domains: s.domains,
+    unlockedAchievements: s.unlockedAchievements,
+    updatedAt: s.updatedAt,
+  };
 }
 
 export const useProgressStore = create<ProgressState>()(
@@ -202,6 +246,7 @@ export const useProgressStore = create<ProgressState>()(
       unlockedAchievements: [],
       sessionHistory: [],
       domains: initDomains(),
+      updatedAt: 0,
       pendingLevelUps: 0,
       pendingAchievements: [],
       pendingDifficultyChange: null,
@@ -327,6 +372,7 @@ export const useProgressStore = create<ProgressState>()(
           xpEarnedTodayDate: today,
           sessionHistory: newHistory,
           domains: newDomains,
+          updatedAt: Date.now(),
           unlockedAchievements: [
             ...state.unlockedAchievements,
             ...newlyUnlocked.map((id) => ({ id, unlockedAt: new Date().toISOString() })),
@@ -347,13 +393,32 @@ export const useProgressStore = create<ProgressState>()(
 
         // Streak broke — use a shield if available, otherwise reset
         if (recoveryShields > 0) {
-          set({ lastActiveDate: yesterday, recoveryShields: recoveryShields - 1 });
+          set({ lastActiveDate: yesterday, recoveryShields: recoveryShields - 1, updatedAt: Date.now() });
         } else {
-          set({ streak: 0 });
+          set({ streak: 0, updatedAt: Date.now() });
         }
       },
 
       clearPending: () => set({ pendingLevelUps: 0, pendingAchievements: [], pendingDifficultyChange: null }),
+
+      hydrateFromCloud: (snapshot) => set({
+        xp: snapshot.xp,
+        level: snapshot.level,
+        brainScore: snapshot.brainScore,
+        streak: snapshot.streak,
+        recoveryShields: snapshot.recoveryShields,
+        lastActiveDate: snapshot.lastActiveDate,
+        totalExercisesCompleted: snapshot.totalExercisesCompleted,
+        bestAccuracy: snapshot.bestAccuracy,
+        fastestAvgResponseTimeMs: snapshot.fastestAvgResponseTimeMs,
+        xpEarnedToday: snapshot.xpEarnedToday,
+        xpEarnedTodayDate: snapshot.xpEarnedTodayDate,
+        sessionHistory: snapshot.sessionHistory ?? [],
+        // Merge over a full domain set so every domain key always exists.
+        domains: { ...initDomains(), ...(snapshot.domains ?? {}) },
+        unlockedAchievements: snapshot.unlockedAchievements ?? [],
+        updatedAt: snapshot.updatedAt ?? Date.now(),
+      }),
     }),
     {
       name: 'progress-store',
@@ -389,22 +454,7 @@ export const useProgressStore = create<ProgressState>()(
         }
         return persisted;
       },
-      partialize: (s) => ({
-        xp: s.xp,
-        level: s.level,
-        brainScore: s.brainScore,
-        streak: s.streak,
-        recoveryShields: s.recoveryShields,
-        lastActiveDate: s.lastActiveDate,
-        totalExercisesCompleted: s.totalExercisesCompleted,
-        bestAccuracy: s.bestAccuracy,
-        fastestAvgResponseTimeMs: s.fastestAvgResponseTimeMs,
-        xpEarnedToday: s.xpEarnedToday,
-        xpEarnedTodayDate: s.xpEarnedTodayDate,
-        sessionHistory: s.sessionHistory,
-        domains: s.domains,
-        unlockedAchievements: s.unlockedAchievements,
-      }),
+      partialize: (s) => getProgressSnapshot(s),
     }
   )
 );

@@ -41,11 +41,14 @@ npm install
 
 1. Create a Firebase project at [console.firebase.google.com](https://console.firebase.google.com)
 2. Enable **Email/Password** authentication
-3. Copy the env template and fill in your project values:
+3. Enable **Cloud Firestore** (for cross-device progress sync) and publish the rules from [`firestore.rules`](./firestore.rules) so each user can only access their own document
+4. Copy the env template and fill in your project values:
    ```bash
    cp .env.example .env
    ```
-4. Paste the values from **Firebase Console → Project settings → Your apps → SDK setup** into `.env`
+5. Paste the values from **Firebase Console → Project settings → Your apps → SDK setup** into `.env`
+
+> Cloud sync is **optional** — the app is local-first and works fully offline. If Firestore isn't enabled, progress simply stays on-device.
 
 ### Run
 
