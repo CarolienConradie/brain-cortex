@@ -25,6 +25,7 @@ import {
 import Card from '../components/Card';
 import ProgressBar from '../components/ProgressBar';
 import { getCategoryColor } from '../utils/workoutScheduler';
+import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -33,14 +34,15 @@ export default function HomeScreen() {
   const navigation = useNavigation<Nav>();
   const user = useAuthStore((s) => s.user);
   const getTodaysWorkout = useWorkoutStore((s) => s.getTodaysWorkout);
-  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, adaptiveDifficulty, checkAndUpdateStreak } =
+  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, checkAndUpdateStreak } =
     useProgressStore();
 
   useEffect(() => {
     checkAndUpdateStreak();
   }, []);
 
-  const workout = getTodaysWorkout(adaptiveDifficulty);
+  const workout = getTodaysWorkout(domains.speed.adaptiveDifficulty);
+  const playedDomains = DOMAIN_ORDER.filter((d) => domains[d].sessions > 0);
   const completedCount = workout.exercises.filter((e) => e.completed).length;
   const totalCount = workout.exercises.length;
   const allDone = completedCount === totalCount;
@@ -135,6 +137,35 @@ export default function HomeScreen() {
           />
         </View>
       </Card>
+
+      {/* Cognitive domains */}
+      {playedDomains.length > 0 && (
+        <>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Cognitive Domains</Text>
+          </View>
+          <View style={styles.domainStrip}>
+            {playedDomains.map((d) => {
+              const stat = domains[d];
+              const meta = DOMAIN_META[d];
+              return (
+                <View key={d} style={styles.domainChip}>
+                  <Text style={styles.domainChipIcon}>{meta.icon}</Text>
+                  <View style={{ flex: 1 }}>
+                    <View style={styles.domainChipTop}>
+                      <Text style={styles.domainChipLabel}>{meta.label}</Text>
+                      <Text style={[styles.domainChipScore, { color: meta.color }]}>{stat.score}</Text>
+                    </View>
+                    <View style={styles.domainTrack}>
+                      <View style={[styles.domainFill, { width: `${stat.score}%`, backgroundColor: meta.color }]} />
+                    </View>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </>
+      )}
 
       {/* Today's Workout list */}
       <View style={styles.sectionHeader}>
@@ -428,6 +459,24 @@ const styles = StyleSheet.create({
   scoreValue: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.primary },
   difficultyPill: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: Radius.full },
   difficultyPillText: { fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.4 },
+
+  domainStrip: { gap: Spacing.sm, marginBottom: Spacing.md },
+  domainChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.md,
+    padding: Spacing.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  domainChipIcon: { fontSize: 20 },
+  domainChipTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 },
+  domainChipLabel: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.text },
+  domainChipScore: { fontSize: FontSize.sm, fontWeight: FontWeight.extrabold },
+  domainTrack: { height: 5, backgroundColor: Colors.surfaceAlt, borderRadius: 3, overflow: 'hidden' },
+  domainFill: { height: 5, borderRadius: 3 },
 
   achievementStrip: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.md },
   achievementChip: {

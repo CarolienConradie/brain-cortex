@@ -1,4 +1,5 @@
 import { SessionRecord } from '../store/progressStore';
+import { CognitiveDomain } from '../types';
 import { DailyWorkout } from '../types/workout';
 
 // ─── Shared date helpers ──────────────────────────────────────────────────────
@@ -42,6 +43,13 @@ export interface CategoryStat {
   category: string;
   count: number;
   label: string;
+}
+
+export interface DomainSessionStat {
+  domain: CognitiveDomain;
+  sessions: number;
+  avgAccuracy: number;   // 0–1
+  avgScore: number;
 }
 
 // ─── 7-day daily breakdown ────────────────────────────────────────────────────
@@ -146,6 +154,22 @@ export function getCategoryBreakdown(
       count,
       label: cat.charAt(0).toUpperCase() + cat.slice(1),
     }));
+}
+
+// ─── Per-domain session breakdown (counts & accuracy from history) ────────────
+
+export function getDomainSessionStats(history: SessionRecord[]): DomainSessionStat[] {
+  const groups: Partial<Record<CognitiveDomain, SessionRecord[]>> = {};
+  history.forEach((r) => {
+    (groups[r.domain] ??= []).push(r);
+  });
+  const avg = (arr: number[]) => (arr.length > 0 ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
+  return (Object.entries(groups) as [CognitiveDomain, SessionRecord[]][]).map(([domain, recs]) => ({
+    domain,
+    sessions: recs.length,
+    avgAccuracy: avg(recs.map((r) => r.accuracy)),
+    avgScore: Math.round(avg(recs.map((r) => r.totalScore))),
+  }));
 }
 
 // ─── Improvement insight strings ──────────────────────────────────────────────

@@ -24,11 +24,13 @@ import {
   getScorePoints,
   getCategoryBreakdown,
   getWeekSummary,
+  getDomainSessionStats,
   deriveInsights,
   DayStats,
   CategoryStat,
 } from '../utils/analyticsHelpers';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../constants/theme';
+import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
 import Card from '../components/Card';
 import ProgressBar from '../components/ProgressBar';
 
@@ -75,6 +77,7 @@ export default function AnalyticsScreen() {
     fastestAvgResponseTimeMs,
     brainScore,
     streak,
+    domains,
   } = useProgressStore();
 
   const { workouts } = useWorkoutStore();
@@ -86,6 +89,16 @@ export default function AnalyticsScreen() {
   const scrPoints  = useMemo(() => getScorePoints(sessionHistory),        [sessionHistory]);
   const catStats   = useMemo(() => getCategoryBreakdown(workouts),        [workouts]);
   const weekSum    = useMemo(() => getWeekSummary(sessionHistory),        [sessionHistory]);
+  const domainSessionStats = useMemo(() => getDomainSessionStats(sessionHistory), [sessionHistory]);
+
+  const accByDomain = useMemo(
+    () => Object.fromEntries(domainSessionStats.map((s) => [s.domain, s.avgAccuracy])),
+    [domainSessionStats]
+  );
+  const playedDomains = useMemo(
+    () => DOMAIN_ORDER.filter((d) => domains[d].sessions > 0),
+    [domains]
+  );
   const insights   = useMemo(
     () => deriveInsights(sessionHistory, streak, bestAccuracy, fastestAvgResponseTimeMs),
     [sessionHistory, streak, bestAccuracy, fastestAvgResponseTimeMs]
@@ -188,6 +201,42 @@ export default function AnalyticsScreen() {
           ))}
         </View>
       </Card>
+
+      {/* ── Cognitive domains ───────────────────────────────────────────────── */}
+      {playedDomains.length > 0 && (
+        <Card variant="elevated" style={styles.domainCard}>
+          <Text style={styles.sectionTitle}>Cognitive Domains</Text>
+          <Text style={styles.domainSubtitle}>Your score in each trained area</Text>
+          <View style={styles.domainList}>
+            {playedDomains.map((d) => {
+              const stat = domains[d];
+              const meta = DOMAIN_META[d];
+              const acc = accByDomain[d];
+              return (
+                <View key={d} style={styles.domainRow}>
+                  <Text style={styles.domainRowIcon}>{meta.icon}</Text>
+                  <View style={styles.domainRowInfo}>
+                    <View style={styles.domainRowTop}>
+                      <Text style={styles.domainRowLabel}>{meta.label}</Text>
+                      <Text style={[styles.domainRowScore, { color: meta.color }]}>
+                        {stat.score}
+                        <Text style={styles.domainRowScoreMax}>/100</Text>
+                      </Text>
+                    </View>
+                    <View style={styles.domainRowTrack}>
+                      <View style={[styles.domainRowFill, { width: `${stat.score}%`, backgroundColor: meta.color }]} />
+                    </View>
+                    <Text style={styles.domainRowMeta}>
+                      {stat.sessions} session{stat.sessions !== 1 ? 's' : ''}
+                      {acc !== undefined ? ` · ${Math.round(acc * 100)}% avg accuracy` : ''}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </Card>
+      )}
 
       {/* ── XP per day — bar chart ──────────────────────────────────────────── */}
       <ChartCard
@@ -629,6 +678,21 @@ const styles = StyleSheet.create({
   activityDotInactive: { backgroundColor: Colors.surfaceAlt },
   activityDotCount: { fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white },
   activityDayLabel: { fontSize: 10, color: Colors.textSecondary, fontWeight: FontWeight.medium },
+
+  // Cognitive domains
+  domainCard: { marginBottom: Spacing.md },
+  domainSubtitle: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 2 },
+  domainList: { gap: Spacing.md, marginTop: Spacing.md },
+  domainRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  domainRowIcon: { fontSize: 22 },
+  domainRowInfo: { flex: 1 },
+  domainRowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 },
+  domainRowLabel: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.text },
+  domainRowScore: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold },
+  domainRowScoreMax: { fontSize: FontSize.xs, fontWeight: FontWeight.medium, color: Colors.textMuted },
+  domainRowTrack: { height: 6, backgroundColor: Colors.surfaceAlt, borderRadius: 3, overflow: 'hidden' },
+  domainRowFill: { height: 6, borderRadius: 3 },
+  domainRowMeta: { fontSize: FontSize.xs, color: Colors.textSecondary, marginTop: 5 },
 
   // Chart cards
   chartCard: { marginBottom: Spacing.md, overflow: 'hidden' },

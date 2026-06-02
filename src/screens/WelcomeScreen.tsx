@@ -55,9 +55,9 @@ export default function WelcomeScreen({ navigation }: Props) {
           { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
         ]}
       >
-        <Text style={styles.headline}>Your brain{'\n'}at its best.</Text>
+        <Text style={styles.headline}>Train your{'\n'}brain daily.</Text>
         <Text style={styles.subheadline}>
-          Scientifically designed exercises that boost memory, focus, and cognitive performance — 10 minutes a day.
+          Quick daily exercises that sharpen your mental speed, memory, and focus — just 10 minutes a day.
         </Text>
 
         <View style={styles.featuresRow}>
