@@ -22,6 +22,9 @@ interface AuthState {
   isLoading: boolean;
   /** Last auth error message, cleared on next operation */
   authError: string | null;
+  /** True once the initial cloud sync (pull/seed) has settled for this session */
+  cloudSyncResolved: boolean;
+  setCloudSyncResolved: (resolved: boolean) => void;
 
   login: (email: string, password: string) => Promise<void>;
   loginWithGoogle: (idToken: string) => Promise<void>;
@@ -52,6 +55,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isAuthLoaded: false,
   isLoading: false,
   authError: null,
+  cloudSyncResolved: false,
+
+  setCloudSyncResolved: (resolved) => set({ cloudSyncResolved: resolved }),
 
   initAuthListener: () => {
     const unsubscribe = subscribeToAuthState((firebaseUser) => {
@@ -60,6 +66,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         user: firebaseUser ? buildUserProfile(firebaseUser) : null,
         isAuthenticated: !!firebaseUser,
         isAuthLoaded: true,
+        // Each auth change re-gates on a fresh cloud sync.
+        cloudSyncResolved: false,
       });
     });
     return unsubscribe;
