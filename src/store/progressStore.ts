@@ -1,19 +1,58 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { SessionResult, Difficulty } from '../types';
+import { CognitiveDomain, Difficulty, ExerciseType, SessionResult } from '../types';
 import { getAdaptiveDifficulty } from '../utils/difficultyEngine';
+import { getEngine } from '../utils/engines';
 
 // ─── Session history record (analytics) ──────────────────────────────────────
 
 export interface SessionRecord {
   date: string;             // YYYY-MM-DD
+  exerciseType: ExerciseType;
+  domain: CognitiveDomain;
   accuracy: number;         // 0–1
   avgResponseTimeMs: number;
   totalScore: number;
   xpEarned: number;         // after streak bonus
   difficulty: string;
   completedAt: string;
+}
+
+// ─── Per-domain cognitive stats ──────────────────────────────────────────────
+
+export interface DomainStat {
+  score: number;                  // 0–100 rolling EMA of accuracy in this domain
+  sessions: number;               // sessions completed in this domain
+  bestAccuracy: number;           // 0–1
+  lastPlayed: string | null;      // YYYY-MM-DD
+  adaptiveDifficulty: Difficulty; // per-domain recommended difficulty
+}
+
+export const COGNITIVE_DOMAINS: CognitiveDomain[] = [
+  'speed',
+  'memory',
+  'attention',
+  'reasoning',
+  'language',
+];
+
+function emptyDomainStat(): DomainStat {
+  return { score: 50, sessions: 0, bestAccuracy: 0, lastPlayed: null, adaptiveDifficulty: 'medium' };
+}
+
+function initDomains(): Record<CognitiveDomain, DomainStat> {
+  return COGNITIVE_DOMAINS.reduce((acc, d) => {
+    acc[d] = emptyDomainStat();
+    return acc;
+  }, {} as Record<CognitiveDomain, DomainStat>);
+}
+
+/** Aggregate brain score = mean of scores across domains that have been played. */
+function aggregateBrainScore(domains: Record<CognitiveDomain, DomainStat>): number {
+  const active = COGNITIVE_DOMAINS.map((d) => domains[d]).filter((s) => s && s.sessions > 0);
+  if (active.length === 0) return 50;
+  return Math.round(active.reduce((sum, s) => sum + s.score, 0) / active.length);
 }
 
 // ─── Achievement catalog ──────────────────────────────────────────────────────
@@ -134,7 +173,7 @@ interface ProgressState {
   unlockedAchievements: UnlockedAchievement[];
 
   sessionHistory: SessionRecord[];
-  adaptiveDifficulty: Difficulty;
+  domains: Record<CognitiveDomain, DomainStat>;
 
   // Transient — cleared after ResultsScreen reads them
   pendingLevelUps: number;
@@ -162,7 +201,7 @@ export const useProgressStore = create<ProgressState>()(
       xpEarnedTodayDate: null,
       unlockedAchievements: [],
       sessionHistory: [],
-      adaptiveDifficulty: 'medium',
+      domains: initDomains(),
       pendingLevelUps: 0,
       pendingAchievements: [],
       pendingDifficultyChange: null,
@@ -171,6 +210,7 @@ export const useProgressStore = create<ProgressState>()(
         const state = get();
         const today = todayStr();
         const yesterday = yesterdayStr();
+        const domain = getEngine(result.exerciseType).meta.domain;
 
         // ── Streak ────────────────────────────────────────────────────────────
         let newStreak = state.streak;
@@ -202,17 +242,52 @@ export const useProgressStore = create<ProgressState>()(
             ? state.xpEarnedToday + bonusXP
             : bonusXP;
 
-        // ── Stats ──────────────────────────────────────────────────────────────
+        // ── Global stats ───────────────────────────────────────────────────────
         const newCount = state.totalExercisesCompleted + 1;
         const newBestAccuracy = Math.max(state.bestAccuracy, result.accuracy);
         const newFastest =
           state.fastestAvgResponseTimeMs === 0
             ? result.avgResponseTimeMs
             : Math.min(state.fastestAvgResponseTimeMs, result.avgResponseTimeMs);
-        const newBrainScore = Math.min(
+
+        // ── Session history ──────────────────────────────────────────────────────
+        const newRecord: SessionRecord = {
+          date: today,
+          exerciseType: result.exerciseType,
+          domain,
+          accuracy: result.accuracy,
+          avgResponseTimeMs: result.avgResponseTimeMs,
+          totalScore: result.totalScore,
+          xpEarned: bonusXP,
+          difficulty: result.difficulty,
+          completedAt: result.completedAt,
+        };
+        const newHistory = [...state.sessionHistory, newRecord].slice(-200);
+
+        // ── Per-domain update ────────────────────────────────────────────────────
+        const prevDomain = state.domains[domain] ?? emptyDomainStat();
+        const newDomainScore = Math.min(
           100,
-          Math.round(state.brainScore * 0.65 + result.accuracy * 100 * 0.35)
+          Math.round(prevDomain.score * 0.65 + result.accuracy * 100 * 0.35)
         );
+        const domainHistory = newHistory.filter((r) => r.domain === domain);
+        const newDomainAdaptive = getAdaptiveDifficulty(domainHistory, prevDomain.adaptiveDifficulty);
+        const newDomains: Record<CognitiveDomain, DomainStat> = {
+          ...state.domains,
+          [domain]: {
+            score: newDomainScore,
+            sessions: prevDomain.sessions + 1,
+            bestAccuracy: Math.max(prevDomain.bestAccuracy, result.accuracy),
+            lastPlayed: today,
+            adaptiveDifficulty: newDomainAdaptive,
+          },
+        };
+        const newBrainScore = aggregateBrainScore(newDomains);
+
+        const newDifficultyChange: { from: Difficulty; to: Difficulty } | null =
+          newDomainAdaptive !== prevDomain.adaptiveDifficulty
+            ? { from: prevDomain.adaptiveDifficulty, to: newDomainAdaptive }
+            : null;
 
         // ── Achievements ───────────────────────────────────────────────────────
         const unlockedIds = new Set(state.unlockedAchievements.map((a) => a.id));
@@ -238,23 +313,6 @@ export const useProgressStore = create<ProgressState>()(
         check('level_10',      newLevel >= 10);
         check('workouts_10',   newCount >= 10);
 
-        const newRecord: SessionRecord = {
-          date: today,
-          accuracy: result.accuracy,
-          avgResponseTimeMs: result.avgResponseTimeMs,
-          totalScore: result.totalScore,
-          xpEarned: bonusXP,
-          difficulty: result.difficulty,
-          completedAt: result.completedAt,
-        };
-
-        const newHistory = [...state.sessionHistory, newRecord].slice(-200);
-        const newAdaptive = getAdaptiveDifficulty(newHistory, state.adaptiveDifficulty);
-        const newDifficultyChange: { from: Difficulty; to: Difficulty } | null =
-          newAdaptive !== state.adaptiveDifficulty
-            ? { from: state.adaptiveDifficulty, to: newAdaptive }
-            : null;
-
         set({
           xp: newXP,
           level: newLevel,
@@ -268,7 +326,7 @@ export const useProgressStore = create<ProgressState>()(
           xpEarnedToday: newXpToday,
           xpEarnedTodayDate: today,
           sessionHistory: newHistory,
-          adaptiveDifficulty: newAdaptive,
+          domains: newDomains,
           unlockedAchievements: [
             ...state.unlockedAchievements,
             ...newlyUnlocked.map((id) => ({ id, unlockedAt: new Date().toISOString() })),
@@ -280,7 +338,7 @@ export const useProgressStore = create<ProgressState>()(
       },
 
       checkAndUpdateStreak: () => {
-        const { lastActiveDate, streak, recoveryShields } = get();
+        const { lastActiveDate, recoveryShields } = get();
         if (!lastActiveDate) return;
 
         const today = todayStr();
@@ -299,7 +357,38 @@ export const useProgressStore = create<ProgressState>()(
     }),
     {
       name: 'progress-store',
+      version: 1,
       storage: createJSONStorage(() => AsyncStorage),
+      migrate: (persisted: any, version: number) => {
+        if (!persisted) return persisted;
+        // v0 → v1: introduce per-domain stats. All prior sessions were
+        // multiplication (the speed domain), so fold legacy data into `speed`.
+        if (version === 0) {
+          const domains = initDomains();
+          domains.speed = {
+            score: typeof persisted.brainScore === 'number' ? persisted.brainScore : 50,
+            sessions: persisted.totalExercisesCompleted ?? 0,
+            bestAccuracy: persisted.bestAccuracy ?? 0,
+            lastPlayed: persisted.lastActiveDate ?? null,
+            adaptiveDifficulty: persisted.adaptiveDifficulty ?? 'medium',
+          };
+          const sessionHistory = Array.isArray(persisted.sessionHistory)
+            ? persisted.sessionHistory.map((r: any) => ({
+                ...r,
+                exerciseType: r.exerciseType ?? 'multiplication',
+                domain: r.domain ?? 'speed',
+              }))
+            : [];
+          const { adaptiveDifficulty, ...rest } = persisted;
+          return {
+            ...rest,
+            domains,
+            sessionHistory,
+            brainScore: aggregateBrainScore(domains),
+          };
+        }
+        return persisted;
+      },
       partialize: (s) => ({
         xp: s.xp,
         level: s.level,
@@ -313,7 +402,7 @@ export const useProgressStore = create<ProgressState>()(
         xpEarnedToday: s.xpEarnedToday,
         xpEarnedTodayDate: s.xpEarnedTodayDate,
         sessionHistory: s.sessionHistory,
-        adaptiveDifficulty: s.adaptiveDifficulty,
+        domains: s.domains,
         unlockedAchievements: s.unlockedAchievements,
       }),
     }

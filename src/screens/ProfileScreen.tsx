@@ -26,6 +26,7 @@ import {
 } from '../constants/theme';
 import Card from '../components/Card';
 import ProgressBar from '../components/ProgressBar';
+import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
 
 const ACHIEVEMENT_ORDER: AchievementId[] = [
   'first_workout',
@@ -56,6 +57,7 @@ export default function ProfileScreen() {
     bestAccuracy,
     fastestAvgResponseTimeMs,
     unlockedAchievements,
+    domains,
   } = useProgressStore();
 
   const levelProgress = getLevelProgress(xp);
@@ -135,6 +137,39 @@ export default function ProfileScreen() {
           value={fastestAvgResponseTimeMs > 0 ? `${(fastestAvgResponseTimeMs / 1000).toFixed(1)}` : '—'}
           suffix={fastestAvgResponseTimeMs > 0 ? 's' : ''}
         />
+      </View>
+
+      {/* Cognitive profile */}
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>🧩 Cognitive Profile</Text>
+      </View>
+      <View style={styles.domainGrid}>
+        {DOMAIN_ORDER.map((d) => {
+          const stat = domains[d];
+          const meta = DOMAIN_META[d];
+          const played = stat.sessions > 0;
+          return (
+            <View key={d} style={[styles.domainCard, !played && styles.domainCardLocked]}>
+              <Text style={[styles.domainIcon, !played && styles.iconLocked]}>{meta.icon}</Text>
+              <Text style={styles.domainLabel}>{meta.label}</Text>
+              {played ? (
+                <>
+                  <Text style={[styles.domainScore, { color: meta.color }]}>
+                    {stat.score}
+                    <Text style={styles.domainScoreMax}>/100</Text>
+                  </Text>
+                  <View style={styles.domainTrack}>
+                    <View style={[styles.domainFill, { width: `${stat.score}%`, backgroundColor: meta.color }]} />
+                  </View>
+                </>
+              ) : (
+                <View style={styles.soonBadge}>
+                  <Text style={styles.soonText}>Coming soon</Text>
+                </View>
+              )}
+            </View>
+          );
+        })}
       </View>
 
       {/* Achievements */}
@@ -287,6 +322,38 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: Radius.full,
   },
+
+  domainGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  domainCard: {
+    width: '47.5%',
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.md,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    padding: Spacing.md,
+    gap: 4,
+  },
+  domainCardLocked: { backgroundColor: Colors.surfaceAlt },
+  domainIcon: { fontSize: 24 },
+  domainLabel: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.text },
+  domainScore: { fontSize: FontSize.xl, fontWeight: FontWeight.extrabold, marginTop: 2 },
+  domainScoreMax: { fontSize: FontSize.xs, fontWeight: FontWeight.medium, color: Colors.textMuted },
+  domainTrack: { height: 5, backgroundColor: Colors.surfaceAlt, borderRadius: 3, overflow: 'hidden', marginTop: 4 },
+  domainFill: { height: 5, borderRadius: 3 },
+  soonBadge: {
+    alignSelf: 'flex-start',
+    marginTop: 4,
+    backgroundColor: Colors.surfaceAlt,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.full,
+  },
+  soonText: { fontSize: FontSize.xs, fontWeight: FontWeight.semibold, color: Colors.textMuted },
 
   achievementsGrid: {
     flexDirection: 'row',

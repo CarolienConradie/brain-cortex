@@ -16,6 +16,7 @@ import ProgressBar from '../../components/ProgressBar';
 import { TIME_LIMITS_MS } from '../../utils/scoringEngine';
 import { assessDifficulty } from '../../utils/difficultyEngine';
 import { useProgressStore } from '../../store/progressStore';
+import { getEngine } from '../../utils/engines';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -48,8 +49,11 @@ const COMING_SOON = [
 export default function ExerciseListScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
-  const { sessionHistory, adaptiveDifficulty } = useProgressStore();
-  const assessment = assessDifficulty(sessionHistory, adaptiveDifficulty);
+  const { sessionHistory, domains } = useProgressStore();
+  // This screen offers the multiplication exercise → assess against its domain.
+  const domain = getEngine('multiplication').meta.domain;
+  const domainHistory = sessionHistory.filter((r) => r.domain === domain);
+  const assessment = assessDifficulty(domainHistory, domains[domain].adaptiveDifficulty);
   const hasData = assessment.metrics.sessionCount >= 2;
 
   const handleStart = (difficulty: Difficulty) => {
