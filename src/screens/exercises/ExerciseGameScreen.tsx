@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
+  Difficulty,
   ExerciseQuestion,
   GamePhase,
   QuestionResult,
@@ -20,6 +21,7 @@ import {
 } from '../../types';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../constants/theme';
 import { scoreQuestion, buildSessionResult } from '../../utils/scoringEngine';
+import { stepWithinSession } from '../../utils/difficultyEngine';
 import { getEngine } from '../../utils/engines';
 import { useGameTimer } from '../../hooks/useGameTimer';
 import { useWorkoutStore } from '../../store/workoutStore';
@@ -33,6 +35,13 @@ const TOTAL_QUESTIONS = 10;
 const FEEDBACK_MS = 900;
 const COUNTDOWN_START = 3;
 
+const DIFF_ORDER: Difficulty[] = ['easy', 'medium', 'hard'];
+const DIFF_COLOR: Record<Difficulty, string> = {
+  easy: Colors.success,
+  medium: Colors.warning,
+  hard: Colors.error,
+};
+
 export default function ExerciseGameScreen({ navigation, route }: Props) {
   const { difficulty, exerciseType, workoutDate, workoutExerciseId } = route.params;
   const markExerciseComplete = useWorkoutStore((s) => s.markExerciseComplete);
@@ -40,34 +49,39 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const timer = useGameTimer();
 
-  // ─── Engine (resolved from registry) ────────────────────────────────────────
+  // ─── Engine ──────────────────────────────────────────────────────────────────
   const engine = useMemo(() => getEngine(exerciseType), [exerciseType]);
   const interaction = engine.meta.interaction;
-  const timeLimitMs = useMemo(() => engine.timeLimitMs(difficulty), [engine, difficulty]);
-
-  // ─── Questions (generated once) ────────────────────────────────────────────
-  const questions = useMemo<ExerciseQuestion[]>(
-    () => engine.generate(difficulty, TOTAL_QUESTIONS),
-    []
-  );
+  const startTimeLimit = useMemo(() => engine.timeLimitMs(difficulty), [engine, difficulty]);
 
   // ─── Game state ─────────────────────────────────────────────────────────────
   const [phase, setPhase] = useState<GamePhase>('loading');
   const [countdownNum, setCountdownNum] = useState<number>(COUNTDOWN_START);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [currentQuestion, setCurrentQuestion] = useState<ExerciseQuestion | null>(null);
+  const [liveDifficulty, setLiveDifficulty] = useState<Difficulty>(difficulty);
+  const [difficultyFlash, setDifficultyFlash] = useState<{ dir: 'up' | 'down'; to: Difficulty } | null>(null);
   const [userInput, setUserInput] = useState('');
-  const [seqAnswer, setSeqAnswer] = useState<number[]>([]); // tapped tile indices
+  const [seqAnswer, setSeqAnswer] = useState<number[]>([]);
   const [results, setResults] = useState<QuestionResult[]>([]);
   const [lastIsCorrect, setLastIsCorrect] = useState(false);
   const [streak, setStreak] = useState(0);
   const [runningScore, setRunningScore] = useState(0);
 
-  // Refs to avoid stale closures in timers/animations
+  // Refs (avoid stale closures in timers/callbacks)
   const streakRef = useRef(0);
   const resultsRef = useRef<QuestionResult[]>([]);
   const inputRef = useRef<TextInput>(null);
   const isMounted = useRef(true);
   const studyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flashTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Adaptive (CAT) refs
+  const liveDiffRef = useRef<Difficulty>(difficulty);
+  const recentRef = useRef<boolean[]>([]);                 // correctness since last difficulty change
+  const currentQuestionRef = useRef<ExerciseQuestion | null>(null);
+  const currentTimeLimitRef = useRef<number>(startTimeLimit);
+  const lastKeyRef = useRef<string>('');                   // avoids back-to-back duplicate questions
 
   // ─── Animations ─────────────────────────────────────────────────────────────
   const timerBarAnim = useRef(new Animated.Value(1)).current;
@@ -87,10 +101,11 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       timerAnimRef.current?.stop();
       studyAnimRef.current?.stop();
       if (studyTimeoutRef.current) clearTimeout(studyTimeoutRef.current);
+      if (flashTimeoutRef.current) clearTimeout(flashTimeoutRef.current);
     };
   }, []);
 
-  // ─── Phase: loading → countdown ────────────────────────────────────────────
+  // ─── loading → countdown ─────────────────────────────────────────────────────
   useEffect(() => {
     const t = setTimeout(() => {
       if (isMounted.current) beginCountdown();
@@ -98,7 +113,6 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     return () => clearTimeout(t);
   }, []);
 
-  // ─── Countdown ──────────────────────────────────────────────────────────────
   const animateCountdownNumber = useCallback(() => {
     countdownScale.setValue(0.4);
     countdownOpacity.setValue(0);
@@ -128,23 +142,40 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     }, 1000);
   }, []);
 
-  // ─── Question entry (decides study vs. recall) ──────────────────────────────
+  // ─── Question entry: generate at the live difficulty, then study/recall ──────
   const beginQuestion = useCallback((index: number) => {
     if (!isMounted.current) return;
+
+    const diff = liveDiffRef.current;
+    const keyOf = (x: ExerciseQuestion) => {
+      const seq = x.payload?.sequence;
+      return Array.isArray(seq) ? (seq as string[]).join(',') : x.displayText;
+    };
+    let q = engine.generateOne(diff);
+    let attempts = 0;
+    while (attempts < 4 && keyOf(q) === lastKeyRef.current) {
+      q = engine.generateOne(diff);
+      attempts++;
+    }
+    lastKeyRef.current = keyOf(q);
+    currentQuestionRef.current = q;
+    currentTimeLimitRef.current = engine.timeLimitMs(diff);
+
+    setCurrentQuestion(q);
+    setLiveDifficulty(diff);
     setCurrentIndex(index);
     setUserInput('');
     setSeqAnswer([]);
 
-    const studyMs = engine.studyDurationMs?.(difficulty);
+    const studyMs = engine.studyDurationMs?.(diff);
     if (interaction === 'sequence-recall' && studyMs) {
-      beginStudy(index, studyMs);
+      beginStudy(index, studyMs, q);
     } else {
       beginRecall(index);
     }
-  }, [engine, difficulty, interaction]);
+  }, [engine, interaction]);
 
-  // ─── Study phase (memorize) ─────────────────────────────────────────────────
-  const beginStudy = useCallback((index: number, studyMs: number) => {
+  const beginStudy = useCallback((index: number, studyMs: number, _q: ExerciseQuestion) => {
     setPhase('study');
     studyBarAnim.setValue(1);
     const anim = Animated.timing(studyBarAnim, { toValue: 0, duration: studyMs, useNativeDriver: false });
@@ -155,7 +186,6 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     }, studyMs);
   }, []);
 
-  // ─── Recall / answer phase ──────────────────────────────────────────────────
   const beginRecall = useCallback((index: number) => {
     if (!isMounted.current) return;
     setPhase('question');
@@ -168,11 +198,10 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       Animated.timing(questionOpacity, { toValue: 1, duration: 200, useNativeDriver: true }),
     ]).start();
 
-    // Animate timer bar from full to empty over the time limit
     timerBarAnim.setValue(1);
     const anim = Animated.timing(timerBarAnim, {
       toValue: 0,
-      duration: timeLimitMs,
+      duration: currentTimeLimitRef.current,
       useNativeDriver: false,
     });
     timerAnimRef.current = anim;
@@ -183,15 +212,14 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     if (interaction === 'numeric-input') {
       setTimeout(() => inputRef.current?.focus(), 150);
     }
-  }, [difficulty, timeLimitMs, interaction]);
+  }, [interaction]);
 
-  // ─── Timeout (time ran out) ──────────────────────────────────────────────────
   const handleTimeout = useCallback((index: number) => {
     if (!isMounted.current) return;
     commitAnswer(index, null);
   }, []);
 
-  // ─── Answer handlers per interaction ────────────────────────────────────────
+  // ─── Answer handlers ──────────────────────────────────────────────────────────
   const handleSubmit = useCallback(() => {
     if (phase !== 'question' || userInput.trim() === '') return;
     commitAnswer(currentIndex, userInput);
@@ -204,7 +232,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
 
   const handleTapTile = useCallback((tileIndex: number) => {
     if (phase !== 'question') return;
-    const q = questions[currentIndex];
+    const q = currentQuestionRef.current;
     const seqLen = (q?.payload?.sequence as string[] | undefined)?.length ?? 0;
     const tilesForQ = q?.choices ?? [];
     const next = [...seqAnswer, tileIndex];
@@ -212,82 +240,92 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     if (next.length >= seqLen) {
       commitAnswer(currentIndex, next.map((idx) => tilesForQ[idx]).join(','));
     }
-  }, [phase, currentIndex, questions, seqAnswer]);
+  }, [phase, currentIndex, seqAnswer]);
 
   const handleUndoTile = useCallback(() => {
     setSeqAnswer((prev) => prev.slice(0, -1));
   }, []);
 
   // ─── Commit an answer ────────────────────────────────────────────────────────
-  const commitAnswer = useCallback(
-    (index: number, rawAnswer: string | null) => {
-      timerAnimRef.current?.stop();
-      timerAnimRef.current = null;
+  const commitAnswer = useCallback((index: number, rawAnswer: string | null) => {
+    timerAnimRef.current?.stop();
+    timerAnimRef.current = null;
 
-      const question = questions[index];
-      const responseTime = timer.getQuestionElapsed();
-      const isCorrect = rawAnswer !== null && engine.isCorrect(question, rawAnswer);
+    const question = currentQuestionRef.current;
+    if (!question) return;
+    const timeLimitMs = currentTimeLimitRef.current;
+    const responseTime = timer.getQuestionElapsed();
+    const isCorrect = rawAnswer !== null && engine.isCorrect(question, rawAnswer);
 
-      const newStreak = isCorrect ? streakRef.current + 1 : 0;
-      streakRef.current = newStreak;
-      if (isMounted.current) {
-        setStreak(newStreak);
-        setLastIsCorrect(isCorrect);
+    const newStreak = isCorrect ? streakRef.current + 1 : 0;
+    streakRef.current = newStreak;
+    if (isMounted.current) {
+      setStreak(newStreak);
+      setLastIsCorrect(isCorrect);
+    }
+
+    const points = scoreQuestion(isCorrect, responseTime, timeLimitMs, newStreak);
+
+    const result: QuestionResult = {
+      question,
+      userAnswerLabel: rawAnswer === null ? null : engine.formatUserAnswer(rawAnswer),
+      correctAnswerLabel: engine.correctAnswerLabel(question),
+      isCorrect,
+      responseTimeMs: Math.min(responseTime, timeLimitMs),
+      pointsEarned: points,
+      timeLimitMs,
+    };
+
+    const newResults = [...resultsRef.current, result];
+    resultsRef.current = newResults;
+
+    // ── Real-time adaptive difficulty (CAT) ──
+    recentRef.current = [...recentRef.current, isCorrect];
+    const nextDiff = stepWithinSession(liveDiffRef.current, recentRef.current);
+    if (nextDiff !== liveDiffRef.current) {
+      const dir: 'up' | 'down' =
+        DIFF_ORDER.indexOf(nextDiff) > DIFF_ORDER.indexOf(liveDiffRef.current) ? 'up' : 'down';
+      liveDiffRef.current = nextDiff;
+      recentRef.current = [];
+      if (isMounted.current) triggerFlash(dir, nextDiff);
+    }
+
+    if (isMounted.current) {
+      setResults(newResults);
+      setRunningScore((s) => s + points);
+      setPhase('feedback');
+    }
+
+    feedbackOpacity.setValue(0.9);
+    Animated.timing(feedbackOpacity, {
+      toValue: 0,
+      duration: FEEDBACK_MS - 100,
+      useNativeDriver: true,
+    }).start();
+
+    setTimeout(() => {
+      if (!isMounted.current) return;
+      if (index + 1 >= TOTAL_QUESTIONS) {
+        finishGame(newResults);
+      } else {
+        beginQuestion(index + 1);
       }
+    }, FEEDBACK_MS);
+  }, [engine]);
 
-      const points = scoreQuestion(isCorrect, responseTime, timeLimitMs, newStreak);
-
-      const result: QuestionResult = {
-        question,
-        userAnswerLabel: rawAnswer === null ? null : engine.formatUserAnswer(rawAnswer),
-        correctAnswerLabel: engine.correctAnswerLabel(question),
-        isCorrect,
-        responseTimeMs: Math.min(responseTime, timeLimitMs),
-        pointsEarned: points,
-        timeLimitMs,
-      };
-
-      const newResults = [...resultsRef.current, result];
-      resultsRef.current = newResults;
-
-      if (isMounted.current) {
-        setResults(newResults);
-        setRunningScore((s) => s + points);
-        setPhase('feedback');
-      }
-
-      // Feedback flash
-      feedbackOpacity.setValue(0.9);
-      Animated.timing(feedbackOpacity, {
-        toValue: 0,
-        duration: FEEDBACK_MS - 100,
-        useNativeDriver: true,
-      }).start();
-
-      // Advance
-      const t = setTimeout(() => {
-        if (!isMounted.current) return;
-        if (index + 1 >= TOTAL_QUESTIONS) {
-          finishGame(newResults);
-        } else {
-          beginQuestion(index + 1);
-        }
-      }, FEEDBACK_MS);
-
-      return () => clearTimeout(t);
-    },
-    [questions, difficulty, engine, timeLimitMs]
-  );
+  const triggerFlash = useCallback((dir: 'up' | 'down', to: Difficulty) => {
+    setDifficultyFlash({ dir, to });
+    if (flashTimeoutRef.current) clearTimeout(flashTimeoutRef.current);
+    flashTimeoutRef.current = setTimeout(() => {
+      if (isMounted.current) setDifficultyFlash(null);
+    }, 1400);
+  }, []);
 
   // ─── Finish ──────────────────────────────────────────────────────────────────
   const finishGame = useCallback((finalResults: QuestionResult[]) => {
     setPhase('done');
-    const sessionResult = buildSessionResult(
-      finalResults,
-      exerciseType,
-      difficulty,
-      timer.getSessionElapsed()
-    );
+    // Session is labelled by the chosen difficulty; CAT varied it in-session.
+    const sessionResult = buildSessionResult(finalResults, exerciseType, difficulty, timer.getSessionElapsed());
     recordExercise(sessionResult);
     if (workoutDate && workoutExerciseId) {
       markExerciseComplete(workoutDate, workoutExerciseId, sessionResult.totalScore);
@@ -299,7 +337,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     }, 300);
   }, [exerciseType, difficulty, navigation, workoutDate, workoutExerciseId, markExerciseComplete, recordExercise]);
 
-  // ─── Back / quit ─────────────────────────────────────────────────────────────
+  // ─── Quit ─────────────────────────────────────────────────────────────────────
   const handleQuit = () => {
     Alert.alert('Quit Exercise?', 'Your progress will be lost.', [
       { text: 'Keep Going', style: 'cancel' },
@@ -317,10 +355,10 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   };
 
   // ─── Derived display values ───────────────────────────────────────────────
-  const question = questions[currentIndex];
+  const question = currentQuestion;
   const sequence = (question?.payload?.sequence as string[] | undefined) ?? [];
   const tiles = question?.choices ?? [];
-  const difficultyColor = { easy: Colors.success, medium: Colors.warning, hard: Colors.error }[difficulty];
+  const difficultyColor = DIFF_COLOR[liveDifficulty];
   const timerBarColor = timerBarAnim.interpolate({
     inputRange: [0, 0.3, 1],
     outputRange: [Colors.error, Colors.warning, Colors.success],
@@ -349,14 +387,13 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
         </Text>
         <View style={[styles.difficultyPill, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
           <Text style={styles.difficultyPillText}>
-            {difficulty.toUpperCase()} · {timeLimitMs / 1000}s per question
+            {difficulty.toUpperCase()} · adapts as you play
           </Text>
         </View>
       </View>
     );
   }
 
-  // ─── Done (brief transition state) ──────────────────────────────────────────
   if (phase === 'done') {
     return <View style={[styles.fullScreen, { backgroundColor: Colors.background }]} />;
   }
@@ -378,7 +415,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
           </TouchableOpacity>
 
           <View style={styles.progressDots}>
-            {questions.map((_, i) => (
+            {Array.from({ length: TOTAL_QUESTIONS }).map((_, i) => (
               <View
                 key={i}
                 style={[
@@ -412,8 +449,29 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
           />
         </View>
 
+        {/* Adaptive difficulty flash */}
+        {difficultyFlash && (
+          <View style={styles.flashWrap} pointerEvents="none">
+            <View
+              style={[
+                styles.flashPill,
+                { backgroundColor: difficultyFlash.dir === 'up' ? Colors.primaryLight : Colors.warningLight },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.flashText,
+                  { color: difficultyFlash.dir === 'up' ? Colors.primary : Colors.warning },
+                ]}
+              >
+                {difficultyFlash.dir === 'up' ? '🔼 Leveled up to ' : '🔽 Eased to '}
+                {difficultyFlash.to.charAt(0).toUpperCase() + difficultyFlash.to.slice(1)}
+              </Text>
+            </View>
+          </View>
+        )}
+
         {isStudy ? (
-          /* ── Study phase ───────────────────────────────────────────────── */
           <View style={styles.questionArea}>
             <Text style={styles.studyLabel}>🧠 Memorize the sequence</Text>
             <View style={styles.studyRow}>
@@ -427,7 +485,6 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
           </View>
         ) : (
           <>
-            {/* Question card */}
             <View style={styles.questionArea}>
               <View style={styles.metaRow}>
                 <Text style={styles.questionCounter}>
@@ -440,7 +497,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
                 )}
                 <View style={[styles.difficultyBadgeSmall, { backgroundColor: `${difficultyColor}20` }]}>
                   <Text style={[styles.difficultyBadgeText, { color: difficultyColor }]}>
-                    {difficulty}
+                    {liveDifficulty}
                   </Text>
                 </View>
               </View>
@@ -471,7 +528,6 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
               <Text style={styles.correctCount}>✓ {correctCount} correct</Text>
             </View>
 
-            {/* Answer area */}
             <View style={styles.answerArea}>
               {interaction === 'numeric-input' && (
                 <>
@@ -549,12 +605,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  fullScreen: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.sm,
-  },
+  fullScreen: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.sm },
   quitBtn: {
     position: 'absolute',
     right: Spacing.lg,
@@ -566,19 +617,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   quitBtnText: { fontSize: 16, color: Colors.white, fontWeight: FontWeight.semibold },
-  countdownNumber: {
-    fontSize: 120,
-    fontWeight: FontWeight.extrabold,
-    color: Colors.white,
-    lineHeight: 130,
-  },
+  countdownNumber: { fontSize: 120, fontWeight: FontWeight.extrabold, color: Colors.white, lineHeight: 130 },
   countdownSub: { fontSize: FontSize.lg, color: 'rgba(255,255,255,0.75)' },
-  difficultyPill: {
-    marginTop: Spacing.lg,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: Radius.full,
-  },
+  difficultyPill: { marginTop: Spacing.lg, paddingHorizontal: 16, paddingVertical: 8, borderRadius: Radius.full },
   difficultyPillText: {
     fontSize: FontSize.sm,
     fontWeight: FontWeight.semibold,
@@ -608,23 +649,13 @@ const styles = StyleSheet.create({
   dotActive: { backgroundColor: Colors.primary, width: 24 },
   dotCorrect: { backgroundColor: Colors.success },
   dotWrong: { backgroundColor: Colors.error },
-  scoreChip: {
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: Radius.full,
-  },
-  scoreChipText: {
-    fontSize: FontSize.sm,
-    fontWeight: FontWeight.bold,
-    color: Colors.primary,
-  },
-  timerTrack: {
-    height: 5,
-    backgroundColor: Colors.border,
-    overflow: 'hidden',
-  },
+  scoreChip: { backgroundColor: Colors.primaryLight, paddingHorizontal: 10, paddingVertical: 5, borderRadius: Radius.full },
+  scoreChipText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.primary },
+  timerTrack: { height: 5, backgroundColor: Colors.border, overflow: 'hidden' },
   timerFill: { height: 5 },
+  flashWrap: { alignItems: 'center', marginTop: Spacing.sm },
+  flashPill: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: Radius.full },
+  flashText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold },
   questionArea: {
     flex: 1,
     alignItems: 'center',
@@ -632,44 +663,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xl,
     gap: Spacing.sm,
   },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    marginBottom: Spacing.md,
-  },
-  questionCounter: {
-    fontSize: FontSize.sm,
-    fontWeight: FontWeight.semibold,
-    color: Colors.textSecondary,
-  },
-  streakBadge: {
-    backgroundColor: '#FFF4E0',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radius.full,
-  },
-  streakText: {
-    fontSize: FontSize.xs,
-    fontWeight: FontWeight.bold,
-    color: Colors.warning,
-  },
-  difficultyBadgeSmall: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radius.full,
-  },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.md },
+  questionCounter: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.textSecondary },
+  streakBadge: { backgroundColor: '#FFF4E0', paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.full },
+  streakText: { fontSize: FontSize.xs, fontWeight: FontWeight.bold, color: Colors.warning },
+  difficultyBadgeSmall: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.full },
   difficultyBadgeText: {
     fontSize: FontSize.xs,
     fontWeight: FontWeight.bold,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  prompt: {
-    fontSize: FontSize.lg,
-    color: Colors.textSecondary,
-    fontWeight: FontWeight.medium,
-  },
+  prompt: { fontSize: FontSize.lg, color: Colors.textSecondary, fontWeight: FontWeight.medium },
   questionText: {
     fontSize: 54,
     fontWeight: FontWeight.extrabold,
@@ -677,12 +682,7 @@ const styles = StyleSheet.create({
     letterSpacing: -1,
     textAlign: 'center',
   },
-  correctCount: {
-    fontSize: FontSize.sm,
-    color: Colors.textMuted,
-    marginTop: Spacing.sm,
-  },
-  // ── Sequence recall ──
+  correctCount: { fontSize: FontSize.sm, color: Colors.textMuted, marginTop: Spacing.sm },
   slotsRow: {
     flexDirection: 'row',
     gap: Spacing.sm,
@@ -701,19 +701,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   slotText: { fontSize: 26 },
-  // ── Study phase ──
-  studyLabel: {
-    fontSize: FontSize.lg,
-    fontWeight: FontWeight.bold,
-    color: Colors.text,
-    marginBottom: Spacing.md,
-  },
-  studyRow: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-  },
+  studyLabel: { fontSize: FontSize.lg, fontWeight: FontWeight.bold, color: Colors.text, marginBottom: Spacing.md },
+  studyRow: { flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap', justifyContent: 'center' },
   studySymbolWrap: {
     width: 60,
     height: 60,
@@ -723,16 +712,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   studySymbol: { fontSize: 34 },
-  studyHint: {
-    fontSize: FontSize.sm,
-    color: Colors.textSecondary,
-    marginTop: Spacing.lg,
-  },
-  answerArea: {
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.xl,
-    gap: Spacing.md,
-  },
+  studyHint: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: Spacing.lg },
+  answerArea: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xl, gap: Spacing.md },
   answerInput: {
     height: 72,
     backgroundColor: Colors.surface,
@@ -753,11 +734,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   submitBtnDisabled: { opacity: 0.4 },
-  submitBtnText: {
-    fontSize: FontSize.lg,
-    fontWeight: FontWeight.bold,
-    color: Colors.white,
-  },
+  submitBtnText: { fontSize: FontSize.lg, fontWeight: FontWeight.bold, color: Colors.white },
   feedbackOverlay: {
     position: 'absolute',
     top: 0,
@@ -767,14 +744,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  feedbackIcon: {
-    fontSize: 72,
-    color: Colors.text,
-  },
-  feedbackCorrect: {
-    fontSize: FontSize.xl,
-    fontWeight: FontWeight.bold,
-    color: Colors.text,
-    marginTop: Spacing.sm,
-  },
+  feedbackIcon: { fontSize: 72, color: Colors.text },
+  feedbackCorrect: { fontSize: FontSize.xl, fontWeight: FontWeight.bold, color: Colors.text, marginTop: Spacing.sm },
 });

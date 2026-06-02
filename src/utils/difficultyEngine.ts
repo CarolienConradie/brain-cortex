@@ -211,6 +211,28 @@ export function assessDifficulty(
   };
 }
 
+// ─── Within-session adaptive difficulty (real-time CAT) ───────────────────────
+
+const SESSION_WINDOW = 3; // questions of recent history to react to
+
+/**
+ * Computerised-adaptive-testing step: given the current live difficulty and the
+ * correctness of recent answers (since the last change), decide whether to step
+ * up, down, or hold. Steered to keep the player in flow (challenge ≈ skill):
+ *   - 3/3 recent correct → step up
+ *   - ≤1/3 recent correct → step down
+ * Caller resets the window after a step so changes can't fire every question.
+ */
+export function stepWithinSession(current: Difficulty, recentCorrect: boolean[]): Difficulty {
+  if (recentCorrect.length < SESSION_WINDOW) return current;
+  const idx = DIFFICULTY_ORDER.indexOf(current);
+  const last = recentCorrect.slice(-SESSION_WINDOW);
+  const correct = last.filter(Boolean).length;
+  if (correct === SESSION_WINDOW && idx < DIFFICULTY_ORDER.length - 1) return DIFFICULTY_ORDER[idx + 1];
+  if (correct <= 1 && idx > 0) return DIFFICULTY_ORDER[idx - 1];
+  return current;
+}
+
 // Convenience wrapper — returns just the recommended difficulty
 export function getAdaptiveDifficulty(
   history: SessionRecord[],

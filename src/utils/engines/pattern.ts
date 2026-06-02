@@ -67,6 +67,18 @@ function buildChoices(answer: number): string[] {
   return shuffle([answer, ...distractors]).map(String);
 }
 
+function makePatternQuestion(difficulty: Difficulty): ExerciseQuestion {
+  const terms = makeTerms(difficulty);
+  const answer = terms[4];
+  const shown = terms.slice(0, 4);
+  return {
+    id: `pattern_${Date.now()}_${Math.floor(Math.random() * 100000)}`,
+    displayText: `${shown.join(',  ')},  ?`,
+    choices: buildChoices(answer),
+    payload: { answer },
+  };
+}
+
 // ─── Engine ───────────────────────────────────────────────────────────────────
 
 const TIME_LIMITS: Record<Difficulty, number> = { easy: 12_000, medium: 11_000, hard: 10_000 };
@@ -86,19 +98,11 @@ export const patternEngine: ExerciseEngine = {
   },
 
   generate(difficulty, count) {
-    const questions: ExerciseQuestion[] = [];
-    for (let i = 0; i < count; i++) {
-      const terms = makeTerms(difficulty);
-      const answer = terms[4];
-      const shown = terms.slice(0, 4);
-      questions.push({
-        id: `pattern_${i}_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-        displayText: `${shown.join(',  ')},  ?`,
-        choices: buildChoices(answer),
-        payload: { answer },
-      });
-    }
-    return questions;
+    return Array.from({ length: count }, () => makePatternQuestion(difficulty));
+  },
+
+  generateOne(difficulty) {
+    return makePatternQuestion(difficulty);
   },
 
   timeLimitMs(difficulty) {

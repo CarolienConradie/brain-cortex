@@ -22,6 +22,21 @@ function sample<T>(arr: T[], n: number): T[] {
   return shuffle(arr).slice(0, n);
 }
 
+function makeMemoryQuestion(difficulty: Difficulty): ExerciseQuestion {
+  const len = LENGTH[difficulty];
+  const distractorCount = DISTRACTORS[difficulty];
+  const sequence = sample(POOL, len);
+  const remaining = POOL.filter((s) => !sequence.includes(s));
+  const distractors = sample(remaining, distractorCount);
+  const tiles = shuffle([...sequence, ...distractors]);
+  return {
+    id: `memory_${Date.now()}_${Math.floor(Math.random() * 100000)}`,
+    displayText: 'Recall the sequence in order',
+    choices: tiles,
+    payload: { sequence },
+  };
+}
+
 /**
  * Memory Sequence — trains working memory. Study a sequence of symbols, then
  * tap them back in the correct order.
@@ -38,22 +53,11 @@ export const memoryEngine: ExerciseEngine = {
   },
 
   generate(difficulty, count) {
-    const len = LENGTH[difficulty];
-    const distractorCount = DISTRACTORS[difficulty];
-    const questions: ExerciseQuestion[] = [];
-    for (let i = 0; i < count; i++) {
-      const sequence = sample(POOL, len);
-      const remaining = POOL.filter((s) => !sequence.includes(s));
-      const distractors = sample(remaining, distractorCount);
-      const tiles = shuffle([...sequence, ...distractors]);
-      questions.push({
-        id: `memory_${i}_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-        displayText: 'Recall the sequence in order',
-        choices: tiles,
-        payload: { sequence },
-      });
-    }
-    return questions;
+    return Array.from({ length: count }, () => makeMemoryQuestion(difficulty));
+  },
+
+  generateOne(difficulty) {
+    return makeMemoryQuestion(difficulty);
   },
 
   timeLimitMs(difficulty) {
