@@ -3,6 +3,8 @@ import { ExerciseEngine } from './types';
 import { multiplicationEngine } from './multiplication';
 import { patternEngine } from './pattern';
 import { memoryEngine } from './memory';
+import { attentionEngine } from './attention';
+import { languageEngine } from './language';
 
 export * from './types';
 
@@ -16,6 +18,8 @@ const ENGINES: Partial<Record<ExerciseType, ExerciseEngine>> = {
   multiplication: multiplicationEngine,
   pattern: patternEngine,
   'memory-sequence': memoryEngine,
+  'focus-count': attentionEngine,
+  'word-match': languageEngine,
 };
 
 /** Get the engine for a type. Throws if the type isn't registered (yet). */

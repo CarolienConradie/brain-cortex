@@ -71,7 +71,12 @@ export interface DailyStats {
 export type Difficulty = 'easy' | 'medium' | 'hard';
 
 /** All exercise types. Only those registered in the engine registry are playable. */
-export type ExerciseType = 'multiplication' | 'memory-sequence' | 'pattern' | 'reaction';
+export type ExerciseType =
+  | 'multiplication'
+  | 'memory-sequence'
+  | 'pattern'
+  | 'focus-count'
+  | 'word-match';
 
 /** Cognitive domains the app trains. */
 export type CognitiveDomain = 'speed' | 'memory' | 'attention' | 'reasoning' | 'language';
@@ -86,6 +91,8 @@ export interface ExerciseQuestion {
   id: string;
   /** Prompt shown to the user, e.g. "8 × 7". May be empty for purely visual exercises. */
   displayText: string;
+  /** Optional question prompt that overrides the interaction's default (e.g. "How many 🔵?"). */
+  prompt?: string;
   /** Options for multiple-choice / tap interactions. */
   choices?: string[];
   /** Exercise-specific payload (e.g. the sequence to recall). */
