@@ -1,5 +1,6 @@
 import { initializeApp, getApps, getApp } from '@firebase/app';
 import { initializeAuth, getAuth, getReactNativePersistence } from '@firebase/auth';
+import { initializeFirestore, getFirestore, Firestore } from '@firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const firebaseConfig = {
@@ -28,4 +29,23 @@ export function getFirebaseAuth() {
     _auth = getAuth(app);
   }
   return _auth;
+}
+
+// ─── Firestore (cloud sync) ──────────────────────────────────────────────────
+
+let _db: Firestore | null = null;
+
+export function getFirebaseDb(): Firestore {
+  if (_db) return _db;
+  const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+  try {
+    // Long-polling is the reliable transport for React Native / Expo Go.
+    _db = initializeFirestore(app, {
+      experimentalForceLongPolling: true,
+      ignoreUndefinedProperties: true,
+    });
+  } catch {
+    _db = getFirestore(app);
+  }
+  return _db;
 }
