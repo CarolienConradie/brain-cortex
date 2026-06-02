@@ -30,6 +30,9 @@ export interface ExerciseEngine {
   /** Generate `count` questions at the given difficulty. */
   generate(difficulty: Difficulty, count: number): ExerciseQuestion[];
 
+  /** Generate a single question at the given difficulty (for adaptive sessions). */
+  generateOne(difficulty: Difficulty): ExerciseQuestion;
+
   /** Per-question time limit in milliseconds. */
   timeLimitMs(difficulty: Difficulty): number;
 

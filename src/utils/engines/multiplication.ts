@@ -22,6 +22,10 @@ export const multiplicationEngine: ExerciseEngine = {
     return generateQuestions('multiplication', difficulty, count);
   },
 
+  generateOne(difficulty) {
+    return generateQuestions('multiplication', difficulty, 1)[0];
+  },
+
   timeLimitMs(difficulty) {
     return TIME_LIMITS_MS[difficulty];
   },
