@@ -44,31 +44,9 @@ export interface User {
   joinedAt: string;
 }
 
-export interface DashboardExercise {
-  id: string;
-  title: string;
-  description: string;
-  category: ExerciseCategory;
-  durationMinutes: number;
-  difficulty: Difficulty;
-  xpReward: number;
-  completed: boolean;
-  iconName: string;
-}
-
-export type ExerciseCategory = 'memory' | 'focus' | 'logic' | 'language' | 'creativity';
-
-export interface DailyStats {
-  date: string;
-  brainScore: number;
-  xpEarned: number;
-  exercisesCompleted: number;
-  streakDay: number;
-}
-
 // ─── Game Engine ──────────────────────────────────────────────────────────────
 
-export type Difficulty = 'easy' | 'medium' | 'hard';
+export type Difficulty = 'beginner' | 'easy' | 'medium' | 'hard';
 
 /** All exercise types. Only those registered in the engine registry are playable. */
 export type ExerciseType =

@@ -35,8 +35,9 @@ const TOTAL_QUESTIONS = 10;
 const FEEDBACK_MS = 900;
 const COUNTDOWN_START = 3;
 
-const DIFF_ORDER: Difficulty[] = ['easy', 'medium', 'hard'];
+const DIFF_ORDER: Difficulty[] = ['beginner', 'easy', 'medium', 'hard'];
 const DIFF_COLOR: Record<Difficulty, string> = {
+  beginner: Colors.accent,
   easy: Colors.success,
   medium: Colors.warning,
   hard: Colors.error,

@@ -337,10 +337,10 @@ function bestStreak(questions: { isCorrect: boolean }[]): number {
 }
 
 function getDifficultyColor(d: string) {
-  return d === 'easy' ? Colors.success : d === 'medium' ? Colors.warning : Colors.error;
+  return d === 'beginner' ? Colors.accent : d === 'easy' ? Colors.success : d === 'medium' ? Colors.warning : Colors.error;
 }
 function getDifficultyBg(d: string) {
-  return d === 'easy' ? Colors.successLight : d === 'medium' ? Colors.warningLight : Colors.errorLight;
+  return d === 'beginner' ? Colors.accentLight : d === 'easy' ? Colors.successLight : d === 'medium' ? Colors.warningLight : Colors.errorLight;
 }
 
 const styles = StyleSheet.create({

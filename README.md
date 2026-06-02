@@ -1,15 +1,17 @@
 # 🧠 Brain Cortex
 
-A brain-training mobile app built with Expo / React Native. Sharpen your mental agility through timed arithmetic exercises, track your progress over time, and let the adaptive difficulty engine keep the challenge just right.
+A brain-training mobile app built with Expo / React Native. Train five cognitive domains through short daily exercises, watch your scores climb, and let the adaptive engine keep every session at just the right challenge.
 
 ## Features
 
-- **Timed Exercises** — multiplication drills with difficulty-scaled time limits and per-question scoring
-- **Daily Workouts** — a fresh set of 3–5 exercises generated each day (seeded, so consistent per date)
-- **Adaptive Difficulty** — an engine that watches your accuracy, speed, and consistency, then adjusts your workout bias (easy / medium / hard) automatically
+- **Five cognitive domains** — Speed (Times Tables), Reasoning (Pattern Finder), Memory (Memory Recall), Attention (Focus Count), and Language (Word Match), each a pluggable "exercise engine"
+- **Onboarding baseline** — a quick first-run calibration that sets your starting score in every domain, so you can see how far you've come
+- **Per-domain scoring** — separate, real scores for each domain (not one vague number) shown on Home, Analytics, and Profile
+- **Two layers of adaptive difficulty** — a **beginner → easy → medium → hard** ladder that adjusts *between* sessions (per domain) and *within* a session in real time (CAT) to keep you in flow
+- **Personalized daily planner** — picks each day's workout by your weakest domains + rotation, with **Quick (3)** and **Full (5)** modes
 - **Gamification** — XP, levels, daily streaks with recovery shields, and 12 achievements across three rarities
-- **Analytics Dashboard** — 7-day bar charts, accuracy/score trend lines, response-time tracking, category breakdown, week-over-week deltas, and smart insights
-- **Profile & Achievements** — full achievement grid, all-time bests, brain score, and level progress
+- **Analytics dashboard** — per-domain scores, 7-day bar charts, accuracy/score trend lines, response-time tracking, week-over-week deltas, and smart insights
+- **Cloud sync** — progress backs up to Firestore and restores on reinstall / new device (fully local-first; works offline)
 
 ## Tech Stack
 
@@ -67,23 +69,35 @@ src/
 ├── navigation/       # Stack + tab navigators
 ├── screens/          # Screen components
 │   └── exercises/    # Game screen, exercise list, results
-├── services/         # Firebase auth service
+├── services/         # Firebase auth + Firestore sync
 ├── store/            # Zustand stores (auth, progress, workout)
 ├── types/            # Shared TypeScript types
-└── utils/            # Pure helpers (scoring, difficulty engine, analytics, scheduler)
+└── utils/
+    ├── engines/      # One ExerciseEngine per exercise type (+ registry)
+    └── ...           # scoring, difficulty engine, analytics, planner
+```
+
+## Adding an exercise
+
+Every exercise implements one interface and registers in one place — everything else (scoring, scheduling, analytics, results) picks it up automatically:
+
+```ts
+// src/utils/engines/myExercise.ts
+export const myEngine: ExerciseEngine = {
+  meta: { type, title, icon, domain, category, interaction },
+  generate, generateOne, timeLimitMs, isCorrect, correctAnswerLabel, formatUserAnswer,
+};
+// then register it in src/utils/engines/index.ts
 ```
 
 ## How Adaptive Difficulty Works
 
-After each session the engine computes a **readiness score** (accuracy 50% · speed 30% · consistency 20%) and compares it against promotion / demotion thresholds:
+Difficulty runs on a **beginner → easy → medium → hard** ladder and adapts on two timescales:
 
-| Signal | Promote | Demote |
-|---|---|---|
-| Accuracy | ≥ 85% | < 58% (or < 68% + slow) |
-| Readiness score | ≥ 0.72 | — |
-| Min sessions | 3 | 2 |
+- **Between sessions (per domain):** after each session a **readiness score** (accuracy 50% · speed 30% · consistency 20%) is compared against promotion/demotion thresholds (promote ≥ 85% accuracy & ≥ 0.72 readiness; demote < 58% accuracy). Progressing out of *beginner* needs only 2 sessions for fast early momentum.
+- **Within a session (real time):** a computerised-adaptive step watches your last 3 answers — 3/3 correct steps the difficulty up, ≤ 1/3 steps it down — so the challenge tracks your skill mid-workout.
 
-The recommended difficulty surfaces on the Train screen as a readiness progress bar and a highlighted button, and a notification card appears on the Results screen whenever your level changes.
+The recommended starting difficulty surfaces on the Train screen (readiness bar + highlighted button), and changes are announced in-game and on the Results screen.
 
 ## License
 

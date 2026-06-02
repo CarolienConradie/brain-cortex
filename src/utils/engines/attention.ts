@@ -3,9 +3,9 @@ import { ExerciseEngine } from './types';
 
 const SYMBOLS = ['🔵', '🔴', '🟢', '🟡', '🟣', '🟠', '⭐', '❤️'];
 
-const ROW_LEN: Record<Difficulty, number> = { easy: 6, medium: 9, hard: 12 };
-const KINDS: Record<Difficulty, number> = { easy: 2, medium: 3, hard: 4 };
-const TIME_LIMITS: Record<Difficulty, number> = { easy: 10_000, medium: 9_000, hard: 8_000 };
+const ROW_LEN: Record<Difficulty, number> = { beginner: 4, easy: 6, medium: 9, hard: 12 };
+const KINDS: Record<Difficulty, number> = { beginner: 2, easy: 2, medium: 3, hard: 4 };
+const TIME_LIMITS: Record<Difficulty, number> = { beginner: 11_000, easy: 10_000, medium: 9_000, hard: 8_000 };
 
 const ri = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min;
 

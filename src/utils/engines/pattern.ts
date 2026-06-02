@@ -41,6 +41,7 @@ function increasingDiff(): number[] {
 }
 
 function makeTerms(difficulty: Difficulty): number[] {
+  if (difficulty === 'beginner') return arithmetic(1, 2);
   if (difficulty === 'easy') return arithmetic(1, 4);
   if (difficulty === 'medium') {
     return Math.random() < 0.5 ? arithmetic(3, 9) : increasingDiff();
@@ -81,7 +82,7 @@ function makePatternQuestion(difficulty: Difficulty): ExerciseQuestion {
 
 // ─── Engine ───────────────────────────────────────────────────────────────────
 
-const TIME_LIMITS: Record<Difficulty, number> = { easy: 12_000, medium: 11_000, hard: 10_000 };
+const TIME_LIMITS: Record<Difficulty, number> = { beginner: 14_000, easy: 12_000, medium: 11_000, hard: 10_000 };
 
 /**
  * Pattern Recognition — trains reasoning. Show a number sequence, pick the next term.

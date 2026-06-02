@@ -1,9 +1,10 @@
 import { Difficulty, ExerciseType, MultiplicationQuestion } from '../types';
 
 const RANGES: Record<Difficulty, { aMin: number; aMax: number; bMin: number; bMax: number }> = {
-  easy:   { aMin: 2,  aMax: 5,  bMin: 2,  bMax: 10 },
-  medium: { aMin: 3,  aMax: 9,  bMin: 3,  bMax: 12 },
-  hard:   { aMin: 7,  aMax: 15, bMin: 7,  bMax: 15 },
+  beginner: { aMin: 2,  aMax: 3,  bMin: 2,  bMax: 5  },
+  easy:     { aMin: 2,  aMax: 5,  bMin: 2,  bMax: 10 },
+  medium:   { aMin: 3,  aMax: 9,  bMin: 3,  bMax: 12 },
+  hard:     { aMin: 7,  aMax: 15, bMin: 7,  bMax: 15 },
 };
 
 function randInt(min: number, max: number): number {

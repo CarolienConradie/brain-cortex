@@ -36,7 +36,7 @@ export default function BaselineScreen() {
   const script = useMemo(() => {
     const items: { engine: ExerciseEngine; question: ExerciseQuestion }[] = [];
     getAvailableEngines().forEach((engine) => {
-      engine.generate('easy', QUESTIONS_PER_DOMAIN).forEach((question) => {
+      engine.generate('beginner', QUESTIONS_PER_DOMAIN).forEach((question) => {
         items.push({ engine, question });
       });
     });
@@ -61,7 +61,7 @@ export default function BaselineScreen() {
     setSeqAnswer([]);
     if (current.engine.meta.interaction === 'sequence-recall') {
       setSubPhase('study');
-      const ms = current.engine.studyDurationMs?.('easy') ?? 3000;
+      const ms = current.engine.studyDurationMs?.('beginner') ?? 3000;
       const t = setTimeout(() => setSubPhase('answer'), ms);
       return () => clearTimeout(t);
     }

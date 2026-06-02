@@ -318,7 +318,10 @@ function ExerciseItem({
 
 function DifficultyPill({ difficulty }: { difficulty: string }) {
   const color =
-    difficulty === 'easy' ? Colors.success : difficulty === 'medium' ? Colors.warning : Colors.error;
+    difficulty === 'beginner' ? Colors.accent
+    : difficulty === 'easy' ? Colors.success
+    : difficulty === 'medium' ? Colors.warning
+    : Colors.error;
   return (
     <View style={[styles.difficultyPill, { backgroundColor: `${color}18` }]}>
       <Text style={[styles.difficultyPillText, { color }]}>{difficulty.toUpperCase()}</Text>

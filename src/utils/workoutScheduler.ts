@@ -3,9 +3,9 @@ import { AssignedExercise, WorkoutCategory } from '../types/workout';
 import { getAvailableEngines, ExerciseEngine } from './engines';
 import { DomainStat } from '../store/progressStore';
 
-const DURATION_BY_DIFFICULTY: Record<Difficulty, number> = { easy: 2, medium: 3, hard: 4 };
-const XP_BY_DIFFICULTY: Record<Difficulty, number> = { easy: 30, medium: 50, hard: 80 };
-const DIFF_ORDER: Difficulty[] = ['easy', 'medium', 'hard'];
+const DURATION_BY_DIFFICULTY: Record<Difficulty, number> = { beginner: 1, easy: 2, medium: 3, hard: 4 };
+const XP_BY_DIFFICULTY: Record<Difficulty, number> = { beginner: 20, easy: 30, medium: 50, hard: 80 };
+const DIFF_ORDER: Difficulty[] = ['beginner', 'easy', 'medium', 'hard'];
 
 // ─── Seeded LCG RNG ───────────────────────────────────────────────────────────
 
@@ -108,7 +108,7 @@ export function planWorkout(params: PlanParams): AssignedExercise[] {
   return ordered.map((domain, i) => {
     const engine = engineByDomain.get(domain)!;
     const meta = engine.meta;
-    let diff: Difficulty = domains[domain]?.adaptiveDifficulty ?? 'medium';
+    let diff: Difficulty = domains[domain]?.adaptiveDifficulty ?? 'beginner';
     if (i === 0) diff = stepDown(diff); // warm-up
     return {
       id: `${dateStr}-${i}`,

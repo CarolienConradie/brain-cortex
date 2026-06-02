@@ -42,9 +42,14 @@ export const useWorkoutStore = create<WorkoutState>()(
           exercises,
           generatedAt: new Date().toISOString(),
         };
-        set((state) => ({
-          workouts: { ...state.workouts, [date]: workout },
-        }));
+        set((state) => {
+          // Keep only the most recent ~2 weeks of workouts (dates sort chronologically).
+          const merged = { ...state.workouts, [date]: workout };
+          const kept = Object.keys(merged).sort().slice(-14);
+          const pruned: Record<string, DailyWorkout> = {};
+          kept.forEach((d) => { pruned[d] = merged[d]; });
+          return { workouts: pruned };
+        });
         return workout;
       },
 
