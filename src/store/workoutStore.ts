@@ -1,13 +1,19 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Difficulty } from '../types';
 import { DailyWorkout, AssignedExercise } from '../types/workout';
-import { generateWorkoutForDate, getTodayDateStr } from '../utils/workoutScheduler';
+import { planWorkout, getTodayDateStr, PlanParams } from '../utils/workoutScheduler';
+
+export type WorkoutMode = 'quick' | 'full';
+export const MODE_COUNT: Record<WorkoutMode, number> = { quick: 3, full: 5 };
+
+type TodaysWorkoutParams = Omit<PlanParams, 'dateStr'>;
 
 interface WorkoutState {
   workouts: Record<string, DailyWorkout>;
-  getTodaysWorkout: (adaptiveDifficulty?: Difficulty) => DailyWorkout;
+  mode: WorkoutMode;
+  setMode: (mode: WorkoutMode) => void;
+  getTodaysWorkout: (params: TodaysWorkoutParams) => DailyWorkout;
   markExerciseComplete: (date: string, exerciseId: string, score?: number) => void;
 }
 
@@ -15,13 +21,22 @@ export const useWorkoutStore = create<WorkoutState>()(
   persist(
     (set, get) => ({
       workouts: {},
+      mode: 'full',
 
-      getTodaysWorkout: (adaptiveDifficulty: Difficulty = 'medium') => {
+      setMode: (mode) => set({ mode }),
+
+      getTodaysWorkout: (params) => {
         const date = getTodayDateStr();
         const existing = get().workouts[date];
-        if (existing) return existing;
+        const anyCompleted = existing?.exercises.some((e) => e.completed) ?? false;
 
-        const exercises = generateWorkoutForDate(date, adaptiveDifficulty);
+        // Reuse today's workout unless the requested size changed and nothing
+        // has been completed yet (e.g. the user just switched Quick ⇄ Full).
+        if (existing && (existing.exercises.length === params.count || anyCompleted)) {
+          return existing;
+        }
+
+        const exercises = planWorkout({ dateStr: date, ...params });
         const workout: DailyWorkout = {
           date,
           exercises,

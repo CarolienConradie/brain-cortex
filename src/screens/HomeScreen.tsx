@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuthStore } from '../store/authStore';
-import { useWorkoutStore } from '../store/workoutStore';
+import { useWorkoutStore, MODE_COUNT } from '../store/workoutStore';
 import { useProgressStore, getLevelProgress, ACHIEVEMENTS, RARITY_COLORS } from '../store/progressStore';
 import { RootStackParamList } from '../types';
 import { AssignedExercise } from '../types/workout';
@@ -34,14 +34,26 @@ export default function HomeScreen() {
   const navigation = useNavigation<Nav>();
   const user = useAuthStore((s) => s.user);
   const getTodaysWorkout = useWorkoutStore((s) => s.getTodaysWorkout);
-  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, baselineScores, checkAndUpdateStreak } =
+  const mode = useWorkoutStore((s) => s.mode);
+  const setMode = useWorkoutStore((s) => s.setMode);
+  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, baselineScores, sessionHistory, checkAndUpdateStreak } =
     useProgressStore();
 
   useEffect(() => {
     checkAndUpdateStreak();
   }, []);
 
-  const workout = getTodaysWorkout(domains.speed.adaptiveDifficulty);
+  // Domains trained yesterday → deprioritised today (rotation).
+  const yesterdayStr = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
+  const recentDomains = Array.from(
+    new Set(sessionHistory.filter((r) => r.date === yesterdayStr).map((r) => r.domain))
+  );
+
+  const workout = getTodaysWorkout({ count: MODE_COUNT[mode], domains, baselineScores, recentDomains });
   const playedDomains = DOMAIN_ORDER.filter((d) => domains[d].sessions > 0 || baselineScores[d] != null);
   const completedCount = workout.exercises.filter((e) => e.completed).length;
   const totalCount = workout.exercises.length;
@@ -170,7 +182,10 @@ export default function HomeScreen() {
       {/* Today's Workout list */}
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Today's Workout</Text>
-        <Text style={styles.sectionCount}>{completedCount}/{totalCount}</Text>
+        <View style={styles.modeToggle}>
+          <ModePill label={`Quick · ${MODE_COUNT.quick}`} active={mode === 'quick'} onPress={() => setMode('quick')} />
+          <ModePill label={`Full · ${MODE_COUNT.full}`} active={mode === 'full'} onPress={() => setMode('full')} />
+        </View>
       </View>
 
       {workout.exercises.map((exercise) => (
@@ -323,6 +338,14 @@ function StatCard({
   );
 }
 
+function ModePill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return (
+    <TouchableOpacity style={[styles.modePill, active && styles.modePillActive]} onPress={onPress} activeOpacity={0.8}>
+      <Text style={[styles.modePillText, active && styles.modePillTextActive]}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
 // ─── Styles ──────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
@@ -430,6 +453,16 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.medium,
     color: Colors.textSecondary,
   },
+  modeToggle: {
+    flexDirection: 'row',
+    backgroundColor: Colors.surfaceAlt,
+    borderRadius: Radius.full,
+    padding: 3,
+  },
+  modePill: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: Radius.full },
+  modePillActive: { backgroundColor: Colors.primary },
+  modePillText: { fontSize: FontSize.xs, fontWeight: FontWeight.bold, color: Colors.textSecondary },
+  modePillTextActive: { color: Colors.white },
 
   exerciseCard: { marginBottom: Spacing.sm },
   exerciseRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
