@@ -78,6 +78,7 @@ export default function AnalyticsScreen() {
     brainScore,
     streak,
     domains,
+    baselineScores,
   } = useProgressStore();
 
   const { workouts } = useWorkoutStore();
@@ -96,8 +97,8 @@ export default function AnalyticsScreen() {
     [domainSessionStats]
   );
   const playedDomains = useMemo(
-    () => DOMAIN_ORDER.filter((d) => domains[d].sessions > 0),
-    [domains]
+    () => DOMAIN_ORDER.filter((d) => domains[d].sessions > 0 || baselineScores[d] != null),
+    [domains, baselineScores]
   );
   const insights   = useMemo(
     () => deriveInsights(sessionHistory, streak, bestAccuracy, fastestAvgResponseTimeMs),
@@ -227,8 +228,9 @@ export default function AnalyticsScreen() {
                       <View style={[styles.domainRowFill, { width: `${stat.score}%`, backgroundColor: meta.color }]} />
                     </View>
                     <Text style={styles.domainRowMeta}>
-                      {stat.sessions} session{stat.sessions !== 1 ? 's' : ''}
-                      {acc !== undefined ? ` · ${Math.round(acc * 100)}% avg accuracy` : ''}
+                      {stat.sessions === 0
+                        ? 'Baseline score'
+                        : `${stat.sessions} session${stat.sessions !== 1 ? 's' : ''}${acc !== undefined ? ` · ${Math.round(acc * 100)}% avg accuracy` : ''}`}
                     </Text>
                   </View>
                 </View>

@@ -19,6 +19,7 @@ const PUSH_DEBOUNCE_MS = 2000;
  */
 export function useCloudSync() {
   const userId = useAuthStore((s) => s.user?.id ?? null);
+  const setCloudSyncResolved = useAuthStore((s) => s.setCloudSyncResolved);
 
   useEffect(() => {
     if (!userId) return;
@@ -26,6 +27,12 @@ export function useCloudSync() {
     let cancelled = false;
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     let lastPushedJson = '';
+
+    setCloudSyncResolved(false);
+    // Safety net: never block the UI on a hung/offline Firestore request.
+    const safety = setTimeout(() => {
+      if (!cancelled) setCloudSyncResolved(true);
+    }, 4000);
 
     const initialSync = async () => {
       try {
@@ -44,6 +51,11 @@ export function useCloudSync() {
         }
       } catch {
         // Local-first: ignore sync failures (offline, rules, Firestore not enabled).
+      } finally {
+        if (!cancelled) {
+          clearTimeout(safety);
+          setCloudSyncResolved(true);
+        }
       }
     };
 
@@ -64,6 +76,7 @@ export function useCloudSync() {
 
     return () => {
       cancelled = true;
+      clearTimeout(safety);
       if (debounceTimer) clearTimeout(debounceTimer);
       unsubscribe();
     };

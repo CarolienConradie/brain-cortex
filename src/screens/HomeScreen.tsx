@@ -34,7 +34,7 @@ export default function HomeScreen() {
   const navigation = useNavigation<Nav>();
   const user = useAuthStore((s) => s.user);
   const getTodaysWorkout = useWorkoutStore((s) => s.getTodaysWorkout);
-  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, checkAndUpdateStreak } =
+  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, baselineScores, checkAndUpdateStreak } =
     useProgressStore();
 
   useEffect(() => {
@@ -42,7 +42,7 @@ export default function HomeScreen() {
   }, []);
 
   const workout = getTodaysWorkout(domains.speed.adaptiveDifficulty);
-  const playedDomains = DOMAIN_ORDER.filter((d) => domains[d].sessions > 0);
+  const playedDomains = DOMAIN_ORDER.filter((d) => domains[d].sessions > 0 || baselineScores[d] != null);
   const completedCount = workout.exercises.filter((e) => e.completed).length;
   const totalCount = workout.exercises.length;
   const allDone = completedCount === totalCount;

@@ -58,6 +58,7 @@ export default function ProfileScreen() {
     fastestAvgResponseTimeMs,
     unlockedAchievements,
     domains,
+    baselineScores,
   } = useProgressStore();
 
   const levelProgress = getLevelProgress(xp);
@@ -147,7 +148,7 @@ export default function ProfileScreen() {
         {DOMAIN_ORDER.map((d) => {
           const stat = domains[d];
           const meta = DOMAIN_META[d];
-          const played = stat.sessions > 0;
+          const played = stat.sessions > 0 || baselineScores[d] != null;
           return (
             <View key={d} style={[styles.domainCard, !played && styles.domainCardLocked]}>
               <Text style={[styles.domainIcon, !played && styles.iconLocked]}>{meta.icon}</Text>

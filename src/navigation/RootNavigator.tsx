@@ -3,11 +3,13 @@ import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types';
 import { useAuthStore } from '../store/authStore';
+import { useProgressStore } from '../store/progressStore';
 import { useCloudSync } from '../hooks/useCloudSync';
 import { Colors } from '../constants/theme';
 
 import AuthNavigator from './AuthNavigator';
 import MainNavigator from './MainNavigator';
+import BaselineScreen from '../screens/onboarding/BaselineScreen';
 import ExerciseGameScreen from '../screens/exercises/ExerciseGameScreen';
 import ResultsScreen from '../screens/exercises/ResultsScreen';
 
@@ -25,6 +27,9 @@ function AuthLoadingScreen() {
 export default function RootNavigator() {
   const isAuthLoaded = useAuthStore((s) => s.isAuthLoaded);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const cloudSyncResolved = useAuthStore((s) => s.cloudSyncResolved);
+  const baselineCompleted = useProgressStore((s) => s.baselineCompleted);
+  const totalExercises = useProgressStore((s) => s.totalExercisesCompleted);
 
   // Keep local progress in sync with Firestore while signed in (no-op when out).
   useCloudSync();
@@ -34,9 +39,26 @@ export default function RootNavigator() {
     return <AuthLoadingScreen />;
   }
 
+  // Local state alone would route a fresh install to the baseline test. But a
+  // returning user reinstalling also starts fresh — so only when local looks
+  // fresh do we wait for the cloud pull to disambiguate (avoids a flash of the
+  // baseline test). Established users skip the wait and sync in the background.
+  const localLooksFresh = !baselineCompleted && totalExercises === 0;
+  if (isAuthenticated && localLooksFresh && !cloudSyncResolved) {
+    return <AuthLoadingScreen />;
+  }
+
+  const needsBaseline = isAuthenticated && localLooksFresh;
+
   return (
     <Stack.Navigator screenOptions={{ headerShown: false, animation: 'fade' }}>
-      {isAuthenticated ? (
+      {!isAuthenticated ? (
+        // ── Unauthenticated ────────────────────────────────────────────────
+        <Stack.Screen name="Auth" component={AuthNavigator} />
+      ) : needsBaseline ? (
+        // ── First-run calibration ──────────────────────────────────────────
+        <Stack.Screen name="Baseline" component={BaselineScreen} />
+      ) : (
         // ── Authenticated screens ──────────────────────────────────────────
         <>
           <Stack.Screen name="Main" component={MainNavigator} />
@@ -51,9 +73,6 @@ export default function RootNavigator() {
             options={{ animation: 'fade_from_bottom', gestureEnabled: false }}
           />
         </>
-      ) : (
-        // ── Unauthenticated screens ────────────────────────────────────────
-        <Stack.Screen name="Auth" component={AuthNavigator} />
       )}
     </Stack.Navigator>
   );

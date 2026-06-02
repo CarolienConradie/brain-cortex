@@ -48,9 +48,18 @@ function initDomains(): Record<CognitiveDomain, DomainStat> {
   }, {} as Record<CognitiveDomain, DomainStat>);
 }
 
-/** Aggregate brain score = mean of scores across domains that have been played. */
-function aggregateBrainScore(domains: Record<CognitiveDomain, DomainStat>): number {
-  const active = COGNITIVE_DOMAINS.map((d) => domains[d]).filter((s) => s && s.sessions > 0);
+/**
+ * Aggregate brain score = mean of scores across "active" domains — those that
+ * have been played OR calibrated via the baseline test.
+ */
+function aggregateBrainScore(
+  domains: Record<CognitiveDomain, DomainStat>,
+  baselineScores: Partial<Record<CognitiveDomain, number>> = {}
+): number {
+  const active = COGNITIVE_DOMAINS
+    .map((d) => ({ stat: domains[d], baselined: baselineScores[d] != null }))
+    .filter(({ stat, baselined }) => stat && (stat.sessions > 0 || baselined))
+    .map(({ stat }) => stat);
   if (active.length === 0) return 50;
   return Math.round(active.reduce((sum, s) => sum + s.score, 0) / active.length);
 }
@@ -174,6 +183,8 @@ export interface ProgressSnapshot {
   sessionHistory: SessionRecord[];
   domains: Record<CognitiveDomain, DomainStat>;
   unlockedAchievements: UnlockedAchievement[];
+  baselineCompleted: boolean;
+  baselineScores: Partial<Record<CognitiveDomain, number>>;  // starting-point snapshot
   updatedAt: number;            // ms epoch of last change — used to resolve sync conflicts
 }
 
@@ -195,6 +206,8 @@ interface ProgressState {
 
   sessionHistory: SessionRecord[];
   domains: Record<CognitiveDomain, DomainStat>;
+  baselineCompleted: boolean;
+  baselineScores: Partial<Record<CognitiveDomain, number>>;
   updatedAt: number;
 
   // Transient — cleared after ResultsScreen reads them
@@ -206,6 +219,7 @@ interface ProgressState {
   checkAndUpdateStreak: () => void;
   clearPending: () => void;
   hydrateFromCloud: (snapshot: ProgressSnapshot) => void;
+  applyBaseline: (scores: Partial<Record<CognitiveDomain, number>>) => void;
 }
 
 /** Extract the syncable snapshot from full store state. */
@@ -225,6 +239,8 @@ export function getProgressSnapshot(s: ProgressState): ProgressSnapshot {
     sessionHistory: s.sessionHistory,
     domains: s.domains,
     unlockedAchievements: s.unlockedAchievements,
+    baselineCompleted: s.baselineCompleted,
+    baselineScores: s.baselineScores,
     updatedAt: s.updatedAt,
   };
 }
@@ -246,6 +262,8 @@ export const useProgressStore = create<ProgressState>()(
       unlockedAchievements: [],
       sessionHistory: [],
       domains: initDomains(),
+      baselineCompleted: false,
+      baselineScores: {},
       updatedAt: 0,
       pendingLevelUps: 0,
       pendingAchievements: [],
@@ -327,7 +345,7 @@ export const useProgressStore = create<ProgressState>()(
             adaptiveDifficulty: newDomainAdaptive,
           },
         };
-        const newBrainScore = aggregateBrainScore(newDomains);
+        const newBrainScore = aggregateBrainScore(newDomains, state.baselineScores);
 
         const newDifficultyChange: { from: Difficulty; to: Difficulty } | null =
           newDomainAdaptive !== prevDomain.adaptiveDifficulty
@@ -417,7 +435,25 @@ export const useProgressStore = create<ProgressState>()(
         // Merge over a full domain set so every domain key always exists.
         domains: { ...initDomains(), ...(snapshot.domains ?? {}) },
         unlockedAchievements: snapshot.unlockedAchievements ?? [],
+        baselineCompleted: snapshot.baselineCompleted ?? false,
+        baselineScores: snapshot.baselineScores ?? {},
         updatedAt: snapshot.updatedAt ?? Date.now(),
+      }),
+
+      applyBaseline: (scores) => set((state) => {
+        const newDomains = { ...state.domains };
+        (Object.keys(scores) as CognitiveDomain[]).forEach((d) => {
+          const score = scores[d];
+          if (score == null) return;
+          newDomains[d] = { ...newDomains[d], score };
+        });
+        return {
+          domains: newDomains,
+          baselineScores: scores,
+          baselineCompleted: true,
+          brainScore: aggregateBrainScore(newDomains, scores),
+          updatedAt: Date.now(),
+        };
       }),
     }),
     {
