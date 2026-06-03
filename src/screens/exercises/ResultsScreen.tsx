@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
   Animated,
   Share,
 } from 'react-native';
@@ -49,7 +48,7 @@ function formatDuration(ms: number): string {
 
 export default function ResultsScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
-  const { sessionResult, workoutDate, workoutExerciseId } = route.params;
+  const { sessionResult } = route.params;
   const {
     totalScore,
     accuracy,

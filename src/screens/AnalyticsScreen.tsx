@@ -26,13 +26,11 @@ import {
   getWeekSummary,
   getDomainSessionStats,
   DayStats,
-  CategoryStat,
 } from '../utils/analyticsHelpers';
 import { getCoachInsights, getDomainTrends, DomainTrend } from '../utils/insightsEngine';
-import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../constants/theme';
+import { Colors, FontSize, FontWeight, Spacing, Radius } from '../constants/theme';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
 import Card from '../components/Card';
-import ProgressBar from '../components/ProgressBar';
 
 // ─── Chart palette ────────────────────────────────────────────────────────────
 
@@ -751,16 +749,6 @@ const styles = StyleSheet.create({
     color: Colors.text,
     marginBottom: Spacing.sm,
   },
-  insightRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    marginBottom: Spacing.sm,
-  },
-  insightIcon: { fontSize: 20 },
-  insightText: { flex: 1, fontSize: FontSize.sm, fontWeight: FontWeight.medium, lineHeight: 20 },
   coachRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
