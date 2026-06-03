@@ -156,6 +156,24 @@ export function getCategoryBreakdown(
     }));
 }
 
+// ─── Learned training time (for smart reminders) ─────────────────────────────
+
+/** The hour (0–23) the user trains most often; falls back to 7pm. */
+export function suggestReminderHour(history: SessionRecord[]): number {
+  if (history.length === 0) return 19;
+  const counts = new Array(24).fill(0);
+  history.forEach((r) => {
+    const h = new Date(r.completedAt).getHours();
+    if (!Number.isNaN(h)) counts[h] += 1;
+  });
+  let best = 19;
+  let bestCount = -1;
+  counts.forEach((c, h) => {
+    if (c > bestCount) { bestCount = c; best = h; }
+  });
+  return bestCount <= 0 ? 19 : best;
+}
+
 // ─── Per-domain session breakdown (counts & accuracy from history) ────────────
 
 export function getDomainSessionStats(history: SessionRecord[]): DomainSessionStat[] {

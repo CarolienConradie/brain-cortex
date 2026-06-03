@@ -187,6 +187,7 @@ export interface ProgressSnapshot {
   baselineCompleted: boolean;
   baselineScores: Partial<Record<CognitiveDomain, number>>;  // starting-point snapshot
   workoutMode: WorkoutMode;     // Quick / Full — synced for cross-device consistency
+  bonusClaimedDate: string | null;  // YYYY-MM-DD the daily bonus was last claimed
   updatedAt: number;            // ms epoch of last change — used to resolve sync conflicts
 }
 
@@ -211,6 +212,7 @@ interface ProgressState {
   baselineCompleted: boolean;
   baselineScores: Partial<Record<CognitiveDomain, number>>;
   workoutMode: WorkoutMode;
+  bonusClaimedDate: string | null;
   updatedAt: number;
 
   // Transient — cleared after ResultsScreen reads them
@@ -224,6 +226,7 @@ interface ProgressState {
   hydrateFromCloud: (snapshot: ProgressSnapshot) => void;
   applyBaseline: (scores: Partial<Record<CognitiveDomain, number>>) => void;
   setWorkoutMode: (mode: WorkoutMode) => void;
+  claimDailyBonus: (amount: number) => void;
 }
 
 /** Extract the syncable snapshot from full store state. */
@@ -246,6 +249,7 @@ export function getProgressSnapshot(s: ProgressState): ProgressSnapshot {
     baselineCompleted: s.baselineCompleted,
     baselineScores: s.baselineScores,
     workoutMode: s.workoutMode,
+    bonusClaimedDate: s.bonusClaimedDate,
     updatedAt: s.updatedAt,
   };
 }
@@ -270,6 +274,7 @@ export const useProgressStore = create<ProgressState>()(
       baselineCompleted: false,
       baselineScores: {},
       workoutMode: 'full',
+      bonusClaimedDate: null,
       updatedAt: 0,
       pendingLevelUps: 0,
       pendingAchievements: [],
@@ -444,10 +449,26 @@ export const useProgressStore = create<ProgressState>()(
         baselineCompleted: snapshot.baselineCompleted ?? false,
         baselineScores: snapshot.baselineScores ?? {},
         workoutMode: snapshot.workoutMode ?? 'full',
+        bonusClaimedDate: snapshot.bonusClaimedDate ?? null,
         updatedAt: snapshot.updatedAt ?? Date.now(),
       }),
 
       setWorkoutMode: (mode) => set({ workoutMode: mode, updatedAt: Date.now() }),
+
+      claimDailyBonus: (amount) => set((state) => {
+        const today = todayStr();
+        if (state.bonusClaimedDate === today) return state; // already claimed today
+        const newXP = state.xp + amount;
+        const newXpToday = state.xpEarnedTodayDate === today ? state.xpEarnedToday + amount : amount;
+        return {
+          xp: newXP,
+          level: getLevelFromXP(newXP),
+          xpEarnedToday: newXpToday,
+          xpEarnedTodayDate: today,
+          bonusClaimedDate: today,
+          updatedAt: Date.now(),
+        };
+      }),
 
       applyBaseline: (scores) => set((state) => {
         const newDomains = { ...state.domains };

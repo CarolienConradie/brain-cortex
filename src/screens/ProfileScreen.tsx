@@ -6,9 +6,18 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  Share,
+  Switch,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore } from '../store/authStore';
+import { useSettingsStore } from '../store/settingsStore';
+import {
+  ensureNotificationPermission,
+  scheduleDailyReminder,
+  cancelDailyReminder,
+} from '../services/notifications';
+import { suggestReminderHour } from '../utils/analyticsHelpers';
 import {
   useProgressStore,
   getLevelProgress,
@@ -26,7 +35,21 @@ import {
 } from '../constants/theme';
 import Card from '../components/Card';
 import ProgressBar from '../components/ProgressBar';
+import TrainingCalendar from '../components/TrainingCalendar';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
+
+const REMINDER_PRESETS: { label: string; hour: number }[] = [
+  { label: 'Morning', hour: 9 },
+  { label: 'Midday', hour: 13 },
+  { label: 'Evening', hour: 19 },
+  { label: 'Night', hour: 21 },
+];
+
+function formatHour(h: number): string {
+  if (h === 0) return '12:00 AM';
+  if (h === 12) return '12:00 PM';
+  return h < 12 ? `${h}:00 AM` : `${h - 12}:00 PM`;
+}
 
 const ACHIEVEMENT_ORDER: AchievementId[] = [
   'first_workout',
@@ -59,10 +82,48 @@ export default function ProfileScreen() {
     unlockedAchievements,
     domains,
     baselineScores,
+    sessionHistory,
   } = useProgressStore();
+
+  const { reminderEnabled, reminderHour, setReminderEnabled, setReminderHour } = useSettingsStore();
+  const suggestedHour = suggestReminderHour(sessionHistory);
+  const effectiveHour = reminderHour ?? suggestedHour;
 
   const levelProgress = getLevelProgress(xp);
   const unlockedIds = new Set(unlockedAchievements.map((a) => a.id));
+
+  const onToggleReminder = async (value: boolean) => {
+    if (value) {
+      const ok = await ensureNotificationPermission();
+      if (!ok) {
+        Alert.alert(
+          'Notifications are off',
+          'Enable notifications for Brain Cortex in your device settings to get daily reminders.'
+        );
+        return;
+      }
+      await scheduleDailyReminder(effectiveHour);
+      setReminderEnabled(true);
+    } else {
+      await cancelDailyReminder();
+      setReminderEnabled(false);
+    }
+  };
+
+  const onPickHour = async (hour: number) => {
+    setReminderHour(hour);
+    if (reminderEnabled) await scheduleDailyReminder(hour);
+  };
+
+  const handleShare = () => {
+    const lines = [
+      `🧠 My Brain Cortex progress`,
+      `Level ${level} · Brain score ${brainScore}/100`,
+      streak > 0 ? `🔥 ${streak}-day streak` : null,
+      `${totalExercisesCompleted} exercises trained`,
+    ].filter(Boolean);
+    Share.share({ message: lines.join('\n') }).catch(() => {});
+  };
 
   const handleLogout = () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
@@ -139,6 +200,14 @@ export default function ProfileScreen() {
           suffix={fastestAvgResponseTimeMs > 0 ? 's' : ''}
         />
       </View>
+
+      {/* Training calendar */}
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>📅 Training Calendar</Text>
+      </View>
+      <Card variant="elevated" style={styles.calendarCard}>
+        <TrainingCalendar history={sessionHistory} />
+      </Card>
 
       {/* Cognitive profile */}
       <View style={styles.sectionHeader}>
@@ -222,6 +291,50 @@ export default function ProfileScreen() {
           );
         })}
       </View>
+
+      {/* Daily reminder */}
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>🔔 Daily Reminder</Text>
+      </View>
+      <Card variant="elevated" style={styles.reminderCard}>
+        <View style={styles.reminderRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.reminderLabel}>Daily training reminder</Text>
+            <Text style={styles.reminderSub}>
+              {reminderEnabled
+                ? `Every day at ${formatHour(effectiveHour)}`
+                : `Suggested time: ${formatHour(suggestedHour)}`}
+            </Text>
+          </View>
+          <Switch
+            value={reminderEnabled}
+            onValueChange={onToggleReminder}
+            trackColor={{ true: Colors.primary, false: Colors.border }}
+          />
+        </View>
+        {reminderEnabled && (
+          <View style={styles.presetRow}>
+            {REMINDER_PRESETS.map((p) => {
+              const active = effectiveHour === p.hour;
+              return (
+                <TouchableOpacity
+                  key={p.hour}
+                  style={[styles.presetChip, active && styles.presetChipActive]}
+                  onPress={() => onPickHour(p.hour)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={[styles.presetText, active && styles.presetTextActive]}>{p.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+      </Card>
+
+      {/* Share */}
+      <TouchableOpacity style={styles.shareBtn} onPress={handleShare} activeOpacity={0.85}>
+        <Text style={styles.shareText}>📤 Share my progress</Text>
+      </TouchableOpacity>
 
       {/* Sign out */}
       <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.8}>
@@ -394,6 +507,29 @@ const styles = StyleSheet.create({
   },
   rarityText: { fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 0.4 },
 
+  calendarCard: { marginBottom: Spacing.md },
+  reminderCard: { marginBottom: Spacing.md },
+  reminderRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  reminderLabel: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.text },
+  reminderSub: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 2 },
+  presetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginTop: Spacing.md },
+  presetChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.surfaceAlt,
+  },
+  presetChipActive: { backgroundColor: Colors.primary },
+  presetText: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.textSecondary },
+  presetTextActive: { color: Colors.white },
+  shareBtn: {
+    backgroundColor: Colors.primaryLight,
+    borderRadius: Radius.full,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginBottom: Spacing.sm,
+  },
+  shareText: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: Colors.primary },
   logoutBtn: {
     backgroundColor: Colors.errorLight,
     borderRadius: Radius.full,

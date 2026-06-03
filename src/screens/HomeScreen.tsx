@@ -24,7 +24,7 @@ import {
 } from '../constants/theme';
 import Card from '../components/Card';
 import ProgressBar from '../components/ProgressBar';
-import { getCategoryColor } from '../utils/workoutScheduler';
+import { getCategoryColor, dailyBonusXp, getTodayDateStr } from '../utils/workoutScheduler';
 import { getEngineForDomain } from '../utils/engines';
 import { getPrimaryFocus } from '../utils/insightsEngine';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
@@ -36,7 +36,7 @@ export default function HomeScreen() {
   const navigation = useNavigation<Nav>();
   const user = useAuthStore((s) => s.user);
   const getTodaysWorkout = useWorkoutStore((s) => s.getTodaysWorkout);
-  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, baselineScores, sessionHistory, workoutMode, setWorkoutMode, checkAndUpdateStreak } =
+  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, baselineScores, sessionHistory, workoutMode, setWorkoutMode, bonusClaimedDate, claimDailyBonus, checkAndUpdateStreak } =
     useProgressStore();
 
   useEffect(() => {
@@ -71,6 +71,10 @@ export default function HomeScreen() {
   const allDone = completedCount === totalCount;
   const xpTotal = workout.exercises.reduce((sum, e) => sum + e.xpReward, 0);
   const levelProgress = getLevelProgress(xp);
+
+  const todayKey = getTodayDateStr();
+  const bonusReward = dailyBonusXp(todayKey);
+  const bonusClaimedToday = bonusClaimedDate === todayKey;
 
   // Last 3 achievements for preview strip
   const recentAchievements = [...unlockedAchievements]
@@ -152,6 +156,15 @@ export default function HomeScreen() {
             const next = workout.exercises.find((e) => !e.completed);
             if (next) handleStartExercise(next);
           }}
+        />
+      )}
+
+      {/* Variable-reward bonus (revealed on workout completion) */}
+      {allDone && (
+        <BonusCard
+          claimed={bonusClaimedToday}
+          reward={bonusReward}
+          onClaim={() => claimDailyBonus(bonusReward)}
         />
       )}
 
@@ -371,6 +384,25 @@ function StatCard({
   );
 }
 
+function BonusCard({ claimed, reward, onClaim }: { claimed: boolean; reward: number; onClaim: () => void }) {
+  return (
+    <View style={styles.bonusCard}>
+      <Text style={styles.bonusEmoji}>🎁</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.bonusTitle}>{claimed ? 'Bonus claimed!' : 'Mystery bonus unlocked'}</Text>
+        <Text style={styles.bonusBody}>
+          {claimed ? `+${reward} XP added today 🎉` : "You finished today's workout — open your reward"}
+        </Text>
+      </View>
+      {!claimed && (
+        <TouchableOpacity style={styles.bonusBtn} onPress={onClaim} activeOpacity={0.85}>
+          <Text style={styles.bonusBtnText}>Open</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
 function ModePill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return (
     <TouchableOpacity style={[styles.modePill, active && styles.modePillActive]} onPress={onPress} activeOpacity={0.8}>
@@ -429,6 +461,28 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
   },
   coachBtnText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.white },
+
+  bonusCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    backgroundColor: '#F3E8FF',
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+    borderWidth: 1.5,
+    borderColor: '#D8B4FE',
+  },
+  bonusEmoji: { fontSize: 28 },
+  bonusTitle: { fontSize: FontSize.md, fontWeight: FontWeight.extrabold, color: '#7C3AED' },
+  bonusBody: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 2 },
+  bonusBtn: {
+    backgroundColor: '#7C3AED',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
+    borderRadius: Radius.full,
+  },
+  bonusBtnText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.white },
   statCard: { flex: 1, padding: Spacing.md, borderRadius: Radius.lg, alignItems: 'center', gap: 4 },
   statValue: { fontSize: FontSize.xl, fontWeight: FontWeight.extrabold, marginTop: 2 },
   statLabel: { fontSize: FontSize.xs, color: Colors.textSecondary, fontWeight: FontWeight.medium, textAlign: 'center' },

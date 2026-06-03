@@ -1,4 +1,4 @@
-import { planWorkout } from '../workoutScheduler';
+import { planWorkout, dailyBonusXp } from '../workoutScheduler';
 import { DOMAIN_ORDER } from '../../constants/domains';
 import type { DomainStat } from '../../store/progressStore';
 import type { CognitiveDomain, Difficulty } from '../../types';
@@ -83,5 +83,20 @@ describe('planWorkout', () => {
   it('is deterministic for a given date and inputs', () => {
     const p = { ...baseParams, count: 5, domains: mkDomains() };
     expect(planWorkout(p)).toEqual(planWorkout(p));
+  });
+});
+
+describe('dailyBonusXp', () => {
+  it('is deterministic per day and within the 25–100 range (steps of 5)', () => {
+    const a = dailyBonusXp('2026-06-01');
+    expect(a).toBe(dailyBonusXp('2026-06-01'));
+    expect(a).toBeGreaterThanOrEqual(25);
+    expect(a).toBeLessThanOrEqual(100);
+    expect(a % 5).toBe(0);
+  });
+
+  it('varies across days', () => {
+    const values = ['2026-06-01', '2026-06-02', '2026-06-03', '2026-06-04', '2026-06-05'].map(dailyBonusXp);
+    expect(new Set(values).size).toBeGreaterThan(1);
   });
 });
