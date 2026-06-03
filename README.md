@@ -99,6 +99,15 @@ Difficulty runs on a **beginner → easy → medium → hard** ladder and adapts
 
 The recommended starting difficulty surfaces on the Train screen (readiness bar + highlighted button), and changes are announced in-game and on the Results screen.
 
+## Testing
+
+Pure game logic (scoring, difficulty engines, exercise engines, the workout planner, and the insights/coach engine) is covered by unit tests — no React Native env needed.
+
+```bash
+npm test          # run once
+npm run test:watch
+```
+
 ## License
 
 MIT

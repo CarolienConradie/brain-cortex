@@ -80,7 +80,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
     clearPending();
   }, []);
 
-  const grade = gradeSession(accuracy, totalScore);
+  const grade = gradeSession(accuracy, totalScore, difficulty);
   const gradeMeta = GRADE_META[grade];
   const correctCount = questions.filter((q) => q.isCorrect).length;
 

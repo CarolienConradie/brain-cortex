@@ -40,3 +40,8 @@ export function isExerciseAvailable(type: ExerciseType): boolean {
 export function getAvailableEngines(): ExerciseEngine[] {
   return Object.values(ENGINES).filter(Boolean) as ExerciseEngine[];
 }
+
+/** The (first) engine that trains a given cognitive domain, if any. */
+export function getEngineForDomain(domain: string): ExerciseEngine | undefined {
+  return getAvailableEngines().find((e) => e.meta.domain === domain);
+}
