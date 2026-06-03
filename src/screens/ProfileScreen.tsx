@@ -10,6 +10,9 @@ import {
   Switch,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types';
 import { useAuthStore } from '../store/authStore';
 import { useSettingsStore } from '../store/settingsStore';
 import {
@@ -68,6 +71,7 @@ const ACHIEVEMENT_ORDER: AchievementId[] = [
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const {
@@ -336,6 +340,13 @@ export default function ProfileScreen() {
         <Text style={styles.shareText}>📤 Share my progress</Text>
       </TouchableOpacity>
 
+      {/* Dev-only: component gallery */}
+      {__DEV__ && (
+        <TouchableOpacity style={styles.devBtn} onPress={() => navigation.navigate('Gallery')} activeOpacity={0.85}>
+          <Text style={styles.devBtnText}>🎨 Component Gallery (dev)</Text>
+        </TouchableOpacity>
+      )}
+
       {/* Sign out */}
       <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.8}>
         <Text style={styles.logoutText}>Sign Out</Text>
@@ -530,6 +541,14 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   shareText: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: Colors.primary },
+  devBtn: {
+    backgroundColor: Colors.surfaceAlt,
+    borderRadius: Radius.full,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginBottom: Spacing.sm,
+  },
+  devBtnText: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.textSecondary },
   logoutBtn: {
     backgroundColor: Colors.errorLight,
     borderRadius: Radius.full,
