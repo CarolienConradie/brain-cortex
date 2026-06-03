@@ -1,0 +1,24 @@
+{
+  "name": "brain-cortex-docs",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Documentation site for Brain Cortex — design system + how the game works.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "next": "^13.5.11",
+    "nextra": "2.13.4",
+    "nextra-theme-docs": "2.13.4",
+    "react": "18.2.0",
+    "react-dom": "18.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "20.11.30",
+    "@types/react": "18.2.79",
+    "typescript": "5.9.2"
+  }
+}

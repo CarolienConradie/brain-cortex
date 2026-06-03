@@ -1,0 +1,32 @@
+import { ColorPalette, SpacingScale, RadiusScale, TypeScale } from '../components/Tokens'
+import { DomainTable } from '../components/DomainTable'
+
+# Design System
+
+Every swatch, bar, and number below is imported **directly from `src/constants/theme.ts`** — this page *is* the source of truth.
+
+## Colors
+
+The palette is a warm-neutral base with a violet primary and a teal accent. Semantic colors (success / warning / error) double as the difficulty cues.
+
+<ColorPalette />
+
+## Spacing
+
+An 8-point-ish scale. Use the tokens, never hard-coded numbers.
+
+<SpacingScale />
+
+## Radius
+
+<RadiusScale />
+
+## Type scale
+
+<TypeScale />
+
+## Cognitive-domain palette
+
+Each trained skill has its own identity color + icon (from `src/constants/domains.ts`), used consistently across Home, Analytics, and Profile.
+
+<DomainTable />
