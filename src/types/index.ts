@@ -4,6 +4,7 @@ export type RootStackParamList = {
   Auth: undefined;
   Baseline: undefined;
   Main: undefined;
+  Gallery: undefined;
   ExerciseGame: {
     difficulty: Difficulty;
     exerciseType: ExerciseType;
