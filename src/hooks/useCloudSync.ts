@@ -5,6 +5,18 @@ import { pullProgress, pushProgress } from '../services/sync';
 
 const PUSH_DEBOUNCE_MS = 2000;
 
+/** Pull a readable message (incl. Firestore error code) from an unknown error. */
+function errMessage(e: unknown): string {
+  if (e && typeof e === 'object') {
+    const code = (e as { code?: string }).code;
+    const message = (e as { message?: string }).message;
+    if (code && message) return `${code} — ${message}`;
+    if (code) return code;
+    if (message) return message;
+  }
+  return String(e);
+}
+
 /**
  * Keeps local progress and Firestore in sync while a user is signed in.
  *
@@ -15,11 +27,13 @@ const PUSH_DEBOUNCE_MS = 2000;
  *   changes. Each write is the complete state, so it's idempotent and
  *   self-healing — a failed/offline write is corrected by the next one.
  *
- * Everything is wrapped so cloud failures never affect the local-first app.
+ * Cloud failures never affect the local-first app, but they ARE surfaced:
+ * logged to the console in dev and stored on `authStore.cloudSyncError`.
  */
 export function useCloudSync() {
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const setCloudSyncResolved = useAuthStore((s) => s.setCloudSyncResolved);
+  const setCloudSyncError = useAuthStore((s) => s.setCloudSyncError);
 
   useEffect(() => {
     if (!userId) return;
@@ -44,13 +58,17 @@ export function useCloudSync() {
           // Cloud is ahead (reinstall or another device) → adopt it.
           useProgressStore.getState().hydrateFromCloud(cloud);
           lastPushedJson = JSON.stringify(getProgressSnapshot(useProgressStore.getState()));
+          if (__DEV__) console.log('[cloudSync] hydrated from cloud');
         } else {
           // Local is ahead or cloud is empty → seed/refresh the cloud.
           lastPushedJson = JSON.stringify(local);
           await pushProgress(userId, local);
+          if (__DEV__) console.log('[cloudSync] seeded cloud for', userId);
         }
-      } catch {
-        // Local-first: ignore sync failures (offline, rules, Firestore not enabled).
+        if (!cancelled) setCloudSyncError(null);
+      } catch (e) {
+        if (!cancelled) setCloudSyncError(errMessage(e));
+        if (__DEV__) console.warn('[cloudSync] initial sync FAILED:', errMessage(e));
       } finally {
         if (!cancelled) {
           clearTimeout(safety);
@@ -70,7 +88,15 @@ export function useCloudSync() {
         const json = JSON.stringify(snapshot);
         if (json === lastPushedJson) return; // nothing meaningful changed
         lastPushedJson = json;
-        pushProgress(userId, snapshot).catch(() => {});
+        pushProgress(userId, snapshot)
+          .then(() => {
+            if (!cancelled) setCloudSyncError(null);
+            if (__DEV__) console.log('[cloudSync] pushed update');
+          })
+          .catch((e) => {
+            if (!cancelled) setCloudSyncError(errMessage(e));
+            if (__DEV__) console.warn('[cloudSync] push FAILED:', errMessage(e));
+          });
       }, PUSH_DEBOUNCE_MS);
     });
 

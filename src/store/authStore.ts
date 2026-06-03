@@ -25,6 +25,9 @@ interface AuthState {
   /** True once the initial cloud sync (pull/seed) has settled for this session */
   cloudSyncResolved: boolean;
   setCloudSyncResolved: (resolved: boolean) => void;
+  /** Last cloud-sync error message (null when syncing OK). Surfaced in dev. */
+  cloudSyncError: string | null;
+  setCloudSyncError: (error: string | null) => void;
 
   login: (email: string, password: string) => Promise<void>;
   loginWithGoogle: (idToken: string) => Promise<void>;
@@ -56,8 +59,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isLoading: false,
   authError: null,
   cloudSyncResolved: false,
+  cloudSyncError: null,
 
   setCloudSyncResolved: (resolved) => set({ cloudSyncResolved: resolved }),
+  setCloudSyncError: (error) => set({ cloudSyncError: error }),
 
   initAuthListener: () => {
     const unsubscribe = subscribeToAuthState((firebaseUser) => {
