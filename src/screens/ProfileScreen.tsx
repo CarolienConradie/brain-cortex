@@ -74,6 +74,7 @@ export default function ProfileScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
+  const cloudSyncError = useAuthStore((s) => s.cloudSyncError);
   const {
     xp,
     level,
@@ -340,11 +341,16 @@ export default function ProfileScreen() {
         <Text style={styles.shareText}>📤 Share my progress</Text>
       </TouchableOpacity>
 
-      {/* Dev-only: component gallery */}
+      {/* Dev-only: component gallery + sync status */}
       {__DEV__ && (
         <TouchableOpacity style={styles.devBtn} onPress={() => navigation.navigate('Gallery')} activeOpacity={0.85}>
           <Text style={styles.devBtnText}>🎨 Component Gallery (dev)</Text>
         </TouchableOpacity>
+      )}
+      {__DEV__ && (
+        <Text style={[styles.devSyncText, cloudSyncError && styles.devSyncError]}>
+          {cloudSyncError ? `⚠️ Cloud sync: ${cloudSyncError}` : '☁️ Cloud sync OK'}
+        </Text>
       )}
 
       {/* Sign out */}
@@ -549,6 +555,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   devBtnText: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.textSecondary },
+  devSyncText: { fontSize: FontSize.xs, color: Colors.textMuted, textAlign: 'center', marginBottom: Spacing.sm },
+  devSyncError: { color: Colors.error },
   logoutBtn: {
     backgroundColor: Colors.errorLight,
     borderRadius: Radius.full,
