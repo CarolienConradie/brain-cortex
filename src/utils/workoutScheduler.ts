@@ -153,13 +153,3 @@ export function getCategoryColor(category: WorkoutCategory): string {
   return map[category] ?? '#0A84FF';
 }
 
-export function getCategoryIcon(category: WorkoutCategory): string {
-  const map: Record<WorkoutCategory, string> = {
-    arithmetic: '🔢',
-    memory:     '🧠',
-    logic:      '🧩',
-    focus:      '🎯',
-    learning:   '📚',
-  };
-  return map[category] ?? '⚡';
-}

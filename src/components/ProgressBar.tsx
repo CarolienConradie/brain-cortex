@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, ViewStyle } from 'react-native';
-import { Colors, Radius, FontSize, FontWeight } from '../constants/theme';
+import { Colors, FontSize, FontWeight } from '../constants/theme';
 
 interface Props {
   progress: number; // 0–1

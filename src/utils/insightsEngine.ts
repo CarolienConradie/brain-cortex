@@ -139,7 +139,6 @@ export function getCoachInsights(input: InsightsInput): CoachInsight[] {
   if (active.length === 0) return insights;
 
   const trends = getDomainTrends(input);
-  const trendOf = (d: CognitiveDomain) => trends.find((t) => t.domain === d);
 
   // Focus — weakest active domain
   const focus = getPrimaryFocus(input);

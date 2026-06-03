@@ -1,4 +1,4 @@
-import { ExerciseQuestion, MultiplicationQuestion } from '../../types';
+import { MultiplicationQuestion } from '../../types';
 import { generateQuestions } from '../questionGenerator';
 import { TIME_LIMITS_MS } from '../scoringEngine';
 import { ExerciseEngine } from './types';

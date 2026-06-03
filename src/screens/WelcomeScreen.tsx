@@ -4,8 +4,6 @@ import {
   Text,
   StyleSheet,
   Animated,
-  Dimensions,
-  Image,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '../types';
@@ -13,8 +11,6 @@ import { Colors, FontSize, FontWeight, Spacing, Radius } from '../constants/them
 import PrimaryButton from '../components/PrimaryButton';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Welcome'>;
-
-const { width } = Dimensions.get('window');
 
 const FEATURES = [
   { icon: '🎯', label: 'Daily Challenges' },
