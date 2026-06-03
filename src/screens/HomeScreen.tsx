@@ -89,7 +89,13 @@ export default function HomeScreen() {
   };
 
   const handleStartExercise = (ex: AssignedExercise) => {
-    if (ex.completed) return;
+    if (ex.completed) {
+      // Re-view this exercise's stats (if we stored a full result for it).
+      if (ex.result) {
+        navigation.navigate('Results', { sessionResult: ex.result, review: true });
+      }
+      return;
+    }
     navigation.navigate('ExerciseGame', {
       difficulty: ex.difficulty,
       exerciseType: ex.exerciseType,
@@ -326,8 +332,10 @@ function ExerciseItem({
   onPress: () => void;
 }) {
   const catColor = getCategoryColor(exercise.category);
+  const reviewable = exercise.completed && !!exercise.result;
+  const inert = exercise.completed && !exercise.result;
   return (
-    <TouchableOpacity activeOpacity={exercise.completed ? 1 : 0.8} onPress={onPress} disabled={exercise.completed}>
+    <TouchableOpacity activeOpacity={inert ? 1 : 0.8} onPress={onPress} disabled={inert}>
       <Card variant="default" style={styles.exerciseCard} padding="md">
         <View style={styles.exerciseRow}>
           <View style={[styles.exerciseIconWrap, { backgroundColor: `${catColor}18` }]}>
@@ -350,8 +358,10 @@ function ExerciseItem({
         </View>
         {exercise.completed && exercise.score !== undefined && (
           <View style={styles.scoreRow}>
-            <Text style={styles.scoreLabel}>Score: </Text>
-            <Text style={styles.scoreValue}>{exercise.score.toLocaleString()} pts</Text>
+            <Text style={styles.scoreLabel}>
+              Score: <Text style={styles.scoreValue}>{exercise.score.toLocaleString()} pts</Text>
+            </Text>
+            {reviewable && <Text style={styles.viewStats}>View stats ›</Text>}
           </View>
         )}
       </Card>
@@ -597,6 +607,8 @@ const styles = StyleSheet.create({
   exerciseStatusDone: { backgroundColor: Colors.successLight },
   scoreRow: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginTop: Spacing.sm,
     paddingTop: Spacing.sm,
     borderTopWidth: 1,
@@ -604,6 +616,7 @@ const styles = StyleSheet.create({
   },
   scoreLabel: { fontSize: FontSize.sm, color: Colors.textSecondary },
   scoreValue: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.primary },
+  viewStats: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.primary },
   difficultyPill: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: Radius.full },
   difficultyPillText: { fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.4 },
 
