@@ -1,7 +1,7 @@
 import { CognitiveDomain, Difficulty } from '../types';
 import { AssignedExercise, WorkoutCategory } from '../types/workout';
 import { getAvailableEngines, ExerciseEngine } from './engines';
-import { DomainStat } from '../store/progressStore';
+import type { DomainStat } from '../store/progressStore';
 
 const DURATION_BY_DIFFICULTY: Record<Difficulty, number> = { beginner: 1, easy: 2, medium: 3, hard: 4 };
 const XP_BY_DIFFICULTY: Record<Difficulty, number> = { beginner: 20, easy: 30, medium: 50, hard: 80 };

@@ -25,6 +25,8 @@ import {
 import Card from '../components/Card';
 import ProgressBar from '../components/ProgressBar';
 import { getCategoryColor } from '../utils/workoutScheduler';
+import { getEngineForDomain } from '../utils/engines';
+import { getPrimaryFocus } from '../utils/insightsEngine';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -34,9 +36,7 @@ export default function HomeScreen() {
   const navigation = useNavigation<Nav>();
   const user = useAuthStore((s) => s.user);
   const getTodaysWorkout = useWorkoutStore((s) => s.getTodaysWorkout);
-  const mode = useWorkoutStore((s) => s.mode);
-  const setMode = useWorkoutStore((s) => s.setMode);
-  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, baselineScores, sessionHistory, checkAndUpdateStreak } =
+  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, baselineScores, sessionHistory, workoutMode, setWorkoutMode, checkAndUpdateStreak } =
     useProgressStore();
 
   useEffect(() => {
@@ -53,8 +53,19 @@ export default function HomeScreen() {
     new Set(sessionHistory.filter((r) => r.date === yesterdayStr).map((r) => r.domain))
   );
 
-  const workout = getTodaysWorkout({ count: MODE_COUNT[mode], domains, baselineScores, recentDomains });
+  const workout = getTodaysWorkout({ count: MODE_COUNT[workoutMode], domains, baselineScores, recentDomains });
   const playedDomains = DOMAIN_ORDER.filter((d) => domains[d].sessions > 0 || baselineScores[d] != null);
+
+  const coachFocus = getPrimaryFocus({ domains, baselineScores, history: sessionHistory, streak });
+  const handleTrainFocus = () => {
+    if (!coachFocus) return;
+    const engine = getEngineForDomain(coachFocus.domain);
+    if (!engine) return;
+    navigation.navigate('ExerciseGame', {
+      difficulty: domains[coachFocus.domain].adaptiveDifficulty,
+      exerciseType: engine.meta.type,
+    });
+  };
   const completedCount = workout.exercises.filter((e) => e.completed).length;
   const totalCount = workout.exercises.length;
   const allDone = completedCount === totalCount;
@@ -109,6 +120,25 @@ export default function HomeScreen() {
         <StatCard icon="🔥" value={`${streak}`} label="Day Streak" color="#FFF4E0" textColor={Colors.warning} />
         <StatCard icon="⚡" value={`${xpEarnedToday}`} label="XP Today" color={Colors.accentLight} textColor={Colors.accent} />
       </View>
+
+      {/* Brain Coach */}
+      {coachFocus && (
+        <View style={styles.coachCard}>
+          <Text style={styles.coachKicker}>🧠 BRAIN COACH</Text>
+          <Text style={styles.coachTitle}>
+            Today's focus: {DOMAIN_META[coachFocus.domain].label}
+          </Text>
+          <Text style={styles.coachBody}>
+            It's your lowest domain at {coachFocus.score}
+            {coachFocus.projected && coachFocus.projected > coachFocus.score
+              ? ` — a few sessions could lift it to ~${coachFocus.projected}.`
+              : '.'}
+          </Text>
+          <TouchableOpacity style={styles.coachBtn} onPress={handleTrainFocus} activeOpacity={0.85}>
+            <Text style={styles.coachBtnText}>Train {DOMAIN_META[coachFocus.domain].label} →</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Daily Workout banner */}
       {allDone ? (
@@ -183,8 +213,8 @@ export default function HomeScreen() {
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Today's Workout</Text>
         <View style={styles.modeToggle}>
-          <ModePill label={`Quick · ${MODE_COUNT.quick}`} active={mode === 'quick'} onPress={() => setMode('quick')} />
-          <ModePill label={`Full · ${MODE_COUNT.full}`} active={mode === 'full'} onPress={() => setMode('full')} />
+          <ModePill label={`Quick · ${MODE_COUNT.quick}`} active={workoutMode === 'quick'} onPress={() => setWorkoutMode('quick')} />
+          <ModePill label={`Full · ${MODE_COUNT.full}`} active={workoutMode === 'full'} onPress={() => setWorkoutMode('full')} />
         </View>
       </View>
 
@@ -372,6 +402,33 @@ const styles = StyleSheet.create({
   levelPillText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.primary },
 
   statsRow: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md },
+
+  coachCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+    borderWidth: 1.5,
+    borderColor: Colors.primaryLight,
+    ...Shadow.sm,
+  },
+  coachKicker: {
+    fontSize: FontSize.xs,
+    fontWeight: FontWeight.extrabold,
+    color: Colors.primary,
+    letterSpacing: 0.8,
+    marginBottom: 4,
+  },
+  coachTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold, color: Colors.text },
+  coachBody: { fontSize: FontSize.sm, color: Colors.textSecondary, lineHeight: 20, marginTop: 4, marginBottom: Spacing.md },
+  coachBtn: {
+    alignSelf: 'flex-start',
+    backgroundColor: Colors.primary,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
+    borderRadius: Radius.full,
+  },
+  coachBtnText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.white },
   statCard: { flex: 1, padding: Spacing.md, borderRadius: Radius.lg, alignItems: 'center', gap: 4 },
   statValue: { fontSize: FontSize.xl, fontWeight: FontWeight.extrabold, marginTop: 2 },
   statLabel: { fontSize: FontSize.xs, color: Colors.textSecondary, fontWeight: FontWeight.medium, textAlign: 'center' },

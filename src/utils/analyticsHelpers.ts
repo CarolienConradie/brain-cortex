@@ -1,4 +1,4 @@
-import { SessionRecord } from '../store/progressStore';
+import type { SessionRecord } from '../store/progressStore';
 import { CognitiveDomain } from '../types';
 import { DailyWorkout } from '../types/workout';
 
@@ -172,66 +172,3 @@ export function getDomainSessionStats(history: SessionRecord[]): DomainSessionSt
   }));
 }
 
-// ─── Improvement insight strings ──────────────────────────────────────────────
-
-export interface Insight {
-  icon: string;
-  text: string;
-  positive: boolean;
-}
-
-export function deriveInsights(
-  history: SessionRecord[],
-  streak: number,
-  bestAccuracy: number,
-  fastestMs: number
-): Insight[] {
-  const insights: Insight[] = [];
-  if (history.length === 0) return insights;
-
-  const summary = getWeekSummary(history);
-
-  if (summary.accuracyDelta !== null) {
-    insights.push({
-      icon: summary.accuracyDelta >= 0 ? '📈' : '📉',
-      text:
-        summary.accuracyDelta >= 0
-          ? `Accuracy up ${summary.accuracyDelta}% vs last week`
-          : `Accuracy down ${Math.abs(summary.accuracyDelta)}% vs last week`,
-      positive: summary.accuracyDelta >= 0,
-    });
-  }
-
-  if (summary.scoreDelta !== null) {
-    insights.push({
-      icon: summary.scoreDelta >= 0 ? '🚀' : '⚠️',
-      text:
-        summary.scoreDelta >= 0
-          ? `Score up ${summary.scoreDelta}% vs last week`
-          : `Score down ${Math.abs(summary.scoreDelta)}% vs last week`,
-      positive: summary.scoreDelta >= 0,
-    });
-  }
-
-  if (streak >= 3) {
-    insights.push({ icon: '🔥', text: `${streak}-day streak — keep it up!`, positive: true });
-  }
-
-  if (bestAccuracy >= 0.9) {
-    insights.push({
-      icon: '⭐',
-      text: `Best accuracy: ${Math.round(bestAccuracy * 100)}%`,
-      positive: true,
-    });
-  }
-
-  if (fastestMs > 0 && fastestMs < 3000) {
-    insights.push({
-      icon: '⚡',
-      text: `Fastest avg response: ${(fastestMs / 1000).toFixed(1)}s`,
-      positive: true,
-    });
-  }
-
-  return insights.slice(0, 4);
-}

@@ -3,5 +3,6 @@
   "compilerOptions": {
     "strict": true,
     "customConditions": ["react-native"]
-  }
+  },
+  "exclude": ["node_modules", "**/__tests__/**", "src/**/*.test.ts"]
 }

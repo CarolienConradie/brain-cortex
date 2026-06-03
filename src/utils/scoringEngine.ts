@@ -75,9 +75,25 @@ export function buildSessionResult(
   };
 }
 
+/**
+ * Score needed for an 'S' grade, scaled by difficulty. Easier tiers allow more
+ * time (and thus higher time bonuses), so they require a higher score for 'S' —
+ * keeping 'S' a consistent marker of an excellent session at every level.
+ */
+const SCORE_FOR_S: Record<Difficulty, number> = {
+  beginner: 1600,
+  easy:     1450,
+  medium:   1300,
+  hard:     1150,
+};
+
 /** Letter grade for a session. */
-export function gradeSession(accuracy: number, totalScore: number): string {
-  if (accuracy >= 0.95 && totalScore >= 1400) return 'S';
+export function gradeSession(
+  accuracy: number,
+  totalScore: number,
+  difficulty: Difficulty = 'medium'
+): string {
+  if (accuracy >= 0.95 && totalScore >= SCORE_FOR_S[difficulty]) return 'S';
   if (accuracy >= 0.9) return 'A';
   if (accuracy >= 0.75) return 'B';
   if (accuracy >= 0.6)  return 'C';

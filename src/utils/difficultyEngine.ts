@@ -1,4 +1,4 @@
-import { SessionRecord } from '../store/progressStore';
+import type { SessionRecord } from '../store/progressStore';
 import { Difficulty } from '../types';
 import { TIME_LIMITS_MS } from './scoringEngine';
 

@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CognitiveDomain, Difficulty, ExerciseType, SessionResult } from '../types';
 import { getAdaptiveDifficulty } from '../utils/difficultyEngine';
 import { getEngine } from '../utils/engines';
+import type { WorkoutMode } from './workoutStore';
 
 // ─── Session history record (analytics) ──────────────────────────────────────
 
@@ -185,6 +186,7 @@ export interface ProgressSnapshot {
   unlockedAchievements: UnlockedAchievement[];
   baselineCompleted: boolean;
   baselineScores: Partial<Record<CognitiveDomain, number>>;  // starting-point snapshot
+  workoutMode: WorkoutMode;     // Quick / Full — synced for cross-device consistency
   updatedAt: number;            // ms epoch of last change — used to resolve sync conflicts
 }
 
@@ -208,6 +210,7 @@ interface ProgressState {
   domains: Record<CognitiveDomain, DomainStat>;
   baselineCompleted: boolean;
   baselineScores: Partial<Record<CognitiveDomain, number>>;
+  workoutMode: WorkoutMode;
   updatedAt: number;
 
   // Transient — cleared after ResultsScreen reads them
@@ -220,6 +223,7 @@ interface ProgressState {
   clearPending: () => void;
   hydrateFromCloud: (snapshot: ProgressSnapshot) => void;
   applyBaseline: (scores: Partial<Record<CognitiveDomain, number>>) => void;
+  setWorkoutMode: (mode: WorkoutMode) => void;
 }
 
 /** Extract the syncable snapshot from full store state. */
@@ -241,6 +245,7 @@ export function getProgressSnapshot(s: ProgressState): ProgressSnapshot {
     unlockedAchievements: s.unlockedAchievements,
     baselineCompleted: s.baselineCompleted,
     baselineScores: s.baselineScores,
+    workoutMode: s.workoutMode,
     updatedAt: s.updatedAt,
   };
 }
@@ -264,6 +269,7 @@ export const useProgressStore = create<ProgressState>()(
       domains: initDomains(),
       baselineCompleted: false,
       baselineScores: {},
+      workoutMode: 'full',
       updatedAt: 0,
       pendingLevelUps: 0,
       pendingAchievements: [],
@@ -437,8 +443,11 @@ export const useProgressStore = create<ProgressState>()(
         unlockedAchievements: snapshot.unlockedAchievements ?? [],
         baselineCompleted: snapshot.baselineCompleted ?? false,
         baselineScores: snapshot.baselineScores ?? {},
+        workoutMode: snapshot.workoutMode ?? 'full',
         updatedAt: snapshot.updatedAt ?? Date.now(),
       }),
+
+      setWorkoutMode: (mode) => set({ workoutMode: mode, updatedAt: Date.now() }),
 
       applyBaseline: (scores) => set((state) => {
         const newDomains = { ...state.domains };

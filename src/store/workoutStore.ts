@@ -11,8 +11,6 @@ type TodaysWorkoutParams = Omit<PlanParams, 'dateStr'>;
 
 interface WorkoutState {
   workouts: Record<string, DailyWorkout>;
-  mode: WorkoutMode;
-  setMode: (mode: WorkoutMode) => void;
   getTodaysWorkout: (params: TodaysWorkoutParams) => DailyWorkout;
   markExerciseComplete: (date: string, exerciseId: string, score?: number) => void;
 }
@@ -21,9 +19,6 @@ export const useWorkoutStore = create<WorkoutState>()(
   persist(
     (set, get) => ({
       workouts: {},
-      mode: 'full',
-
-      setMode: (mode) => set({ mode }),
 
       getTodaysWorkout: (params) => {
         const date = getTodayDateStr();
