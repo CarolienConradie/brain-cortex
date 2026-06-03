@@ -6,6 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   Animated,
+  Share,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -115,6 +116,14 @@ export default function ResultsScreen({ navigation, route }: Props) {
 
   const handleHome = () => {
     navigation.navigate('Main');
+  };
+
+  const handleShare = () => {
+    Share.share({
+      message:
+        `🧠 Brain Cortex — ${engine.meta.title}\n` +
+        `Grade ${grade} · ${Math.round(accuracy * 100)}% accuracy · ${totalScore.toLocaleString()} pts`,
+    }).catch(() => {});
   };
 
   return (
@@ -304,6 +313,12 @@ export default function ResultsScreen({ navigation, route }: Props) {
         {/* Actions */}
         <View style={styles.actions}>
           <PrimaryButton label="Play Again" onPress={handlePlayAgain} variant="primary" />
+          <PrimaryButton
+            label="📤 Share Result"
+            onPress={handleShare}
+            variant="ghost"
+            style={{ marginTop: Spacing.sm }}
+          />
           <PrimaryButton
             label="Back to Home"
             onPress={handleHome}

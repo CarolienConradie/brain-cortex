@@ -10,7 +10,9 @@ A brain-training mobile app built with Expo / React Native. Train five cognitive
 - **Two layers of adaptive difficulty** — a **beginner → easy → medium → hard** ladder that adjusts *between* sessions (per domain) and *within* a session in real time (CAT) to keep you in flow
 - **Personalized daily planner** — picks each day's workout by your weakest domains + rotation, with **Quick (3)** and **Full (5)** modes
 - **Gamification** — XP, levels, daily streaks with recovery shields, and 12 achievements across three rarities
-- **Analytics dashboard** — per-domain scores, 7-day bar charts, accuracy/score trend lines, response-time tracking, week-over-week deltas, and smart insights
+- **Brain Coach (on-device)** — weakness detection, per-domain trend forecasts, and a ranked, personalized coaching feed
+- **Habit features** — a training-streak calendar, a variable-reward daily bonus, share cards, and a smart daily reminder learned from when you usually train (reminders fire in a dev/standalone build)
+- **Analytics dashboard** — per-domain scores, 7-day bar charts, accuracy/score trend lines, response-time tracking, week-over-week deltas
 - **Cloud sync** — progress backs up to Firestore and restores on reinstall / new device (fully local-first; works offline)
 
 ## Tech Stack
