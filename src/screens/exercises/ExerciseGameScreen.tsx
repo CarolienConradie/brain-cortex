@@ -329,7 +329,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     const sessionResult = buildSessionResult(finalResults, exerciseType, difficulty, timer.getSessionElapsed());
     recordExercise(sessionResult);
     if (workoutDate && workoutExerciseId) {
-      markExerciseComplete(workoutDate, workoutExerciseId, sessionResult.totalScore);
+      markExerciseComplete(workoutDate, workoutExerciseId, sessionResult);
     }
     setTimeout(() => {
       if (isMounted.current) {

@@ -15,6 +15,8 @@ export type RootStackParamList = {
     sessionResult: SessionResult;
     workoutDate?: string;
     workoutExerciseId?: string;
+    /** True when re-viewing a past result (no recording, no "next exercise"). */
+    review?: boolean;
   };
 };
 

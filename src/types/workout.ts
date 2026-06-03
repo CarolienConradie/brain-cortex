@@ -1,4 +1,4 @@
-import { Difficulty, ExerciseType } from './index';
+import { Difficulty, ExerciseType, SessionResult } from './index';
 
 export type WorkoutCategory = 'arithmetic' | 'memory' | 'logic' | 'focus' | 'learning';
 
@@ -28,6 +28,8 @@ export interface AssignedExercise {
   completed: boolean;
   completedAt?: string;
   score?: number;
+  /** Full session result, stored so the exercise's stats can be re-viewed. */
+  result?: SessionResult;
 }
 
 export interface DailyWorkout {

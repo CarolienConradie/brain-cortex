@@ -13,6 +13,7 @@ import { RootStackParamList } from '../../types';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../constants/theme';
 import { gradeSession } from '../../utils/scoringEngine';
 import { getEngine } from '../../utils/engines';
+import { useWorkoutStore } from '../../store/workoutStore';
 import {
   useProgressStore,
   getLevelProgress,
@@ -48,7 +49,8 @@ function formatDuration(ms: number): string {
 
 export default function ResultsScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
-  const { sessionResult } = route.params;
+  const { sessionResult, workoutDate, review } = route.params;
+  const isReview = review === true;
   const {
     totalScore,
     accuracy,
@@ -74,6 +76,10 @@ export default function ResultsScreen({ navigation, route }: Props) {
   const [newAchievements] = useState<AchievementId[]>([...pendingAchievements]);
   const [difficultyChange] = useState(pendingDifficultyChange);
   const levelProgress = getLevelProgress(xp);
+
+  // Next incomplete exercise in today's workout (for "Next Exercise").
+  const workout = useWorkoutStore((s) => (workoutDate ? s.workouts[workoutDate] : undefined));
+  const nextExercise = workout?.exercises.find((e) => !e.completed);
 
   useEffect(() => {
     // Clear after we've captured them into local state
@@ -109,12 +115,22 @@ export default function ResultsScreen({ navigation, route }: Props) {
     ]).start();
   }, []);
 
-  const handlePlayAgain = () => {
-    navigation.replace('ExerciseGame', { difficulty, exerciseType });
+  const handleNextExercise = () => {
+    if (!nextExercise) {
+      navigation.navigate('Main');
+      return;
+    }
+    navigation.replace('ExerciseGame', {
+      difficulty: nextExercise.difficulty,
+      exerciseType: nextExercise.exerciseType,
+      workoutDate,
+      workoutExerciseId: nextExercise.id,
+    });
   };
 
-  const handleHome = () => {
-    navigation.navigate('Main');
+  const handleBack = () => {
+    if (isReview) navigation.goBack();
+    else navigation.navigate('Main');
   };
 
   const handleShare = () => {
@@ -311,19 +327,29 @@ export default function ResultsScreen({ navigation, route }: Props) {
 
         {/* Actions */}
         <View style={styles.actions}>
-          <PrimaryButton label="Play Again" onPress={handlePlayAgain} variant="primary" />
+          {isReview ? (
+            <PrimaryButton label="← Back" onPress={handleBack} variant="primary" />
+          ) : nextExercise ? (
+            <PrimaryButton label={`Next: ${nextExercise.title} →`} onPress={handleNextExercise} variant="primary" />
+          ) : (
+            <PrimaryButton label="Finish Workout 🎉" onPress={handleBack} variant="primary" />
+          )}
+
           <PrimaryButton
             label="📤 Share Result"
             onPress={handleShare}
             variant="ghost"
             style={{ marginTop: Spacing.sm }}
           />
-          <PrimaryButton
-            label="Back to Home"
-            onPress={handleHome}
-            variant="ghost"
-            style={{ marginTop: Spacing.sm }}
-          />
+
+          {!isReview && nextExercise && (
+            <PrimaryButton
+              label="Back to Home"
+              onPress={handleBack}
+              variant="ghost"
+              style={{ marginTop: Spacing.sm }}
+            />
+          )}
         </View>
       </Animated.View>
     </ScrollView>

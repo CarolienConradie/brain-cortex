@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { SessionResult } from '../types';
 import { DailyWorkout, AssignedExercise } from '../types/workout';
 import { planWorkout, getTodayDateStr, PlanParams } from '../utils/workoutScheduler';
 
@@ -12,7 +13,7 @@ type TodaysWorkoutParams = Omit<PlanParams, 'dateStr'>;
 interface WorkoutState {
   workouts: Record<string, DailyWorkout>;
   getTodaysWorkout: (params: TodaysWorkoutParams) => DailyWorkout;
-  markExerciseComplete: (date: string, exerciseId: string, score?: number) => void;
+  markExerciseComplete: (date: string, exerciseId: string, result: SessionResult) => void;
 }
 
 export const useWorkoutStore = create<WorkoutState>()(
@@ -48,13 +49,13 @@ export const useWorkoutStore = create<WorkoutState>()(
         return workout;
       },
 
-      markExerciseComplete: (date: string, exerciseId: string, score?: number) => {
+      markExerciseComplete: (date: string, exerciseId: string, result: SessionResult) => {
         set((state) => {
           const workout = state.workouts[date];
           if (!workout) return state;
           const exercises = workout.exercises.map((ex): AssignedExercise =>
             ex.id === exerciseId
-              ? { ...ex, completed: true, completedAt: new Date().toISOString(), score }
+              ? { ...ex, completed: true, completedAt: new Date().toISOString(), score: result.totalScore, result }
               : ex
           );
           return {

@@ -52,7 +52,7 @@ export default function ExerciseListScreen() {
     >
       <View style={styles.header}>
         <Text style={styles.title}>Train</Text>
-        <Text style={styles.subtitle}>{engines.length} exercises · 3 difficulty levels</Text>
+        <Text style={styles.subtitle}>{engines.length} exercises · 4 difficulty levels</Text>
       </View>
 
       {engines.map((engine) => (
