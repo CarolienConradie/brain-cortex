@@ -72,6 +72,7 @@ describe('buildSessionResult', () => {
     responseTimeMs,
     pointsEarned,
     timeLimitMs: 10000,
+    difficulty: 'medium',
   });
 
   it('aggregates accuracy, score and avg response, and stamps the type', () => {

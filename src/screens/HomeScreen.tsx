@@ -67,6 +67,7 @@ export default function HomeScreen() {
     navigation.navigate('ExerciseGame', {
       difficulty: domains[coachFocus.domain].adaptiveDifficulty,
       exerciseType: engine.meta.type,
+      source: 'coach',
     });
   };
   const completedCount = workout.exercises.filter((e) => e.completed).length;

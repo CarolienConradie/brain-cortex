@@ -26,6 +26,7 @@ import { getEngine } from '../../utils/engines';
 import { useGameTimer } from '../../hooks/useGameTimer';
 import { useWorkoutStore } from '../../store/workoutStore';
 import { useProgressStore } from '../../store/progressStore';
+import { useEventLogStore } from '../../store/eventLogStore';
 import ChoiceAnswer from './interactions/ChoiceAnswer';
 import SequenceTiles from './interactions/SequenceTiles';
 
@@ -44,9 +45,10 @@ const DIFF_COLOR: Record<Difficulty, string> = {
 };
 
 export default function ExerciseGameScreen({ navigation, route }: Props) {
-  const { difficulty, exerciseType, workoutDate, workoutExerciseId } = route.params;
+  const { difficulty, exerciseType, workoutDate, workoutExerciseId, source } = route.params;
   const markExerciseComplete = useWorkoutStore((s) => s.markExerciseComplete);
   const recordExercise = useProgressStore((s) => s.recordExercise);
+  const logSession = useEventLogStore((s) => s.logSession);
   const insets = useSafeAreaInsets();
   const timer = useGameTimer();
 
@@ -275,6 +277,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       responseTimeMs: Math.min(responseTime, timeLimitMs),
       pointsEarned: points,
       timeLimitMs,
+      difficulty: liveDiffRef.current, // CAT difficulty for this question (before any step)
     };
 
     const newResults = [...resultsRef.current, result];
@@ -328,6 +331,8 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     // Session is labelled by the chosen difficulty; CAT varied it in-session.
     const sessionResult = buildSessionResult(finalResults, exerciseType, difficulty, timer.getSessionStartMs());
     recordExercise(sessionResult);
+    // Rich per-question logging for the data-science dataset.
+    logSession(sessionResult, source ?? (workoutDate ? 'workout' : 'train'), timer.getSessionStartMs());
     if (workoutDate && workoutExerciseId) {
       markExerciseComplete(workoutDate, workoutExerciseId, sessionResult);
     }
@@ -336,7 +341,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
         navigation.replace('Results', { sessionResult, workoutDate, workoutExerciseId });
       }
     }, 300);
-  }, [exerciseType, difficulty, navigation, workoutDate, workoutExerciseId, markExerciseComplete, recordExercise]);
+  }, [exerciseType, difficulty, navigation, workoutDate, workoutExerciseId, source, markExerciseComplete, recordExercise, logSession]);
 
   // ─── Quit ─────────────────────────────────────────────────────────────────────
   const handleQuit = () => {
