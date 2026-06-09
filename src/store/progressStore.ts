@@ -4,7 +4,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CognitiveDomain, Difficulty, ExerciseType, SessionResult } from '../types';
 import { getAdaptiveDifficulty } from '../utils/difficultyEngine';
 import { getEngine } from '../utils/engines';
-import type { WorkoutMode } from './workoutStore';
 
 // ─── Session history record (analytics) ──────────────────────────────────────
 
@@ -186,8 +185,8 @@ export interface ProgressSnapshot {
   unlockedAchievements: UnlockedAchievement[];
   baselineCompleted: boolean;
   baselineScores: Partial<Record<CognitiveDomain, number>>;  // starting-point snapshot
-  workoutMode: WorkoutMode;     // Quick / Full — synced for cross-device consistency
   bonusClaimedDate: string | null;  // YYYY-MM-DD the daily bonus was last claimed
+  puzzleSolvedDate: string | null;  // YYYY-MM-DD the daily puzzle was solved
   updatedAt: number;            // ms epoch of last change — used to resolve sync conflicts
 }
 
@@ -211,8 +210,8 @@ interface ProgressState {
   domains: Record<CognitiveDomain, DomainStat>;
   baselineCompleted: boolean;
   baselineScores: Partial<Record<CognitiveDomain, number>>;
-  workoutMode: WorkoutMode;
   bonusClaimedDate: string | null;
+  puzzleSolvedDate: string | null;
   updatedAt: number;
 
   // Transient — cleared after ResultsScreen reads them
@@ -225,8 +224,8 @@ interface ProgressState {
   clearPending: () => void;
   hydrateFromCloud: (snapshot: ProgressSnapshot) => void;
   applyBaseline: (scores: Partial<Record<CognitiveDomain, number>>) => void;
-  setWorkoutMode: (mode: WorkoutMode) => void;
   claimDailyBonus: (amount: number) => void;
+  solveDailyPuzzle: (amount: number) => void;
 }
 
 /** Extract the syncable snapshot from full store state. */
@@ -248,8 +247,8 @@ export function getProgressSnapshot(s: ProgressState): ProgressSnapshot {
     unlockedAchievements: s.unlockedAchievements,
     baselineCompleted: s.baselineCompleted,
     baselineScores: s.baselineScores,
-    workoutMode: s.workoutMode,
     bonusClaimedDate: s.bonusClaimedDate,
+    puzzleSolvedDate: s.puzzleSolvedDate,
     updatedAt: s.updatedAt,
   };
 }
@@ -273,8 +272,8 @@ export const useProgressStore = create<ProgressState>()(
       domains: initDomains(),
       baselineCompleted: false,
       baselineScores: {},
-      workoutMode: 'full',
       bonusClaimedDate: null,
+      puzzleSolvedDate: null,
       updatedAt: 0,
       pendingLevelUps: 0,
       pendingAchievements: [],
@@ -448,12 +447,10 @@ export const useProgressStore = create<ProgressState>()(
         unlockedAchievements: snapshot.unlockedAchievements ?? [],
         baselineCompleted: snapshot.baselineCompleted ?? false,
         baselineScores: snapshot.baselineScores ?? {},
-        workoutMode: snapshot.workoutMode ?? 'full',
         bonusClaimedDate: snapshot.bonusClaimedDate ?? null,
+        puzzleSolvedDate: snapshot.puzzleSolvedDate ?? null,
         updatedAt: snapshot.updatedAt ?? Date.now(),
       }),
-
-      setWorkoutMode: (mode) => set({ workoutMode: mode, updatedAt: Date.now() }),
 
       claimDailyBonus: (amount) => set((state) => {
         const today = todayStr();
@@ -466,6 +463,21 @@ export const useProgressStore = create<ProgressState>()(
           xpEarnedToday: newXpToday,
           xpEarnedTodayDate: today,
           bonusClaimedDate: today,
+          updatedAt: Date.now(),
+        };
+      }),
+
+      solveDailyPuzzle: (amount) => set((state) => {
+        const today = todayStr();
+        if (state.puzzleSolvedDate === today) return state; // already solved today
+        const newXP = state.xp + amount;
+        const newXpToday = state.xpEarnedTodayDate === today ? state.xpEarnedToday + amount : amount;
+        return {
+          xp: newXP,
+          level: getLevelFromXP(newXP),
+          xpEarnedToday: newXpToday,
+          xpEarnedTodayDate: today,
+          puzzleSolvedDate: today,
           updatedAt: Date.now(),
         };
       }),

@@ -1,10 +1,16 @@
 import { ExerciseType } from '../../types';
 import { ExerciseEngine } from './types';
 import { multiplicationEngine } from './multiplication';
+import { additionEngine } from './addition';
 import { patternEngine } from './pattern';
+import { oddOneOutEngine } from './oddOneOut';
+import { equationFixEngine } from './equationFix';
 import { memoryEngine } from './memory';
+import { numberMemoryEngine } from './numberMemory';
 import { attentionEngine } from './attention';
+import { oddSymbolEngine } from './oddSymbol';
 import { languageEngine } from './language';
+import { spellingEngine } from './spelling';
 
 export * from './types';
 
@@ -15,11 +21,22 @@ export * from './types';
  * Everything else (game screen, scheduler, scoring) picks it up automatically.
  */
 const ENGINES: Partial<Record<ExerciseType, ExerciseEngine>> = {
+  // speed
   multiplication: multiplicationEngine,
+  addition: additionEngine,
+  // reasoning
   pattern: patternEngine,
+  'odd-one-out': oddOneOutEngine,
+  'equation-fix': equationFixEngine,
+  // memory
   'memory-sequence': memoryEngine,
+  'number-memory': numberMemoryEngine,
+  // attention
   'focus-count': attentionEngine,
+  'odd-symbol': oddSymbolEngine,
+  // language
   'word-match': languageEngine,
+  spelling: spellingEngine,
 };
 
 /** Get the engine for a type. Throws if the type isn't registered (yet). */
@@ -44,4 +61,9 @@ export function getAvailableEngines(): ExerciseEngine[] {
 /** The (first) engine that trains a given cognitive domain, if any. */
 export function getEngineForDomain(domain: string): ExerciseEngine | undefined {
   return getAvailableEngines().find((e) => e.meta.domain === domain);
+}
+
+/** All engines that train a given cognitive domain (for mixing up workouts). */
+export function getEnginesForDomain(domain: string): ExerciseEngine[] {
+  return getAvailableEngines().filter((e) => e.meta.domain === domain);
 }

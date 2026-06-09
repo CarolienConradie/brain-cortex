@@ -5,9 +5,12 @@ import { ExerciseEngine } from './types';
 const POOL = ['🍎', '🍌', '🍇', '🍓', '🍊', '🥝', '🍉', '🫐', '🍒', '🥥', '🍍', '🥭'];
 
 const LENGTH: Record<Difficulty, number> = { beginner: 2, easy: 3, medium: 4, hard: 5 };
-const DISTRACTORS: Record<Difficulty, number> = { beginner: 0, easy: 0, medium: 2, hard: 3 };
-const TIME_LIMITS: Record<Difficulty, number> = { beginner: 12_000, easy: 12_000, medium: 13_000, hard: 15_000 };
-const STUDY_MS: Record<Difficulty, number> = { beginner: 3_000, easy: 3_000, medium: 4_000, hard: 5_000 };
+// Fewer decoy tiles — the ordering itself is the challenge.
+const DISTRACTORS: Record<Difficulty, number> = { beginner: 0, easy: 0, medium: 1, hard: 2 };
+// Generous recall time (tapping tiles takes a while).
+const TIME_LIMITS: Record<Difficulty, number> = { beginner: 15_000, easy: 16_000, medium: 18_000, hard: 20_000 };
+// More time to memorize.
+const STUDY_MS: Record<Difficulty, number> = { beginner: 3_500, easy: 4_000, medium: 5_000, hard: 6_500 };
 
 function shuffle<T>(arr: T[]): T[] {
   const r = [...arr];

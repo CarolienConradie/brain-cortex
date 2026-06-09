@@ -22,6 +22,10 @@ function dateToSeed(dateStr: string): number {
   return dateStr.split('').reduce((acc, c, i) => acc + c.charCodeAt(0) * (i + 1), 0);
 }
 
+function pick<T>(arr: T[], rng: () => number): T {
+  return arr[Math.floor(rng() * arr.length)];
+}
+
 function stepDown(d: Difficulty): Difficulty {
   return DIFF_ORDER[Math.max(0, DIFF_ORDER.indexOf(d) - 1)];
 }
@@ -48,12 +52,14 @@ export function planWorkout(params: PlanParams): AssignedExercise[] {
   const { dateStr, count, domains, baselineScores, recentDomains } = params;
   const rng = seededRng(dateToSeed(dateStr));
 
-  // One engine per domain that has content.
-  const engineByDomain = new Map<CognitiveDomain, ExerciseEngine>();
+  // All engines, grouped by the domain they train (so we can mix games up).
+  const enginesByDomain = new Map<CognitiveDomain, ExerciseEngine[]>();
   getAvailableEngines().forEach((e) => {
-    if (!engineByDomain.has(e.meta.domain)) engineByDomain.set(e.meta.domain, e);
+    const list = enginesByDomain.get(e.meta.domain) ?? [];
+    list.push(e);
+    enginesByDomain.set(e.meta.domain, list);
   });
-  const coverable = [...engineByDomain.keys()];
+  const coverable = [...enginesByDomain.keys()];
   if (coverable.length === 0) return [];
 
   // Weight each domain: weakness (lower score → higher) × recency penalty + jitter.
@@ -106,7 +112,8 @@ export function planWorkout(params: PlanParams): AssignedExercise[] {
   }
 
   return ordered.map((domain, i) => {
-    const engine = engineByDomain.get(domain)!;
+    // Pick one of the domain's games (seeded → varied but stable for the day).
+    const engine = pick(enginesByDomain.get(domain)!, rng);
     const meta = engine.meta;
     let diff: Difficulty = domains[domain]?.adaptiveDifficulty ?? 'beginner';
     if (i === 0) diff = stepDown(diff); // warm-up

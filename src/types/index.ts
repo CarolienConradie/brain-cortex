@@ -54,10 +54,16 @@ export type Difficulty = 'beginner' | 'easy' | 'medium' | 'hard';
 /** All exercise types. Only those registered in the engine registry are playable. */
 export type ExerciseType =
   | 'multiplication'
+  | 'addition'
   | 'memory-sequence'
+  | 'number-memory'
   | 'pattern'
+  | 'odd-one-out'
+  | 'equation-fix'
   | 'focus-count'
-  | 'word-match';
+  | 'odd-symbol'
+  | 'word-match'
+  | 'spelling';
 
 /** Cognitive domains the app trains. */
 export type CognitiveDomain = 'speed' | 'memory' | 'attention' | 'reasoning' | 'language';
