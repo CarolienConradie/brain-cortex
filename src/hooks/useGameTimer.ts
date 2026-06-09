@@ -24,5 +24,10 @@ export function useGameTimer() {
     return Date.now() - sessionStartRef.current;
   }, []);
 
-  return { startSession, startQuestion, getQuestionElapsed, getSessionElapsed };
+  /** The epoch ms when the session started (what buildSessionResult expects). */
+  const getSessionStartMs = useCallback((): number => {
+    return sessionStartRef.current;
+  }, []);
+
+  return { startSession, startQuestion, getQuestionElapsed, getSessionElapsed, getSessionStartMs };
 }
