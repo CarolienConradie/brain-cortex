@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { useProgressStore, getProgressSnapshot } from '../store/progressStore';
+import { useWorkoutStore } from '../store/workoutStore';
 import { pullProgress, pushProgress } from '../services/sync';
 
 const PUSH_DEBOUNCE_MS = 2000;
@@ -34,9 +35,23 @@ export function useCloudSync() {
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const setCloudSyncResolved = useAuthStore((s) => s.setCloudSyncResolved);
   const setCloudSyncError = useAuthStore((s) => s.setCloudSyncError);
+  const prevUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!userId) return;
+    const prevUserId = prevUserIdRef.current;
+    prevUserIdRef.current = userId;
+
+    if (!userId) {
+      // Signed out: wipe local user-scoped data so the next account starts
+      // clean (prevents one user's progress leaking into another's on a shared
+      // device). Guarded by `prevUserId` so app-launch (null → user) never wipes.
+      if (prevUserId) {
+        useProgressStore.getState().reset();
+        useWorkoutStore.getState().reset();
+        setCloudSyncError(null);
+      }
+      return;
+    }
 
     let cancelled = false;
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;

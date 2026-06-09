@@ -24,6 +24,8 @@ interface WorkoutState {
   getTodaysWorkout: (params: TodaysWorkoutParams) => DailyWorkout;
   ensureDailyPuzzle: () => DailyPuzzle;
   markExerciseComplete: (date: string, exerciseId: string, result: SessionResult) => void;
+  /** Clear all workout data (e.g. on sign-out). */
+  reset: () => void;
 }
 
 export const useWorkoutStore = create<WorkoutState>()(
@@ -31,6 +33,8 @@ export const useWorkoutStore = create<WorkoutState>()(
     (set, get) => ({
       workouts: {},
       dailyPuzzle: null,
+
+      reset: () => set({ workouts: {}, dailyPuzzle: null }),
 
       ensureDailyPuzzle: () => {
         const date = getTodayDateStr();
