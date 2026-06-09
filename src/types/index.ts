@@ -10,6 +10,7 @@ export type RootStackParamList = {
     exerciseType: ExerciseType;
     workoutDate?: string;
     workoutExerciseId?: string;
+    source?: ExerciseSource;
   };
   Results: {
     sessionResult: SessionResult;
@@ -68,6 +69,9 @@ export type ExerciseType =
 /** Cognitive domains the app trains. */
 export type CognitiveDomain = 'speed' | 'memory' | 'attention' | 'reasoning' | 'language';
 
+/** Where a session was launched from (for analytics). */
+export type ExerciseSource = 'workout' | 'train' | 'coach' | 'puzzle' | 'baseline';
+
 /** How a question is presented and answered — selects the interaction UI. */
 export type InteractionKind = 'numeric-input' | 'multiple-choice' | 'sequence-recall' | 'tap-target';
 
@@ -103,6 +107,8 @@ export interface QuestionResult {
   responseTimeMs: number;
   pointsEarned: number;
   timeLimitMs: number;
+  /** The live (CAT) difficulty this question was generated at. */
+  difficulty: Difficulty;
 }
 
 export interface SessionResult {

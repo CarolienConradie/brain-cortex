@@ -1,0 +1,50 @@
+# Brain Cortex — Analysis
+
+Turn your training data into an answer to *"is this actually helping?"*
+
+## 1. Export your data
+
+In the app: **Profile → Training Data → Export CSV** (or JSON). Share it to yourself (AirDrop / Files / email) and save it next to this folder, e.g. `analysis/export.csv`.
+
+The CSV is **one row per question** with its session context — tidy for pandas.
+
+| column | meaning |
+|---|---|
+| `session_id` | groups questions into a session |
+| `completed_at`, `date`, `hour_of_day`, `day_of_week` | when |
+| `source` | workout / train / coach |
+| `domain`, `exercise_type`, `interaction` | what was trained |
+| `start_difficulty`, `q_difficulty` | chosen tier, and the live (CAT) tier per question |
+| `is_correct`, `response_time_ms`, `time_limit_ms`, `points_earned` | per-answer outcome |
+| `session_accuracy`, `session_score` | session-level summaries |
+
+## 2. Run the analysis
+
+```bash
+cd analysis
+pip install pandas numpy matplotlib
+python analyze_improvement.py export.csv
+```
+
+It prints a per-domain improvement table and writes plots to `analysis/plots/`.
+
+## 3. How to read it (important)
+
+The app **adaptively holds your accuracy near ~80%** — it makes things harder when you're doing well and easier when you struggle. So:
+
+> **Don't expect accuracy to climb.** It's pinned ~flat *by design.* Real improvement shows up as **difficulty rising** and **response time falling** at that same accuracy.
+
+The report's verdict uses exactly that: a domain is "improving" if the difficulty you sustain trends **up** and/or your correct-answer response time trends **down**.
+
+## What you can (and can't) conclude
+
+- ✅ **Within-task learning** — "I'm measurably faster/handling harder items on *these games*." Fully supported by this data.
+- ✅ **Retention** — performance after gaps (compare sessions before/after a break).
+- ❌ **Far transfer** — "I'm generally smarter." *Not* provable from n=1 self-tracking; that needs a controlled study with a non-training control group. (This is the well-known brain-training caveat — be honest about it in any write-up.)
+
+## Ideas to extend
+
+- **Control for difficulty properly**: regress `response_time_ms ~ q_difficulty_rank + session_ordinal` (e.g. with `statsmodels`) — the session coefficient is your speed gain *holding difficulty fixed*.
+- **Item difficulty**: `groupby('prompt')['is_correct'].mean()` to find your hardest items.
+- **Time-of-day**: `groupby('hour_of_day')` accuracy/RT — when are you sharpest?
+- **Forgetting curve**: gap (days since last session) vs next-session performance.

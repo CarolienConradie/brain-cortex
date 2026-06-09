@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { useProgressStore, getProgressSnapshot } from '../store/progressStore';
 import { useWorkoutStore } from '../store/workoutStore';
+import { useEventLogStore } from '../store/eventLogStore';
 import { pullProgress, pushProgress } from '../services/sync';
 
 const PUSH_DEBOUNCE_MS = 2000;
@@ -48,6 +49,7 @@ export function useCloudSync() {
       if (prevUserId) {
         useProgressStore.getState().reset();
         useWorkoutStore.getState().reset();
+        useEventLogStore.getState().reset();
         setCloudSyncError(null);
       }
       return;

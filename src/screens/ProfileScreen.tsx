@@ -28,6 +28,8 @@ import {
   RARITY_COLORS,
   ACHIEVEMENT_ORDER,
 } from '../store/progressStore';
+import { useEventLogStore } from '../store/eventLogStore';
+import { toQuestionsCsv, toSessionsJson, exportSummary } from '../utils/exportData';
 import {
   Colors,
   FontSize,
@@ -60,6 +62,16 @@ export default function ProfileScreen() {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const cloudSyncError = useAuthStore((s) => s.cloudSyncError);
+  const sessions = useEventLogStore((s) => s.sessions);
+
+  const handleExport = (format: 'csv' | 'json') => {
+    if (sessions.length === 0) {
+      Alert.alert('No data yet', 'Play a few sessions, then export your training data.');
+      return;
+    }
+    const data = format === 'csv' ? toQuestionsCsv(sessions) : toSessionsJson(sessions);
+    Share.share({ message: data }).catch(() => {});
+  };
   const {
     xp,
     level,
@@ -321,6 +333,20 @@ export default function ProfileScreen() {
         )}
       </Card>
 
+      {/* Training data export */}
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>📊 Training Data</Text>
+      </View>
+      <Text style={styles.dataNote}>{exportSummary(sessions)}</Text>
+      <View style={styles.dataRow}>
+        <TouchableOpacity style={styles.dataBtn} onPress={() => handleExport('csv')} activeOpacity={0.85}>
+          <Text style={styles.dataBtnText}>Export CSV</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.dataBtn} onPress={() => handleExport('json')} activeOpacity={0.85}>
+          <Text style={styles.dataBtnText}>Export JSON</Text>
+        </TouchableOpacity>
+      </View>
+
       {/* Share */}
       <TouchableOpacity style={styles.shareBtn} onPress={handleShare} activeOpacity={0.85}>
         <Text style={styles.shareText}>📤 Share my progress</Text>
@@ -532,6 +558,16 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   shareText: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: Colors.primary },
+  dataNote: { fontSize: FontSize.sm, color: Colors.textSecondary, marginBottom: Spacing.sm },
+  dataRow: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md },
+  dataBtn: {
+    flex: 1,
+    backgroundColor: Colors.surfaceAlt,
+    borderRadius: Radius.full,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  dataBtnText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.text },
   devBtn: {
     backgroundColor: Colors.surfaceAlt,
     borderRadius: Radius.full,
