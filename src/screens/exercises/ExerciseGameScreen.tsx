@@ -326,7 +326,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const finishGame = useCallback((finalResults: QuestionResult[]) => {
     setPhase('done');
     // Session is labelled by the chosen difficulty; CAT varied it in-session.
-    const sessionResult = buildSessionResult(finalResults, exerciseType, difficulty, timer.getSessionElapsed());
+    const sessionResult = buildSessionResult(finalResults, exerciseType, difficulty, timer.getSessionStartMs());
     recordExercise(sessionResult);
     if (workoutDate && workoutExerciseId) {
       markExerciseComplete(workoutDate, workoutExerciseId, sessionResult);
