@@ -1,4 +1,6 @@
 import { DomainTable } from '../components/DomainTable'
+import { LevelLadder } from '../components/Levels'
+import { AchievementGrid } from '../components/Achievements'
 
 # How It Works
 
@@ -6,9 +8,23 @@ The rules of the game, in plain language.
 
 ## The five cognitive domains
 
-Brain Cortex trains five distinct mental skills. Each is a self-contained **exercise engine** plugged into a shared system, so adding a sixth is a one-file job.
+Brain Cortex trains five distinct mental skills. Each is a self-contained **exercise engine** plugged into a shared system, so adding another is a one-file job.
 
 <DomainTable />
+
+## The games
+
+Eleven exercises, with **two or more in every domain** so workouts stay fresh:
+
+| Domain | Games |
+|---|---|
+| ⚡ Speed | Times Tables · Quick Add |
+| 🧩 Reasoning | Pattern Finder · Odd One Out · Equation Fix |
+| 🧠 Memory | Memory Recall · Number Recall |
+| 🎯 Attention | Focus Count · Odd Symbol |
+| 🔤 Language | Word Match · Spelling Bee |
+
+They run through three interaction styles — a number pad, multiple choice, and tap-to-recall tiles — picked by each engine.
 
 ## The difficulty ladder
 
@@ -49,18 +65,22 @@ Faster correct answers earn more; consecutive correct answers stack a multiplier
 
 ## Levels & streaks
 
-- **Levels** use rising XP thresholds — early levels come quick, later ones are a grind.
-- **Streaks** count consecutive active days. Every 7-day streak banks a **recovery shield** (max 2) that auto-saves your streak if you miss a single day.
+Levels use rising cumulative-XP thresholds — early levels come quick, later ones are a grind. The exact curve, rendered live from the app:
+
+<LevelLadder />
+
+**Streaks** count consecutive active days. Every 7-day streak banks a **recovery shield** (max 2) that auto-saves your streak if you miss a single day.
 
 ## The daily planner
 
 Your workout isn't random — it's planned:
 
-- **Weakness-weighted** — your lowest-scoring domains get more slots
+- **One balanced set** — five exercises a day, one per cognitive domain
+- **Mixed games** — each day pulls a different game from each domain's pool, so no two days feel the same
+- **Weakness-first** — your lowest-scoring domains lead the order
 - **Rotated** — domains trained yesterday are deprioritized
 - **Per-domain difficulty** — each exercise starts at *that* skill's adaptive level
 - **Warm-up** — the first exercise is one notch easier
-- **Quick (3)** or **Full (5)** — pick your time commitment
 
 ## Brain Coach (on-device)
 
@@ -70,6 +90,19 @@ A local analysis layer turns your history into guidance — no server required:
 - **Trend forecasts** — where each domain is heading
 - **A ranked coaching feed** — focus, wins, rotation nudges, streak reminders, speed gains
 
+## Daily extras
+
+On top of the workout, two daily hooks keep you coming back:
+
+- **🎁 Mystery bonus** — finishing your daily set reveals a variable XP reward (25–100, surprise amount).
+- **🧩 Puzzle of the Day** — a standalone reasoning puzzle worth bonus XP, refreshed every day.
+
 ## Achievements
 
-**12** achievements across three rarities — common, rare, and epic — covering first steps, streaks, accuracy, speed, XP, and level milestones.
+12 achievements across three rarities — common, rare, and epic. The full set, imported live from the app's catalog:
+
+<AchievementGrid />
+
+## Your data
+
+Local-first with optional Firestore sync: progress is saved on-device and backs up to the cloud so it survives reinstalls and follows you across devices. Signing out clears the device's local copy so accounts stay isolated.

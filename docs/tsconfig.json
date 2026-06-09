@@ -21,6 +21,8 @@
     "**/*.tsx",
     "../src/constants/theme.ts",
     "../src/constants/domains.ts",
+    "../src/constants/levels.ts",
+    "../src/constants/achievements.ts",
     "../src/types/index.ts"
   ],
   "exclude": ["node_modules"]

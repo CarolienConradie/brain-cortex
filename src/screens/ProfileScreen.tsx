@@ -26,7 +26,7 @@ import {
   getLevelProgress,
   ACHIEVEMENTS,
   RARITY_COLORS,
-  AchievementId,
+  ACHIEVEMENT_ORDER,
 } from '../store/progressStore';
 import {
   Colors,
@@ -53,21 +53,6 @@ function formatHour(h: number): string {
   if (h === 12) return '12:00 PM';
   return h < 12 ? `${h}:00 AM` : `${h - 12}:00 PM`;
 }
-
-const ACHIEVEMENT_ORDER: AchievementId[] = [
-  'first_workout',
-  'workouts_10',
-  'streak_3',
-  'streak_7',
-  'streak_30',
-  'accuracy_90',
-  'accuracy_100',
-  'speed_demon',
-  'xp_1000',
-  'xp_5000',
-  'level_5',
-  'level_10',
-];
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();

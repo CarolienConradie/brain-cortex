@@ -4,6 +4,20 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CognitiveDomain, Difficulty, ExerciseType, SessionResult } from '../types';
 import { getAdaptiveDifficulty } from '../utils/difficultyEngine';
 import { getEngine } from '../utils/engines';
+import { getLevelFromXP } from '../constants/levels';
+import type { AchievementId, UnlockedAchievement } from '../constants/achievements';
+
+// Re-exported for backwards compatibility — the catalogs now live in pure
+// modules (src/constants/levels.ts, src/constants/achievements.ts) so the docs
+// site can import them as a single source of truth.
+export { getLevelFromXP, getLevelProgress, LEVEL_THRESHOLDS } from '../constants/levels';
+export { ACHIEVEMENTS, RARITY_COLORS, ACHIEVEMENT_ORDER } from '../constants/achievements';
+export type {
+  AchievementId,
+  AchievementRarity,
+  AchievementMeta,
+  UnlockedAchievement,
+} from '../constants/achievements';
 
 // ─── Session history record (analytics) ──────────────────────────────────────
 
@@ -62,88 +76,6 @@ function aggregateBrainScore(
     .map(({ stat }) => stat);
   if (active.length === 0) return 50;
   return Math.round(active.reduce((sum, s) => sum + s.score, 0) / active.length);
-}
-
-// ─── Achievement catalog ──────────────────────────────────────────────────────
-
-export type AchievementId =
-  | 'first_workout'
-  | 'streak_3'
-  | 'streak_7'
-  | 'streak_30'
-  | 'accuracy_90'
-  | 'accuracy_100'
-  | 'speed_demon'
-  | 'xp_1000'
-  | 'xp_5000'
-  | 'level_5'
-  | 'level_10'
-  | 'workouts_10';
-
-export type AchievementRarity = 'common' | 'rare' | 'epic';
-
-export interface AchievementMeta {
-  id: AchievementId;
-  title: string;
-  description: string;
-  icon: string;
-  rarity: AchievementRarity;
-}
-
-export interface UnlockedAchievement {
-  id: AchievementId;
-  unlockedAt: string;
-}
-
-export const ACHIEVEMENTS: Record<AchievementId, AchievementMeta> = {
-  first_workout: { id: 'first_workout', title: 'First Steps',   description: 'Complete your first exercise',      icon: '🎯', rarity: 'common' },
-  streak_3:      { id: 'streak_3',      title: 'On A Roll',     description: '3-day workout streak',              icon: '🔥', rarity: 'common' },
-  streak_7:      { id: 'streak_7',      title: 'Week Warrior',  description: '7-day workout streak',              icon: '⚡', rarity: 'rare'   },
-  streak_30:     { id: 'streak_30',     title: 'Iron Mind',     description: '30-day workout streak',             icon: '💎', rarity: 'epic'   },
-  accuracy_90:   { id: 'accuracy_90',   title: 'Sharp',         description: '90% accuracy in a session',         icon: '🎯', rarity: 'common' },
-  accuracy_100:  { id: 'accuracy_100',  title: 'Perfect',       description: '100% accuracy in a session',        icon: '⭐', rarity: 'rare'   },
-  speed_demon:   { id: 'speed_demon',   title: 'Speed Demon',   description: 'Avg response under 2 seconds',      icon: '💨', rarity: 'rare'   },
-  xp_1000:       { id: 'xp_1000',       title: 'Rising Brain',  description: 'Earn 1,000 total XP',              icon: '🏆', rarity: 'common' },
-  xp_5000:       { id: 'xp_5000',       title: 'Brain Power',   description: 'Earn 5,000 total XP',              icon: '💎', rarity: 'rare'   },
-  level_5:       { id: 'level_5',       title: 'Intermediate',  description: 'Reach Level 5',                     icon: '🌟', rarity: 'rare'   },
-  level_10:      { id: 'level_10',      title: 'Brain Expert',  description: 'Reach Level 10',                    icon: '🔮', rarity: 'epic'   },
-  workouts_10:   { id: 'workouts_10',   title: 'Dedicated',     description: 'Complete 10 exercises',             icon: '💪', rarity: 'common' },
-};
-
-export const RARITY_COLORS: Record<AchievementRarity, { bg: string; text: string; border: string }> = {
-  common: { bg: '#F2F4F8', text: '#6B7280', border: '#E8ECF0' },
-  rare:   { bg: '#EAE8FF', text: '#6C63FF', border: '#C4C0FF' },
-  epic:   { bg: '#F3E8FF', text: '#7C3AED', border: '#D8B4FE' },
-};
-
-// ─── Level thresholds (cumulative total XP to reach that level) ───────────────
-
-const LEVEL_THRESHOLDS: number[] = [
-  0, 300, 750, 1400, 2300, 3500, 5000, 7000, 9500, 12500,
-  16000, 20000, 25000, 31000, 38000,
-];
-
-export function getLevelFromXP(xp: number): number {
-  for (let i = LEVEL_THRESHOLDS.length - 1; i >= 0; i--) {
-    if (xp >= LEVEL_THRESHOLDS[i]) return i + 1;
-  }
-  return 1;
-}
-
-export function getLevelProgress(xp: number): {
-  level: number;
-  xpInLevel: number;
-  xpNeeded: number;
-  progress: number;
-  xpForCurrent: number;
-  xpForNext: number;
-} {
-  const level = getLevelFromXP(xp);
-  const xpForCurrent = LEVEL_THRESHOLDS[Math.min(level - 1, LEVEL_THRESHOLDS.length - 1)] ?? 0;
-  const xpForNext = LEVEL_THRESHOLDS[Math.min(level, LEVEL_THRESHOLDS.length - 1)] ?? LEVEL_THRESHOLDS[LEVEL_THRESHOLDS.length - 1];
-  const xpInLevel = xp - xpForCurrent;
-  const xpNeeded = xpForNext - xpForCurrent;
-  return { level, xpInLevel, xpNeeded, progress: xpNeeded > 0 ? xpInLevel / xpNeeded : 1, xpForCurrent, xpForNext };
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
