@@ -58,9 +58,9 @@ export default function BaselineScreen() {
     if (phase !== 'quiz' || !current) return;
     setUserInput('');
     setSeqAnswer([]);
-    if (current.engine.meta.interaction === 'sequence-recall') {
+    const ms = current.engine.studyDurationMs?.('beginner');
+    if (current.engine.meta.interaction === 'sequence-recall' && ms) {
       setSubPhase('study');
-      const ms = current.engine.studyDurationMs?.('beginner') ?? 3000;
       const t = setTimeout(() => setSubPhase('answer'), ms);
       return () => clearTimeout(t);
     }

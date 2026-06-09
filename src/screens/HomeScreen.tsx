@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuthStore } from '../store/authStore';
-import { useWorkoutStore, MODE_COUNT } from '../store/workoutStore';
+import { useWorkoutStore, DAILY_WORKOUT_COUNT } from '../store/workoutStore';
 import { useProgressStore, getLevelProgress, ACHIEVEMENTS, RARITY_COLORS } from '../store/progressStore';
 import { RootStackParamList } from '../types';
 import { AssignedExercise } from '../types/workout';
@@ -25,9 +25,11 @@ import {
 import Card from '../components/Card';
 import ProgressBar from '../components/ProgressBar';
 import { getCategoryColor, dailyBonusXp, getTodayDateStr } from '../utils/workoutScheduler';
-import { getEngineForDomain } from '../utils/engines';
+import { getEngineForDomain, getEngine } from '../utils/engines';
 import { getPrimaryFocus } from '../utils/insightsEngine';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
+import ChoiceAnswer from './exercises/interactions/ChoiceAnswer';
+import type { DailyPuzzle } from '../store/workoutStore';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -36,7 +38,8 @@ export default function HomeScreen() {
   const navigation = useNavigation<Nav>();
   const user = useAuthStore((s) => s.user);
   const getTodaysWorkout = useWorkoutStore((s) => s.getTodaysWorkout);
-  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, baselineScores, sessionHistory, workoutMode, setWorkoutMode, bonusClaimedDate, claimDailyBonus, checkAndUpdateStreak } =
+  const ensureDailyPuzzle = useWorkoutStore((s) => s.ensureDailyPuzzle);
+  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, baselineScores, sessionHistory, bonusClaimedDate, claimDailyBonus, puzzleSolvedDate, solveDailyPuzzle, checkAndUpdateStreak } =
     useProgressStore();
 
   useEffect(() => {
@@ -53,7 +56,7 @@ export default function HomeScreen() {
     new Set(sessionHistory.filter((r) => r.date === yesterdayStr).map((r) => r.domain))
   );
 
-  const workout = getTodaysWorkout({ count: MODE_COUNT[workoutMode], domains, baselineScores, recentDomains });
+  const workout = getTodaysWorkout({ count: DAILY_WORKOUT_COUNT, domains, baselineScores, recentDomains });
   const playedDomains = DOMAIN_ORDER.filter((d) => domains[d].sessions > 0 || baselineScores[d] != null);
 
   const coachFocus = getPrimaryFocus({ domains, baselineScores, history: sessionHistory, streak });
@@ -75,6 +78,10 @@ export default function HomeScreen() {
   const todayKey = getTodayDateStr();
   const bonusReward = dailyBonusXp(todayKey);
   const bonusClaimedToday = bonusClaimedDate === todayKey;
+
+  const PUZZLE_REWARD = 40;
+  const puzzle = ensureDailyPuzzle();
+  const puzzleSolved = puzzleSolvedDate === todayKey;
 
   // Last 3 achievements for preview strip
   const recentAchievements = [...unlockedAchievements]
@@ -131,24 +138,30 @@ export default function HomeScreen() {
         <StatCard icon="⚡" value={`${xpEarnedToday}`} label="XP Today" color={Colors.accentLight} textColor={Colors.accent} />
       </View>
 
-      {/* Brain Coach */}
-      {coachFocus && (
-        <View style={styles.coachCard}>
-          <Text style={styles.coachKicker}>🧠 BRAIN COACH</Text>
-          <Text style={styles.coachTitle}>
-            Today's focus: {DOMAIN_META[coachFocus.domain].label}
-          </Text>
-          <Text style={styles.coachBody}>
-            It's your lowest domain at {coachFocus.score}
-            {coachFocus.projected && coachFocus.projected > coachFocus.score
-              ? ` — a few sessions could lift it to ~${coachFocus.projected}.`
-              : '.'}
-          </Text>
-          <TouchableOpacity style={styles.coachBtn} onPress={handleTrainFocus} activeOpacity={0.85}>
-            <Text style={styles.coachBtnText}>Train {DOMAIN_META[coachFocus.domain].label} →</Text>
-          </TouchableOpacity>
+      {/* Level progress */}
+      <Card variant="elevated" style={styles.sectionCard}>
+        <View style={styles.cardHeader}>
+          <View>
+            <Text style={styles.cardTitle}>Level {level}</Text>
+            <Text style={styles.cardSubtitle}>
+              {levelProgress.xpInLevel.toLocaleString()} / {levelProgress.xpNeeded.toLocaleString()} XP to Level {level + 1}
+            </Text>
+          </View>
+          <View style={styles.xpBadge}>
+            <Text style={styles.xpBadgeText}>⚡ {xp.toLocaleString()} XP</Text>
+          </View>
         </View>
-      )}
+        <View style={{ marginTop: Spacing.md }}>
+          <ProgressBar
+            progress={levelProgress.progress}
+            color={Colors.primary}
+            trackColor={Colors.primaryLight}
+            height={10}
+            showPercent
+            animated
+          />
+        </View>
+      </Card>
 
       {/* Daily Workout banner */}
       {allDone ? (
@@ -174,30 +187,32 @@ export default function HomeScreen() {
         />
       )}
 
-      {/* XP / Level progress */}
-      <Card variant="elevated" style={styles.sectionCard}>
-        <View style={styles.cardHeader}>
-          <View>
-            <Text style={styles.cardTitle}>Level {level}</Text>
-            <Text style={styles.cardSubtitle}>
-              {levelProgress.xpInLevel.toLocaleString()} / {levelProgress.xpNeeded.toLocaleString()} XP to Level {level + 1}
-            </Text>
-          </View>
-          <View style={styles.xpBadge}>
-            <Text style={styles.xpBadgeText}>⚡ {xp.toLocaleString()} XP</Text>
-          </View>
+      {/* Brain Coach */}
+      {coachFocus && (
+        <View style={styles.coachCard}>
+          <Text style={styles.coachKicker}>🧠 BRAIN COACH</Text>
+          <Text style={styles.coachTitle}>
+            Today's focus: {DOMAIN_META[coachFocus.domain].label}
+          </Text>
+          <Text style={styles.coachBody}>
+            It's your lowest domain at {coachFocus.score}
+            {coachFocus.projected && coachFocus.projected > coachFocus.score
+              ? ` — a few sessions could lift it to ~${coachFocus.projected}.`
+              : '.'}
+          </Text>
+          <TouchableOpacity style={styles.coachBtn} onPress={handleTrainFocus} activeOpacity={0.85}>
+            <Text style={styles.coachBtnText}>Train {DOMAIN_META[coachFocus.domain].label} →</Text>
+          </TouchableOpacity>
         </View>
-        <View style={{ marginTop: Spacing.md }}>
-          <ProgressBar
-            progress={levelProgress.progress}
-            color={Colors.primary}
-            trackColor={Colors.primaryLight}
-            height={10}
-            showPercent
-            animated
-          />
-        </View>
-      </Card>
+      )}
+
+      {/* Puzzle of the Day */}
+      <PuzzleCard
+        puzzle={puzzle}
+        solved={puzzleSolved}
+        reward={PUZZLE_REWARD}
+        onSolve={() => solveDailyPuzzle(PUZZLE_REWARD)}
+      />
 
       {/* Cognitive domains */}
       {playedDomains.length > 0 && (
@@ -230,11 +245,8 @@ export default function HomeScreen() {
 
       {/* Today's Workout list */}
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Today's Workout</Text>
-        <View style={styles.modeToggle}>
-          <ModePill label={`Quick · ${MODE_COUNT.quick}`} active={workoutMode === 'quick'} onPress={() => setWorkoutMode('quick')} />
-          <ModePill label={`Full · ${MODE_COUNT.full}`} active={workoutMode === 'full'} onPress={() => setWorkoutMode('full')} />
-        </View>
+        <Text style={styles.sectionTitle}>Today's Workouts</Text>
+        <Text style={styles.sectionCount}>{completedCount}/{totalCount}</Text>
       </View>
 
       {workout.exercises.map((exercise) => (
@@ -413,11 +425,51 @@ function BonusCard({ claimed, reward, onClaim }: { claimed: boolean; reward: num
   );
 }
 
-function ModePill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+function PuzzleCard({
+  puzzle,
+  solved,
+  reward,
+  onSolve,
+}: {
+  puzzle: DailyPuzzle;
+  solved: boolean;
+  reward: number;
+  onSolve: () => void;
+}) {
+  const [wrong, setWrong] = useState(false);
+  const engine = getEngine(puzzle.exerciseType);
+  const prompt = puzzle.question.prompt ?? puzzle.question.displayText;
+  const showQuestionLine = puzzle.question.displayText !== prompt;
+
+  if (solved) {
+    return (
+      <View style={styles.puzzleCard}>
+        <Text style={styles.puzzleKicker}>🧩 PUZZLE OF THE DAY</Text>
+        <Text style={styles.puzzleSolved}>Solved! +{reward} XP 🎉 — back tomorrow.</Text>
+      </View>
+    );
+  }
+
   return (
-    <TouchableOpacity style={[styles.modePill, active && styles.modePillActive]} onPress={onPress} activeOpacity={0.8}>
-      <Text style={[styles.modePillText, active && styles.modePillTextActive]}>{label}</Text>
-    </TouchableOpacity>
+    <View style={styles.puzzleCard}>
+      <Text style={styles.puzzleKicker}>🧩 PUZZLE OF THE DAY · +{reward} XP</Text>
+      <Text style={styles.puzzlePrompt}>{prompt}</Text>
+      {showQuestionLine && <Text style={styles.puzzleQuestion}>{puzzle.question.displayText}</Text>}
+      <View style={{ marginTop: Spacing.sm }}>
+        <ChoiceAnswer
+          choices={puzzle.question.choices ?? []}
+          onPick={(c) => {
+            if (engine.isCorrect(puzzle.question, c)) {
+              setWrong(false);
+              onSolve();
+            } else {
+              setWrong(true);
+            }
+          }}
+        />
+      </View>
+      {wrong && <Text style={styles.puzzleWrong}>Not quite — try again!</Text>}
+    </View>
   );
 }
 
@@ -493,6 +545,32 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
   },
   bonusBtnText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.white },
+
+  puzzleCard: {
+    backgroundColor: '#FFF7ED',
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+    borderWidth: 1.5,
+    borderColor: '#FED7AA',
+  },
+  puzzleKicker: {
+    fontSize: FontSize.xs,
+    fontWeight: FontWeight.extrabold,
+    color: '#C2410C',
+    letterSpacing: 0.8,
+    marginBottom: 6,
+  },
+  puzzlePrompt: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: Colors.text },
+  puzzleQuestion: {
+    fontSize: FontSize.xl,
+    fontWeight: FontWeight.extrabold,
+    color: Colors.text,
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  puzzleSolved: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: '#C2410C' },
+  puzzleWrong: { fontSize: FontSize.sm, color: Colors.error, fontWeight: FontWeight.medium, marginTop: Spacing.sm, textAlign: 'center' },
   statCard: { flex: 1, padding: Spacing.md, borderRadius: Radius.lg, alignItems: 'center', gap: 4 },
   statValue: { fontSize: FontSize.xl, fontWeight: FontWeight.extrabold, marginTop: 2 },
   statLabel: { fontSize: FontSize.xs, color: Colors.textSecondary, fontWeight: FontWeight.medium, textAlign: 'center' },
@@ -577,16 +655,6 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.medium,
     color: Colors.textSecondary,
   },
-  modeToggle: {
-    flexDirection: 'row',
-    backgroundColor: Colors.surfaceAlt,
-    borderRadius: Radius.full,
-    padding: 3,
-  },
-  modePill: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: Radius.full },
-  modePillActive: { backgroundColor: Colors.primary },
-  modePillText: { fontSize: FontSize.xs, fontWeight: FontWeight.bold, color: Colors.textSecondary },
-  modePillTextActive: { color: Colors.white },
 
   exerciseCard: { marginBottom: Spacing.sm },
   exerciseRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },

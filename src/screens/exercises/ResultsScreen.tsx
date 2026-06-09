@@ -6,6 +6,7 @@ import {
   ScrollView,
   Animated,
   Share,
+  TouchableOpacity,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -142,14 +143,22 @@ export default function ResultsScreen({ navigation, route }: Props) {
   };
 
   return (
-    <ScrollView
-      style={styles.flex}
-      contentContainerStyle={[
-        styles.container,
-        { paddingTop: insets.top + Spacing.lg, paddingBottom: insets.bottom + Spacing.xl },
-      ]}
-      showsVerticalScrollIndicator={false}
-    >
+    <View style={styles.flex}>
+      <TouchableOpacity
+        style={[styles.topBack, { top: insets.top + Spacing.sm }]}
+        onPress={handleBack}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      >
+        <Text style={styles.topBackText}>‹ Back</Text>
+      </TouchableOpacity>
+      <ScrollView
+        style={styles.flex}
+        contentContainerStyle={[
+          styles.container,
+          { paddingTop: insets.top + Spacing.xl, paddingBottom: insets.bottom + Spacing.xl },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
       {/* Grade hero */}
       <Animated.View
         style={[
@@ -213,26 +222,32 @@ export default function ResultsScreen({ navigation, route }: Props) {
         {/* Question breakdown */}
         <Text style={styles.breakdownTitle}>Question Breakdown</Text>
         <Card variant="default" padding="none" style={styles.breakdownCard}>
-          {questions.map((result, i) => (
-            <View
-              key={result.question.id}
-              style={[styles.breakdownRow, i > 0 && styles.breakdownBorder]}
-            >
-              <View style={[styles.resultDot, result.isCorrect ? styles.dotGreen : styles.dotRed]} />
-              <Text style={styles.breakdownQ}>{result.question.displayText}</Text>
-              <Text style={styles.breakdownAnswer}>= {result.correctAnswerLabel}</Text>
-              {!result.isCorrect && result.userAnswerLabel !== null && (
-                <Text style={styles.breakdownWrong}>You: {result.userAnswerLabel}</Text>
-              )}
-              {!result.isCorrect && result.userAnswerLabel === null && (
-                <Text style={styles.breakdownWrong}>Timed out</Text>
-              )}
-              <Text style={styles.breakdownTime}>{formatMs(result.responseTimeMs)}</Text>
-              <Text style={styles.breakdownPts}>
-                {result.isCorrect ? `+${result.pointsEarned}` : '—'}
-              </Text>
-            </View>
-          ))}
+          {questions.map((result, i) => {
+            const label = result.question.prompt ?? result.question.displayText;
+            return (
+              <View
+                key={result.question.id}
+                style={[styles.breakdownRow, i > 0 && styles.breakdownBorder]}
+              >
+                <View style={[styles.resultDot, result.isCorrect ? styles.dotGreen : styles.dotRed]} />
+                <View style={styles.breakdownMain}>
+                  <Text style={styles.breakdownQ} numberOfLines={1}>{label}</Text>
+                  <View style={styles.breakdownAnswers}>
+                    <Text style={styles.breakdownAnswer} numberOfLines={1}>✓ {result.correctAnswerLabel}</Text>
+                    {!result.isCorrect && (
+                      <Text style={styles.breakdownWrong} numberOfLines={1}>
+                        {result.userAnswerLabel === null ? 'Timed out' : `You: ${result.userAnswerLabel}`}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+                <View style={styles.breakdownRight}>
+                  <Text style={styles.breakdownPts}>{result.isCorrect ? `+${result.pointsEarned}` : '—'}</Text>
+                  <Text style={styles.breakdownTime}>{formatMs(result.responseTimeMs)}</Text>
+                </View>
+              </View>
+            );
+          })}
         </Card>
       </Animated.View>
 
@@ -352,7 +367,8 @@ export default function ResultsScreen({ navigation, route }: Props) {
           )}
         </View>
       </Animated.View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -386,6 +402,16 @@ function getDifficultyBg(d: string) {
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: Colors.background },
   container: { paddingHorizontal: Spacing.md },
+  topBack: {
+    position: 'absolute',
+    left: Spacing.md,
+    zIndex: 10,
+    backgroundColor: Colors.surfaceAlt,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: Radius.full,
+  },
+  topBackText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.textSecondary },
   heroSection: { alignItems: 'center', marginBottom: Spacing.xl, gap: Spacing.sm },
   gradeBadge: {
     width: 96,
@@ -478,42 +504,39 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Spacing.md,
-    paddingVertical: 11,
+    paddingVertical: 10,
     gap: Spacing.sm,
   },
   breakdownBorder: { borderTopWidth: 1, borderTopColor: Colors.border },
   resultDot: { width: 8, height: 8, borderRadius: 4 },
   dotGreen: { backgroundColor: Colors.success },
   dotRed: { backgroundColor: Colors.error },
+  breakdownMain: { flex: 1, gap: 2 },
   breakdownQ: {
-    fontSize: FontSize.md,
+    fontSize: FontSize.sm,
     fontWeight: FontWeight.semibold,
     color: Colors.text,
-    flex: 1,
   },
+  breakdownAnswers: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.sm },
   breakdownAnswer: {
     fontSize: FontSize.sm,
     fontWeight: FontWeight.bold,
-    color: Colors.textSecondary,
-    minWidth: 40,
+    color: Colors.success,
   },
   breakdownWrong: {
-    fontSize: FontSize.xs,
+    fontSize: FontSize.sm,
     color: Colors.error,
     fontWeight: FontWeight.medium,
   },
+  breakdownRight: { alignItems: 'flex-end', minWidth: 48 },
   breakdownTime: {
     fontSize: FontSize.xs,
     color: Colors.textMuted,
-    minWidth: 36,
-    textAlign: 'right',
   },
   breakdownPts: {
     fontSize: FontSize.sm,
     fontWeight: FontWeight.bold,
     color: Colors.primary,
-    minWidth: 36,
-    textAlign: 'right',
   },
   // ── Level up ──
   levelUpBanner: {

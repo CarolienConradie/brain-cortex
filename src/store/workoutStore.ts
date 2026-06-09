@@ -1,18 +1,28 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { SessionResult } from '../types';
+import { SessionResult, ExerciseType, ExerciseQuestion } from '../types';
 import { DailyWorkout, AssignedExercise } from '../types/workout';
 import { planWorkout, getTodayDateStr, PlanParams } from '../utils/workoutScheduler';
+import { getEnginesForDomain, getEngine } from '../utils/engines';
 
-export type WorkoutMode = 'quick' | 'full';
-export const MODE_COUNT: Record<WorkoutMode, number> = { quick: 3, full: 5 };
+/** One balanced daily set — one exercise per cognitive domain. */
+export const DAILY_WORKOUT_COUNT = 5;
+
+/** A standalone reasoning puzzle, refreshed once per day, worth bonus XP. */
+export interface DailyPuzzle {
+  date: string;
+  exerciseType: ExerciseType;
+  question: ExerciseQuestion;
+}
 
 type TodaysWorkoutParams = Omit<PlanParams, 'dateStr'>;
 
 interface WorkoutState {
   workouts: Record<string, DailyWorkout>;
+  dailyPuzzle: DailyPuzzle | null;
   getTodaysWorkout: (params: TodaysWorkoutParams) => DailyWorkout;
+  ensureDailyPuzzle: () => DailyPuzzle;
   markExerciseComplete: (date: string, exerciseId: string, result: SessionResult) => void;
 }
 
@@ -20,6 +30,26 @@ export const useWorkoutStore = create<WorkoutState>()(
   persist(
     (set, get) => ({
       workouts: {},
+      dailyPuzzle: null,
+
+      ensureDailyPuzzle: () => {
+        const date = getTodayDateStr();
+        const existing = get().dailyPuzzle;
+        if (existing && existing.date === date) return existing;
+
+        // A standalone "harder" reasoning puzzle, chosen from the reasoning games.
+        const engines = getEnginesForDomain('reasoning');
+        const engine = engines.length > 0
+          ? engines[Math.floor(Math.random() * engines.length)]
+          : getEngine('pattern');
+        const puzzle: DailyPuzzle = {
+          date,
+          exerciseType: engine.meta.type,
+          question: engine.generateOne('hard'),
+        };
+        set({ dailyPuzzle: puzzle });
+        return puzzle;
+      },
 
       getTodaysWorkout: (params) => {
         const date = getTodayDateStr();
