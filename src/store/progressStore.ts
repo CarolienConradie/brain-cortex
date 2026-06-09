@@ -226,6 +226,36 @@ interface ProgressState {
   applyBaseline: (scores: Partial<Record<CognitiveDomain, number>>) => void;
   claimDailyBonus: (amount: number) => void;
   solveDailyPuzzle: (amount: number) => void;
+  /** Reset all progress to a clean slate (e.g. on sign-out). */
+  reset: () => void;
+}
+
+/** A clean-slate set of progress data (no actions) — used at init and on reset. */
+function freshProgressState() {
+  return {
+    xp: 0,
+    level: 1,
+    brainScore: 50,
+    streak: 0,
+    recoveryShields: 0,
+    lastActiveDate: null as string | null,
+    totalExercisesCompleted: 0,
+    bestAccuracy: 0,
+    fastestAvgResponseTimeMs: 0,
+    xpEarnedToday: 0,
+    xpEarnedTodayDate: null as string | null,
+    unlockedAchievements: [] as UnlockedAchievement[],
+    sessionHistory: [] as SessionRecord[],
+    domains: initDomains(),
+    baselineCompleted: false,
+    baselineScores: {} as Partial<Record<CognitiveDomain, number>>,
+    bonusClaimedDate: null as string | null,
+    puzzleSolvedDate: null as string | null,
+    updatedAt: 0,
+    pendingLevelUps: 0,
+    pendingAchievements: [] as AchievementId[],
+    pendingDifficultyChange: null as { from: Difficulty; to: Difficulty } | null,
+  };
 }
 
 /** Extract the syncable snapshot from full store state. */
@@ -256,28 +286,7 @@ export function getProgressSnapshot(s: ProgressState): ProgressSnapshot {
 export const useProgressStore = create<ProgressState>()(
   persist(
     (set, get) => ({
-      xp: 0,
-      level: 1,
-      brainScore: 50,
-      streak: 0,
-      recoveryShields: 0,
-      lastActiveDate: null,
-      totalExercisesCompleted: 0,
-      bestAccuracy: 0,
-      fastestAvgResponseTimeMs: 0,
-      xpEarnedToday: 0,
-      xpEarnedTodayDate: null,
-      unlockedAchievements: [],
-      sessionHistory: [],
-      domains: initDomains(),
-      baselineCompleted: false,
-      baselineScores: {},
-      bonusClaimedDate: null,
-      puzzleSolvedDate: null,
-      updatedAt: 0,
-      pendingLevelUps: 0,
-      pendingAchievements: [],
-      pendingDifficultyChange: null,
+      ...freshProgressState(),
 
       recordExercise: (result: SessionResult) => {
         const state = get();
@@ -466,6 +475,8 @@ export const useProgressStore = create<ProgressState>()(
           updatedAt: Date.now(),
         };
       }),
+
+      reset: () => set(freshProgressState()),
 
       solveDailyPuzzle: (amount) => set((state) => {
         const today = todayStr();
