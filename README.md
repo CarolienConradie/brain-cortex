@@ -4,16 +4,22 @@ A brain-training mobile app built with Expo / React Native. Train five cognitive
 
 ## Features
 
-- **Five cognitive domains** — Speed (Times Tables), Reasoning (Pattern Finder), Memory (Memory Recall), Attention (Focus Count), and Language (Word Match), each a pluggable "exercise engine"
+- **11 exercises across 5 cognitive domains** — 2+ games each, all pluggable "exercise engines":
+  - ⚡ Speed — Times Tables, Quick Add
+  - 🧩 Reasoning — Pattern Finder, Odd One Out, Equation Fix
+  - 🧠 Memory — Memory Recall, Number Recall
+  - 🎯 Attention — Focus Count, Odd Symbol
+  - 🔤 Language — Word Match, Spelling Bee
 - **Onboarding baseline** — a quick first-run calibration that sets your starting score in every domain, so you can see how far you've come
 - **Per-domain scoring** — separate, real scores for each domain (not one vague number) shown on Home, Analytics, and Profile
 - **Two layers of adaptive difficulty** — a **beginner → easy → medium → hard** ladder that adjusts *between* sessions (per domain) and *within* a session in real time (CAT) to keep you in flow
-- **Personalized daily planner** — picks each day's workout by your weakest domains + rotation, with **Quick (3)** and **Full (5)** modes
+- **Personalized daily planner** — one balanced set (one exercise per domain), weakness-first and rotated, with the game **mixed up per domain each day**
+- **Daily extras** — a variable-reward **mystery bonus** for finishing your set, and a **Puzzle of the Day** for extra XP
 - **Gamification** — XP, levels, daily streaks with recovery shields, and 12 achievements across three rarities
 - **Brain Coach (on-device)** — weakness detection, per-domain trend forecasts, and a ranked, personalized coaching feed
-- **Habit features** — a training-streak calendar, a variable-reward daily bonus, share cards, and a smart daily reminder learned from when you usually train (reminders fire in a dev/standalone build)
+- **Habit features** — a training-streak calendar, share cards, and a smart daily reminder learned from when you usually train (reminders fire in a dev/standalone build)
 - **Analytics dashboard** — per-domain scores, 7-day bar charts, accuracy/score trend lines, response-time tracking, week-over-week deltas
-- **Cloud sync** — progress backs up to Firestore and restores on reinstall / new device (fully local-first; works offline)
+- **Cloud sync** — progress backs up to Firestore and restores on reinstall / new device (local-first; works offline; accounts isolated on sign-out)
 
 ## Tech Stack
 
