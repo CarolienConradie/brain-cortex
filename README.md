@@ -60,13 +60,44 @@ npm install
 
 > Cloud sync is **optional** — the app is local-first and works fully offline. If Firestore isn't enabled, progress simply stays on-device.
 
-### Run
+### Run (Expo Go)
 
 ```bash
 npx expo start
 ```
 
-Scan the QR code with Expo Go, or press `i` / `a` for a simulator.
+Scan the QR code with Expo Go, or press `i` / `a` for a simulator. Quickest, but it's tethered to the dev server and some native features (notifications) are limited.
+
+### Run standalone on a physical device
+
+These commands need **Node 18+** (Node 16 throws `ReadableStream` errors). Use nvm: `nvm install 20 && nvm use 20`.
+
+**iPhone — free, via Xcode (your own device, ~7-day expiry):**
+
+1. Install **Xcode** (Mac App Store) → open once → `xcode-select --install`
+2. Xcode → Settings → Accounts → add your (free) Apple ID
+3. Plug in the iPhone, unlock, **Trust This Computer**
+4. Build & install (JS bundled, runs untethered):
+   ```bash
+   npx expo run:ios --device --configuration Release
+   ```
+   Pick your **Personal Team** if prompted to sign. If signing fails, open `ios/*.xcworkspace` in Xcode → target → Signing & Capabilities → "Automatically manage signing" → your team → rebuild.
+5. On the phone: Settings → General → **VPN & Device Management** → trust the developer cert
+6. Re-run step 4 weekly to refresh (free Apple-account limit)
+
+> Apple requires a **paid Developer account ($99/yr)** to install on a device via EAS cloud / TestFlight — the local Xcode build above is the free alternative.
+
+**TestFlight / store builds (paid Apple account):** profiles are configured in [`eas.json`](./eas.json).
+
+```bash
+npm i -g eas-cli && eas login
+eas build -p ios --profile production   # or: -p android --profile preview  (free APK)
+eas submit -p ios
+```
+
+> **Android** is free end-to-end: `eas build -p android --profile preview` produces an installable APK — no store, no Apple fees.
+
+The generated `ios/` and `android/` folders (from `expo run` / `prebuild`) are gitignored — don't commit them.
 
 ## Project Structure
 
