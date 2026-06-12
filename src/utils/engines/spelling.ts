@@ -59,20 +59,22 @@ export const BANK: Record<Difficulty, SpellEntry[]> = {
     { correct: 'noticeable', hint: 'easy to see', wrong: ['noticable', 'noticeble', 'noticibale'] },
     { correct: 'argument', hint: 'a disagreement', wrong: ['arguement', 'arguemnt', 'argumant'] },
   ],
+  // Hard tier: every misspelling is a near-miss (one swapped/added/dropped
+  // letter, or a single transposition) so the four options look almost identical.
   hard: [
-    { correct: 'bureaucracy', hint: 'rule by officials / red tape', wrong: ['beaurocracy', 'bureacracy', 'buraucracy'] },
+    { correct: 'bureaucracy', hint: 'rule by officials / red tape', wrong: ['bureacracy', 'bureaucrasy', 'bureaucracey'] },
     { correct: 'conscientious', hint: 'careful and thorough', wrong: ['consciencious', 'conscientous', 'consientious'] },
     { correct: 'millennium', hint: 'a thousand years', wrong: ['millenium', 'milennium', 'millennum'] },
-    { correct: 'entrepreneur', hint: 'a business founder', wrong: ['entrepeneur', 'entreprenuer', 'enterpreneur'] },
+    { correct: 'entrepreneur', hint: 'a business founder', wrong: ['entrepeneur', 'entreprenuer', 'entrepreneer'] },
     { correct: 'liaison', hint: 'a link between groups', wrong: ['liason', 'liaision', 'liasion'] },
     { correct: 'questionnaire', hint: 'a set of survey questions', wrong: ['questionaire', 'questionniare', 'questonnaire'] },
     { correct: 'silhouette', hint: 'a dark outline', wrong: ['silouette', 'sillhouette', 'silhoette'] },
     { correct: 'fluorescent', hint: 'glowing light', wrong: ['flourescent', 'fluorescant', 'florescent'] },
     { correct: 'minuscule', hint: 'extremely small', wrong: ['miniscule', 'minuscle', 'minescule'] },
-    { correct: 'camaraderie', hint: 'friendship and trust', wrong: ['comraderie', 'camraderie', 'camaradery'] },
-    { correct: 'sergeant', hint: 'a military rank', wrong: ['sargeant', 'sergent', 'sargent'] },
+    { correct: 'camaraderie', hint: 'friendship and trust', wrong: ['camraderie', 'camaraderi', 'camaraderrie'] },
+    { correct: 'sergeant', hint: 'a military rank', wrong: ['sargeant', 'sergent', 'sergeent'] },
     { correct: 'handkerchief', hint: 'a small cloth', wrong: ['hankerchief', 'handkercheif', 'handkerchif'] },
-    { correct: 'pharaoh', hint: 'an ancient Egyptian king', wrong: ['pharoah', 'faraoh', 'pharao'] },
+    { correct: 'pharaoh', hint: 'an ancient Egyptian king', wrong: ['pharoah', 'pharao', 'pharoh'] },
     { correct: 'pronunciation', hint: 'how a word is said', wrong: ['pronounciation', 'pronunciaton', 'prononciation'] },
   ],
 };
