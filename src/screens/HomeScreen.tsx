@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -30,6 +30,7 @@ import { getPrimaryFocus } from '../utils/insightsEngine';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
 import ChoiceAnswer from './exercises/interactions/ChoiceAnswer';
 import type { DailyPuzzle } from '../store/workoutStore';
+import { useEventLogStore } from '../store/eventLogStore';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -438,9 +439,40 @@ function PuzzleCard({
   onSolve: () => void;
 }) {
   const [wrong, setWrong] = useState(false);
+  const logManualSession = useEventLogStore((s) => s.logManualSession);
+  const shownAtRef = useRef(Date.now());
+  const loggedRef = useRef(false);
   const engine = getEngine(puzzle.exerciseType);
   const prompt = puzzle.question.prompt ?? puzzle.question.displayText;
   const showQuestionLine = puzzle.question.displayText !== prompt;
+
+  // Log the first attempt only (correct or not) so the dataset reflects genuine
+  // first-try accuracy — retries after a miss aren't re-logged.
+  const logAttempt = (choice: string, isCorrect: boolean) => {
+    if (loggedRef.current) return;
+    loggedRef.current = true;
+    logManualSession({
+      source: 'puzzle',
+      exerciseType: engine.meta.type,
+      domain: engine.meta.domain,
+      interaction: engine.meta.interaction,
+      startDifficulty: 'hard',
+      startedAtMs: shownAtRef.current,
+      questions: [
+        {
+          index: 0,
+          prompt,
+          correctAnswer: engine.correctAnswerLabel(puzzle.question),
+          userAnswer: engine.formatUserAnswer(choice),
+          isCorrect,
+          responseTimeMs: Date.now() - shownAtRef.current,
+          timeLimitMs: 0,
+          difficulty: 'hard',
+          pointsEarned: isCorrect ? reward : 0,
+        },
+      ],
+    });
+  };
 
   if (solved) {
     return (
@@ -460,7 +492,9 @@ function PuzzleCard({
         <ChoiceAnswer
           choices={puzzle.question.choices ?? []}
           onPick={(c) => {
-            if (engine.isCorrect(puzzle.question, c)) {
+            const correct = engine.isCorrect(puzzle.question, c);
+            logAttempt(c, correct);
+            if (correct) {
               setWrong(false);
               onSolve();
             } else {

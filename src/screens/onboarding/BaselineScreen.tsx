@@ -7,10 +7,11 @@ import {
   ScrollView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CognitiveDomain, ExerciseQuestion } from '../../types';
+import { CognitiveDomain, ExerciseQuestion, ExerciseType, InteractionKind } from '../../types';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../constants/theme';
 import { getAvailableEngines, ExerciseEngine } from '../../utils/engines';
 import { useProgressStore } from '../../store/progressStore';
+import { useEventLogStore, QuestionLog } from '../../store/eventLogStore';
 import { DOMAIN_META } from '../../constants/domains';
 import PrimaryButton from '../../components/PrimaryButton';
 import ProgressBar from '../../components/ProgressBar';
@@ -31,6 +32,7 @@ type SubPhase = 'study' | 'answer';
 export default function BaselineScreen() {
   const insets = useSafeAreaInsets();
   const applyBaseline = useProgressStore((s) => s.applyBaseline);
+  const logManualSession = useEventLogStore((s) => s.logManualSession);
 
   const script = useMemo(() => {
     const items: { engine: ExerciseEngine; question: ExerciseQuestion }[] = [];
@@ -51,6 +53,14 @@ export default function BaselineScreen() {
 
   const perDomainRef = useRef<Record<string, { correct: number; total: number }>>({});
 
+  // Per-question event log (the data-science dataset). Calibration is untimed,
+  // but we still capture response time as "thinking time" per item.
+  const startedAtRef = useRef<number>(Date.now());
+  const questionStartRef = useRef<number>(Date.now());
+  const qlogsRef = useRef<
+    { exerciseType: ExerciseType; domain: CognitiveDomain; interaction: InteractionKind; q: QuestionLog }[]
+  >([]);
+
   const current = script[index];
 
   // Per-question setup: reset answer state; run a study timer for memory.
@@ -67,8 +77,59 @@ export default function BaselineScreen() {
     setSubPhase('answer');
   }, [phase, index]);
 
-  const recordAndAdvance = (isCorrect: boolean) => {
-    const domain = current.engine.meta.domain;
+  // Start the response-time clock whenever the answer phase begins.
+  useEffect(() => {
+    if (phase === 'quiz' && subPhase === 'answer') questionStartRef.current = Date.now();
+  }, [phase, subPhase, index]);
+
+  // On finish, write one baseline session per exercise type to the event log.
+  const flushLogs = () => {
+    const byType = new Map<
+      ExerciseType,
+      { domain: CognitiveDomain; interaction: InteractionKind; qs: QuestionLog[] }
+    >();
+    for (const entry of qlogsRef.current) {
+      const g = byType.get(entry.exerciseType) ?? {
+        domain: entry.domain,
+        interaction: entry.interaction,
+        qs: [],
+      };
+      g.qs.push(entry.q);
+      byType.set(entry.exerciseType, g);
+    }
+    byType.forEach((g, exerciseType) => {
+      logManualSession({
+        source: 'baseline',
+        exerciseType,
+        domain: g.domain,
+        interaction: g.interaction,
+        startDifficulty: 'beginner',
+        startedAtMs: startedAtRef.current,
+        questions: g.qs.map((q, i) => ({ ...q, index: i })),
+      });
+    });
+  };
+
+  const recordAndAdvance = (isCorrect: boolean, rawAnswer: string) => {
+    const meta = current.engine.meta;
+    qlogsRef.current.push({
+      exerciseType: meta.type,
+      domain: meta.domain,
+      interaction: meta.interaction,
+      q: {
+        index: 0, // re-indexed per exercise type on flush
+        prompt: current.question.prompt ?? current.question.displayText,
+        correctAnswer: current.engine.correctAnswerLabel(current.question),
+        userAnswer: current.engine.formatUserAnswer(rawAnswer),
+        isCorrect,
+        responseTimeMs: Date.now() - questionStartRef.current,
+        timeLimitMs: 0, // calibration is untimed
+        difficulty: 'beginner',
+        pointsEarned: 0,
+      },
+    });
+
+    const domain = meta.domain;
     const cur = perDomainRef.current[domain] ?? { correct: 0, total: 0 };
     perDomainRef.current[domain] = {
       correct: cur.correct + (isCorrect ? 1 : 0),
@@ -81,6 +142,7 @@ export default function BaselineScreen() {
         const { correct, total } = perDomainRef.current[d];
         finalScores[d] = baselineScoreFor(correct, total);
       });
+      flushLogs();
       setScores(finalScores);
       setPhase('summary');
     } else {
@@ -90,11 +152,11 @@ export default function BaselineScreen() {
 
   const handleNumericNext = () => {
     if (userInput.trim() === '') return;
-    recordAndAdvance(current.engine.isCorrect(current.question, userInput));
+    recordAndAdvance(current.engine.isCorrect(current.question, userInput), userInput);
   };
 
   const handlePick = (choice: string) => {
-    recordAndAdvance(current.engine.isCorrect(current.question, choice));
+    recordAndAdvance(current.engine.isCorrect(current.question, choice), choice);
   };
 
   const handleTapTile = (tileIndex: number) => {
@@ -103,7 +165,8 @@ export default function BaselineScreen() {
     const next = [...seqAnswer, tileIndex];
     setSeqAnswer(next);
     if (next.length >= seqLen) {
-      recordAndAdvance(current.engine.isCorrect(current.question, next.map((i) => tiles[i]).join(',')));
+      const raw = next.map((i) => tiles[i]).join(',');
+      recordAndAdvance(current.engine.isCorrect(current.question, raw), raw);
     }
   };
 
