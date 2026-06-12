@@ -16,13 +16,15 @@ import {
   Difficulty,
   ExerciseQuestion,
   GamePhase,
+  InteractionKind,
   QuestionResult,
   RootStackParamList,
 } from '../../types';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../constants/theme';
 import { scoreQuestion, buildSessionResult } from '../../utils/scoringEngine';
 import { stepWithinSession } from '../../utils/difficultyEngine';
-import { getEngine } from '../../utils/engines';
+import { getEngine, getEnginesForDomain, ExerciseEngine } from '../../utils/engines';
+import { DOMAIN_META } from '../../constants/domains';
 import { useGameTimer } from '../../hooks/useGameTimer';
 import { useWorkoutStore } from '../../store/workoutStore';
 import { useProgressStore } from '../../store/progressStore';
@@ -71,16 +73,23 @@ function Stopwatch({
 }
 
 export default function ExerciseGameScreen({ navigation, route }: Props) {
-  const { difficulty, exerciseType, workoutDate, workoutExerciseId, source } = route.params;
+  const { difficulty, exerciseType, workoutDate, workoutExerciseId, source, mix } = route.params;
   const markExerciseComplete = useWorkoutStore((s) => s.markExerciseComplete);
   const recordExercise = useProgressStore((s) => s.recordExercise);
   const logSession = useEventLogStore((s) => s.logSession);
   const insets = useSafeAreaInsets();
   const timer = useGameTimer();
 
-  // ─── Engine ──────────────────────────────────────────────────────────────────
+  // ─── Engine(s) ────────────────────────────────────────────────────────────────
   const engine = useMemo(() => getEngine(exerciseType), [exerciseType]);
-  const interaction = engine.meta.interaction;
+  const domain = engine.meta.domain;
+  // When `mix` is set, a session rotates through ALL of the domain's games
+  // (led by the chosen one) so it never feels like the same exercise the whole
+  // time. Otherwise it stays a single-exercise drill.
+  const enginePool = useMemo<ExerciseEngine[]>(
+    () => (mix ? [engine, ...getEnginesForDomain(domain).filter((e) => e !== engine)] : [engine]),
+    [mix, engine, domain]
+  );
   const startParTime = useMemo(() => engine.parTimeMs(difficulty), [engine, difficulty]);
 
   // ─── Game state ─────────────────────────────────────────────────────────────
@@ -88,6 +97,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const [countdownNum, setCountdownNum] = useState<number>(COUNTDOWN_START);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [currentQuestion, setCurrentQuestion] = useState<ExerciseQuestion | null>(null);
+  const [liveInteraction, setLiveInteraction] = useState<InteractionKind>(engine.meta.interaction);
   const [liveDifficulty, setLiveDifficulty] = useState<Difficulty>(difficulty);
   const [difficultyFlash, setDifficultyFlash] = useState<{ dir: 'up' | 'down'; to: Difficulty } | null>(null);
   const [userInput, setUserInput] = useState('');
@@ -109,6 +119,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const liveDiffRef = useRef<Difficulty>(difficulty);
   const recentRef = useRef<boolean[]>([]);                 // correctness since last difficulty change
   const currentQuestionRef = useRef<ExerciseQuestion | null>(null);
+  const currentEngineRef = useRef<ExerciseEngine>(engine);
   const currentParTimeRef = useRef<number>(startParTime);
   const lastKeyRef = useRef<string>('');                   // avoids back-to-back duplicate questions
 
@@ -173,33 +184,37 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     if (!isMounted.current) return;
 
     const diff = liveDiffRef.current;
+    // Rotate through the domain's games (pool[0] is the chosen one).
+    const qEngine = enginePool[index % enginePool.length];
+    currentEngineRef.current = qEngine;
     const keyOf = (x: ExerciseQuestion) => {
       const seq = x.payload?.sequence;
       return Array.isArray(seq) ? (seq as string[]).join(',') : x.displayText;
     };
-    let q = engine.generateOne(diff);
+    let q = qEngine.generateOne(diff);
     let attempts = 0;
     while (attempts < 4 && keyOf(q) === lastKeyRef.current) {
-      q = engine.generateOne(diff);
+      q = qEngine.generateOne(diff);
       attempts++;
     }
     lastKeyRef.current = keyOf(q);
     currentQuestionRef.current = q;
-    currentParTimeRef.current = engine.parTimeMs(diff);
+    currentParTimeRef.current = qEngine.parTimeMs(diff);
 
     setCurrentQuestion(q);
+    setLiveInteraction(qEngine.meta.interaction);
     setLiveDifficulty(diff);
     setCurrentIndex(index);
     setUserInput('');
     setSeqAnswer([]);
 
-    const studyMs = engine.studyDurationMs?.(diff);
-    if (interaction === 'sequence-recall' && studyMs) {
+    const studyMs = qEngine.studyDurationMs?.(diff);
+    if (qEngine.meta.interaction === 'sequence-recall' && studyMs) {
       beginStudy(index, studyMs, q);
     } else {
       beginRecall(index);
     }
-  }, [engine, interaction]);
+  }, [enginePool]);
 
   const beginStudy = useCallback((index: number, studyMs: number, _q: ExerciseQuestion) => {
     setPhase('study');
@@ -224,10 +239,10 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       Animated.timing(questionOpacity, { toValue: 1, duration: 200, useNativeDriver: true }),
     ]).start();
 
-    if (interaction === 'numeric-input') {
+    if (currentEngineRef.current.meta.interaction === 'numeric-input') {
       setTimeout(() => inputRef.current?.focus(), 150);
     }
-  }, [interaction]);
+  }, []);
 
   // ─── Answer handlers ──────────────────────────────────────────────────────────
   const handleSubmit = useCallback(() => {
@@ -260,11 +275,12 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const commitAnswer = useCallback((index: number, rawAnswer: string | null) => {
     const question = currentQuestionRef.current;
     if (!question) return;
+    const qEngine = currentEngineRef.current;
     const parTimeMs = currentParTimeRef.current;
     // No time limit — record the true time taken (capped only to keep an
     // accidental "walked away" answer from skewing the speed data).
     const responseTime = Math.min(timer.getQuestionElapsed(), RESPONSE_TIME_CAP_MS);
-    const isCorrect = rawAnswer !== null && engine.isCorrect(question, rawAnswer);
+    const isCorrect = rawAnswer !== null && qEngine.isCorrect(question, rawAnswer);
 
     const newStreak = isCorrect ? streakRef.current + 1 : 0;
     streakRef.current = newStreak;
@@ -277,8 +293,8 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
 
     const result: QuestionResult = {
       question,
-      userAnswerLabel: rawAnswer === null ? null : engine.formatUserAnswer(rawAnswer),
-      correctAnswerLabel: engine.correctAnswerLabel(question),
+      userAnswerLabel: rawAnswer === null ? null : qEngine.formatUserAnswer(rawAnswer),
+      correctAnswerLabel: qEngine.correctAnswerLabel(question),
       isCorrect,
       responseTimeMs: responseTime,
       pointsEarned: points,
@@ -373,8 +389,8 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const studyBarWidth = studyBarAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
 
   const defaultPrompt =
-    interaction === 'numeric-input' ? 'What is'
-    : interaction === 'multiple-choice' ? 'What comes next?'
+    liveInteraction === 'numeric-input' ? 'What is'
+    : liveInteraction === 'multiple-choice' ? 'What comes next?'
     : 'Recall the sequence';
   const promptText = question?.prompt ?? defaultPrompt;
   const dtLen = question?.displayText?.length ?? 0;
@@ -392,7 +408,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
           <Text style={styles.countdownNumber}>{label}</Text>
         </Animated.View>
         <Text style={styles.countdownSub}>
-          {phase === 'loading' ? 'Get ready…' : engine.meta.title}
+          {phase === 'loading' ? 'Get ready…' : mix ? DOMAIN_META[domain].label : engine.meta.title}
         </Text>
         <View style={[styles.difficultyPill, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
           <Text style={styles.difficultyPillText}>
@@ -516,7 +532,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
 
               <Text style={styles.prompt}>{promptText}</Text>
 
-              {interaction === 'sequence-recall' ? (
+              {liveInteraction === 'sequence-recall' ? (
                 <View style={styles.slotsRow}>
                   {sequence.map((_, k) => (
                     <View key={k} style={styles.slot}>
@@ -534,7 +550,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
                     { opacity: questionOpacity, transform: [{ translateY: questionSlide }] },
                   ]}
                 >
-                  {interaction === 'numeric-input' ? `${question?.displayText} = ?` : question?.displayText}
+                  {liveInteraction === 'numeric-input' ? `${question?.displayText} = ?` : question?.displayText}
                 </Animated.Text>
               )}
 
@@ -542,7 +558,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
             </View>
 
             <View style={styles.answerArea}>
-              {interaction === 'numeric-input' && (
+              {liveInteraction === 'numeric-input' && (
                 <>
                   <TextInput
                     ref={inputRef}
@@ -572,7 +588,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
                 </>
               )}
 
-              {interaction === 'multiple-choice' && (
+              {liveInteraction === 'multiple-choice' && (
                 <ChoiceAnswer
                   choices={question?.choices ?? []}
                   onPick={handlePickChoice}
@@ -580,7 +596,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
                 />
               )}
 
-              {interaction === 'sequence-recall' && (
+              {liveInteraction === 'sequence-recall' && (
                 <SequenceTiles
                   tiles={tiles}
                   usedIndices={seqAnswer}
@@ -607,7 +623,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
           <Text style={styles.feedbackIcon}>{lastIsCorrect ? '✓' : '✗'}</Text>
           {!lastIsCorrect && question && (
             <Text style={styles.feedbackCorrect}>
-              Answer: {engine.correctAnswerLabel(question)}
+              Answer: {currentEngineRef.current.correctAnswerLabel(question)}
             </Text>
           )}
         </Animated.View>

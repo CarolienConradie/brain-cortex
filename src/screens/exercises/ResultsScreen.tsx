@@ -126,6 +126,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
       exerciseType: nextExercise.exerciseType,
       workoutDate,
       workoutExerciseId: nextExercise.id,
+      mix: true,
     });
   };
 
