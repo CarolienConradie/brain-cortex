@@ -103,14 +103,14 @@ def report(sessions: pd.DataFrame) -> None:
 
 
 def report_puzzle(puzzle: pd.DataFrame) -> None:
-    """Puzzle of the Day = one hard reasoning item/day; tracked on its own."""
+    """Puzzle of the Day = a short timed set of hard reasoning items; on its own."""
     if puzzle.empty:
         return
     p = puzzle.sort_values("completed_at").reset_index(drop=True)
-    first_try_acc = p["accuracy"].mean()  # each puzzle session is a single item
+    acc = p["accuracy"].mean()  # mean accuracy across puzzle attempts
     print("Puzzle of the Day")
     print("-" * 40)
-    print(f"  attempts: {len(p)}   first-try accuracy: {first_try_acc:.0%}")
+    print(f"  attempts: {len(p)}   avg accuracy: {acc:.0%}")
     if len(p) >= 3:
         rt = p["correct_rt_ms"].dropna()
         if len(rt) >= 3:
@@ -181,9 +181,9 @@ def main() -> None:
         return
     all_sessions = build_sessions(df)
 
-    # The puzzle is a single hard reasoning item/day — too noisy for the learning
-    # curve, so pull it out and report it separately. Baseline stays in as the
-    # session-#1 anchor for each domain.
+    # The puzzle is a special timed hard-reasoning challenge — different format
+    # from regular play, so pull it out and report it separately. Baseline stays
+    # in as the session-#1 anchor for each domain.
     puzzle = all_sessions[all_sessions["source"] == "puzzle"]
     sessions = all_sessions[all_sessions["source"] != "puzzle"].copy()
     sessions["ordinal"] = sessions.groupby("domain").cumcount() + 1

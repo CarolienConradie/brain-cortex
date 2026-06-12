@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuthStore } from '../store/authStore';
-import { useWorkoutStore, DAILY_WORKOUT_COUNT } from '../store/workoutStore';
+import { useWorkoutStore, DAILY_WORKOUT_COUNT, PUZZLE_QUESTION_COUNT } from '../store/workoutStore';
 import { useProgressStore, getLevelProgress, ACHIEVEMENTS, RARITY_COLORS } from '../store/progressStore';
 import { RootStackParamList } from '../types';
 import { AssignedExercise } from '../types/workout';
@@ -25,12 +25,9 @@ import {
 import Card from '../components/Card';
 import ProgressBar from '../components/ProgressBar';
 import { getCategoryColor, getTodayDateStr } from '../utils/workoutScheduler';
-import { getEngineForDomain, getEngine } from '../utils/engines';
+import { getEngineForDomain } from '../utils/engines';
 import { getPrimaryFocus } from '../utils/insightsEngine';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
-import ChoiceAnswer from './exercises/interactions/ChoiceAnswer';
-import type { DailyPuzzle } from '../store/workoutStore';
-import { useEventLogStore } from '../store/eventLogStore';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -39,8 +36,7 @@ export default function HomeScreen() {
   const navigation = useNavigation<Nav>();
   const user = useAuthStore((s) => s.user);
   const getTodaysWorkout = useWorkoutStore((s) => s.getTodaysWorkout);
-  const ensureDailyPuzzle = useWorkoutStore((s) => s.ensureDailyPuzzle);
-  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, baselineScores, sessionHistory, puzzleSolvedDate, solveDailyPuzzle, checkAndUpdateStreak } =
+  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, baselineScores, sessionHistory, puzzleSolvedDate, checkAndUpdateStreak } =
     useProgressStore();
 
   useEffect(() => {
@@ -78,9 +74,6 @@ export default function HomeScreen() {
   const levelProgress = getLevelProgress(xp);
 
   const todayKey = getTodayDateStr();
-
-  const PUZZLE_REWARD = 40;
-  const puzzle = ensureDailyPuzzle();
   const puzzleSolved = puzzleSolvedDate === todayKey;
 
   // Last 3 achievements for preview strip
@@ -198,12 +191,7 @@ export default function HomeScreen() {
       )}
 
       {/* Puzzle of the Day */}
-      <PuzzleCard
-        puzzle={puzzle}
-        solved={puzzleSolved}
-        reward={PUZZLE_REWARD}
-        onSolve={() => solveDailyPuzzle(PUZZLE_REWARD)}
-      />
+      <PuzzleCard solved={puzzleSolved} onOpen={() => navigation.navigate('Puzzle')} />
 
       {/* Cognitive domains */}
       {playedDomains.length > 0 && (
@@ -397,84 +385,27 @@ function StatCard({
   );
 }
 
-function PuzzleCard({
-  puzzle,
-  solved,
-  reward,
-  onSolve,
-}: {
-  puzzle: DailyPuzzle;
-  solved: boolean;
-  reward: number;
-  onSolve: () => void;
-}) {
-  const [wrong, setWrong] = useState(false);
-  const logManualSession = useEventLogStore((s) => s.logManualSession);
-  const shownAtRef = useRef(Date.now());
-  const loggedRef = useRef(false);
-  const engine = getEngine(puzzle.exerciseType);
-  const prompt = puzzle.question.prompt ?? puzzle.question.displayText;
-  const showQuestionLine = puzzle.question.displayText !== prompt;
-
-  // Log the first attempt only (correct or not) so the dataset reflects genuine
-  // first-try accuracy — retries after a miss aren't re-logged.
-  const logAttempt = (choice: string, isCorrect: boolean) => {
-    if (loggedRef.current) return;
-    loggedRef.current = true;
-    logManualSession({
-      source: 'puzzle',
-      exerciseType: engine.meta.type,
-      domain: engine.meta.domain,
-      interaction: engine.meta.interaction,
-      startDifficulty: 'hard',
-      startedAtMs: shownAtRef.current,
-      questions: [
-        {
-          index: 0,
-          prompt,
-          correctAnswer: engine.correctAnswerLabel(puzzle.question),
-          userAnswer: engine.formatUserAnswer(choice),
-          isCorrect,
-          responseTimeMs: Date.now() - shownAtRef.current,
-          parTimeMs: 0,
-          difficulty: 'hard',
-          pointsEarned: isCorrect ? reward : 0,
-        },
-      ],
-    });
-  };
-
+function PuzzleCard({ solved, onOpen }: { solved: boolean; onOpen: () => void }) {
   if (solved) {
     return (
       <View style={styles.puzzleCard}>
         <Text style={styles.puzzleKicker}>🧩 PUZZLE OF THE DAY</Text>
-        <Text style={styles.puzzleSolved}>Solved! +{reward} XP 🎉 — back tomorrow.</Text>
+        <Text style={styles.puzzleSolved}>Solved today 🎉 — a fresh challenge unlocks tomorrow.</Text>
       </View>
     );
   }
 
   return (
-    <View style={styles.puzzleCard}>
-      <Text style={styles.puzzleKicker}>🧩 PUZZLE OF THE DAY · +{reward} XP</Text>
-      <Text style={styles.puzzlePrompt}>{prompt}</Text>
-      {showQuestionLine && <Text style={styles.puzzleQuestion}>{puzzle.question.displayText}</Text>}
-      <View style={{ marginTop: Spacing.sm }}>
-        <ChoiceAnswer
-          choices={puzzle.question.choices ?? []}
-          onPick={(c) => {
-            const correct = engine.isCorrect(puzzle.question, c);
-            logAttempt(c, correct);
-            if (correct) {
-              setWrong(false);
-              onSolve();
-            } else {
-              setWrong(true);
-            }
-          }}
-        />
+    <TouchableOpacity style={styles.puzzleCard} onPress={onOpen} activeOpacity={0.85}>
+      <Text style={styles.puzzleKicker}>🧩 PUZZLE OF THE DAY</Text>
+      <Text style={styles.puzzlePrompt}>Beat the clock</Text>
+      <Text style={styles.puzzleQuestion}>
+        {PUZZLE_QUESTION_COUNT} tougher reasoning puzzles, one timer — solve them for bonus XP.
+      </Text>
+      <View style={styles.puzzleCta}>
+        <Text style={styles.puzzleCtaText}>Take the challenge →</Text>
       </View>
-      {wrong && <Text style={styles.puzzleWrong}>Not quite — try again!</Text>}
-    </View>
+    </TouchableOpacity>
   );
 }
 
@@ -544,16 +475,11 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     marginBottom: 6,
   },
-  puzzlePrompt: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: Colors.text },
-  puzzleQuestion: {
-    fontSize: FontSize.xl,
-    fontWeight: FontWeight.extrabold,
-    color: Colors.text,
-    marginTop: 4,
-    textAlign: 'center',
-  },
+  puzzlePrompt: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold, color: Colors.text, marginTop: 2 },
+  puzzleQuestion: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 4, lineHeight: 19 },
   puzzleSolved: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: '#C2410C' },
-  puzzleWrong: { fontSize: FontSize.sm, color: Colors.error, fontWeight: FontWeight.medium, marginTop: Spacing.sm, textAlign: 'center' },
+  puzzleCta: { marginTop: Spacing.sm, alignSelf: 'flex-start' },
+  puzzleCtaText: { fontSize: FontSize.sm, fontWeight: FontWeight.extrabold, color: '#C2410C' },
   statCard: { flex: 1, padding: Spacing.md, borderRadius: Radius.lg, alignItems: 'center', gap: 4 },
   statValue: { fontSize: FontSize.xl, fontWeight: FontWeight.extrabold, marginTop: 2 },
   statLabel: { fontSize: FontSize.xs, color: Colors.textSecondary, fontWeight: FontWeight.medium, textAlign: 'center' },
