@@ -36,7 +36,7 @@ The app **adaptively holds your accuracy near ~80%** — it makes things harder 
 
 The report's verdict uses exactly that: a domain is "improving" if the difficulty you sustain trends **up** and/or your correct-answer response time trends **down**.
 
-**Where baseline & puzzle fit:** your one-time **baseline calibration** (`source=baseline`) is session #1 for each domain — the anchor your later sessions are measured against. It's untimed and always at the easiest tier, so treat its response time as a careful "thinking time", not a speed score. The **Puzzle of the Day** (`source=puzzle`) is a single hard reasoning item per day; it's pulled out of the learning curve (one always-hard question is too noisy) and reported on its own as first-try accuracy.
+**Where baseline & puzzle fit:** your one-time **baseline calibration** (`source=baseline`) is session #1 for each domain — the anchor your later sessions are measured against. It's untimed and always at the easiest tier, so treat its response time as a careful "thinking time", not a speed score. The **Puzzle of the Day** (`source=puzzle`) is a short timed set of hard reasoning puzzles; it's pulled out of the learning curve (always-hard, special format) and reported on its own as accuracy.
 
 ## What you can (and can't) conclude
 

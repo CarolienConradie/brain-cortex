@@ -9,11 +9,25 @@ import { getEnginesForDomain, getEngine } from '../utils/engines';
 /** One balanced daily set — one exercise per cognitive domain. */
 export const DAILY_WORKOUT_COUNT = 5;
 
-/** A standalone reasoning puzzle, refreshed once per day, worth bonus XP. */
-export interface DailyPuzzle {
-  date: string;
+/** Puzzle of the Day configuration — a timed, multi-step bonus challenge. */
+export const PUZZLE_QUESTION_COUNT = 4;
+export const PUZZLE_TIME_MS = 60_000;          // overall countdown to solve them all
+export const PUZZLE_XP_PER_CORRECT = 20;
+export const PUZZLE_PERFECT_BONUS = 20;        // extra for clearing all of them
+
+/** One sub-puzzle inside the daily challenge. */
+export interface PuzzleStep {
   exerciseType: ExerciseType;
   question: ExerciseQuestion;
+}
+
+/**
+ * A standalone, timed reasoning challenge refreshed once per day, worth bonus
+ * XP. Several harder reasoning steps the player races a clock to solve.
+ */
+export interface DailyPuzzle {
+  date: string;
+  steps: PuzzleStep[];
 }
 
 type TodaysWorkoutParams = Omit<PlanParams, 'dateStr'>;
@@ -39,18 +53,19 @@ export const useWorkoutStore = create<WorkoutState>()(
       ensureDailyPuzzle: () => {
         const date = getTodayDateStr();
         const existing = get().dailyPuzzle;
-        if (existing && existing.date === date) return existing;
+        // Regenerate for a new day, or if an older single-question puzzle is cached.
+        if (existing && existing.date === date && Array.isArray(existing.steps)) return existing;
 
-        // A standalone "harder" reasoning puzzle, chosen from the reasoning games.
+        // A timed challenge of several harder reasoning steps, mixing the
+        // reasoning games so each step feels different.
         const engines = getEnginesForDomain('reasoning');
-        const engine = engines.length > 0
-          ? engines[Math.floor(Math.random() * engines.length)]
-          : getEngine('pattern');
-        const puzzle: DailyPuzzle = {
-          date,
-          exerciseType: engine.meta.type,
-          question: engine.generateOne('hard'),
-        };
+        const pool = engines.length > 0 ? engines : [getEngine('pattern')];
+        const steps: PuzzleStep[] = [];
+        for (let i = 0; i < PUZZLE_QUESTION_COUNT; i++) {
+          const engine = pool[i % pool.length];
+          steps.push({ exerciseType: engine.meta.type, question: engine.generateOne('hard') });
+        }
+        const puzzle: DailyPuzzle = { date, steps };
         set({ dailyPuzzle: puzzle });
         return puzzle;
       },
