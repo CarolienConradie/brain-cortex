@@ -1,6 +1,11 @@
 import { Difficulty, ExerciseType, QuestionResult, SessionResult } from '../types';
 
-export const TIME_LIMITS_MS: Record<Difficulty, number> = {
+/**
+ * Per-difficulty "par" time — the reference answer time used to scale speed
+ * points. It is NOT a limit: going over par never fails a question, it just
+ * means no speed bonus (you still earn the base for a correct answer).
+ */
+export const PAR_TIMES_MS: Record<Difficulty, number> = {
   beginner: 13_000,
   easy:     10_000,
   medium:    8_000,
@@ -8,29 +13,31 @@ export const TIME_LIMITS_MS: Record<Difficulty, number> = {
 };
 
 const BASE_SCORE = 100;
-const MAX_TIME_BONUS = 60;
+const MAX_SPEED_BONUS = 80;
 const STREAK_INCREMENT = 0.1;
 const MAX_STREAK_MULTIPLIER = 2.0;
 
 /**
  * Points for a single question.
- * - Correct answer: base + time bonus, scaled by streak multiplier.
- * - Wrong / timed out: 0.
+ * - Correct answer: base + speed bonus (faster than par → bigger bonus),
+ *   scaled by the streak multiplier. Answering slower than par still earns the
+ *   full base — there is no time limit, only a speed reward.
+ * - Wrong answer: 0.
  */
 export function scoreQuestion(
   isCorrect: boolean,
   responseTimeMs: number,
-  timeLimitMs: number,
+  parTimeMs: number,
   currentStreak: number
 ): number {
   if (!isCorrect) return 0;
-  const timeRatio = Math.max(0, 1 - responseTimeMs / timeLimitMs);
-  const timeBonus = Math.round(MAX_TIME_BONUS * timeRatio);
+  const speedRatio = Math.max(0, 1 - responseTimeMs / parTimeMs);
+  const speedBonus = Math.round(MAX_SPEED_BONUS * speedRatio);
   const streakMultiplier = Math.min(
     MAX_STREAK_MULTIPLIER,
     1 + Math.floor(currentStreak / 3) * STREAK_INCREMENT
   );
-  return Math.round((BASE_SCORE + timeBonus) * streakMultiplier);
+  return Math.round((BASE_SCORE + speedBonus) * streakMultiplier);
 }
 
 /** XP earned from a completed session. */
@@ -76,9 +83,9 @@ export function buildSessionResult(
 }
 
 /**
- * Score needed for an 'S' grade, scaled by difficulty. Easier tiers allow more
- * time (and thus higher time bonuses), so they require a higher score for 'S' —
- * keeping 'S' a consistent marker of an excellent session at every level.
+ * Score needed for an 'S' grade, scaled by difficulty. Easier tiers have a more
+ * generous par time (and thus easier speed bonuses), so they require a higher
+ * score for 'S' — keeping 'S' a consistent marker of an excellent session.
  */
 const SCORE_FOR_S: Record<Difficulty, number> = {
   beginner: 1600,

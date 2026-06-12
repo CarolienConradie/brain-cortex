@@ -63,7 +63,7 @@ export const memoryEngine: ExerciseEngine = {
     return makeMemoryQuestion(difficulty);
   },
 
-  timeLimitMs(difficulty) {
+  parTimeMs(difficulty) {
     return TIME_LIMITS[difficulty];
   },
 

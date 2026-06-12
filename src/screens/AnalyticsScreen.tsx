@@ -25,6 +25,7 @@ import {
   getCategoryBreakdown,
   getWeekSummary,
   getDomainSessionStats,
+  getDomainSpeedTrends,
   DayStats,
 } from '../utils/analyticsHelpers';
 import { getCoachInsights, getDomainTrends, DomainTrend } from '../utils/insightsEngine';
@@ -98,6 +99,7 @@ export default function AnalyticsScreen() {
   const catStats   = useMemo(() => getCategoryBreakdown(workouts),        [workouts]);
   const weekSum    = useMemo(() => getWeekSummary(sessionHistory),        [sessionHistory]);
   const domainSessionStats = useMemo(() => getDomainSessionStats(sessionHistory), [sessionHistory]);
+  const speedTrends = useMemo(() => getDomainSpeedTrends(sessionHistory), [sessionHistory]);
 
   const accByDomain = useMemo(
     () => Object.fromEntries(domainSessionStats.map((s) => [s.domain, s.avgAccuracy])),
@@ -250,6 +252,35 @@ export default function AnalyticsScreen() {
                         : `${stat.sessions} session${stat.sessions !== 1 ? 's' : ''}${acc !== undefined ? ` · ${Math.round(acc * 100)}% avg accuracy` : ''}`) + trendSuffix}
                     </Text>
                   </View>
+                </View>
+              );
+            })}
+          </View>
+        </Card>
+      )}
+
+      {/* ── Speed trend ("am I getting faster?") ────────────────────────────── */}
+      {speedTrends.some((t) => t.enough) && (
+        <Card variant="elevated" style={styles.domainCard}>
+          <Text style={styles.sectionTitle}>⚡ Speed Trend</Text>
+          <Text style={styles.domainSubtitle}>Your recent answer speed vs your first sessions</Text>
+          <View style={styles.domainList}>
+            {speedTrends.filter((t) => t.enough).map((t) => {
+              const meta = DOMAIN_META[t.domain];
+              const faster = t.pctFaster >= 3;
+              const slower = t.pctFaster <= -3;
+              const deltaColor = faster ? Colors.success : slower ? Colors.error : Colors.textMuted;
+              const deltaLabel = faster
+                ? `▼ ${Math.round(t.pctFaster)}% faster`
+                : slower
+                ? `▲ ${Math.round(-t.pctFaster)}% slower`
+                : '≈ about the same';
+              return (
+                <View key={t.domain} style={styles.speedRow}>
+                  <Text style={styles.domainRowIcon}>{meta.icon}</Text>
+                  <Text style={styles.speedDomainLabel}>{meta.label}</Text>
+                  <Text style={styles.speedTime}>{(t.recentMs / 1000).toFixed(1)}s</Text>
+                  <Text style={[styles.speedDelta, { color: deltaColor }]}>{deltaLabel}</Text>
                 </View>
               );
             })}
@@ -699,6 +730,10 @@ const styles = StyleSheet.create({
   domainList: { gap: Spacing.md, marginTop: Spacing.md },
   domainRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   domainRowIcon: { fontSize: 22 },
+  speedRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  speedDomainLabel: { flex: 1, fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.text },
+  speedTime: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: Colors.textSecondary, minWidth: 44, textAlign: 'right' },
+  speedDelta: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, minWidth: 96, textAlign: 'right' },
   domainRowInfo: { flex: 1 },
   domainRowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 },
   domainRowLabel: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.text },

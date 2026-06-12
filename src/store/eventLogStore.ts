@@ -20,7 +20,7 @@ export interface QuestionLog {
   userAnswer: string | null;
   isCorrect: boolean;
   responseTimeMs: number;
-  timeLimitMs: number;
+  parTimeMs: number;
   difficulty: Difficulty;
   pointsEarned: number;
 }
@@ -91,7 +91,7 @@ export function buildSessionLog(
       userAnswer: q.userAnswerLabel,
       isCorrect: q.isCorrect,
       responseTimeMs: q.responseTimeMs,
-      timeLimitMs: q.timeLimitMs,
+      parTimeMs: q.parTimeMs,
       difficulty: q.difficulty,
       pointsEarned: q.pointsEarned,
     })),

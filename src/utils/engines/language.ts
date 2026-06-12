@@ -120,7 +120,7 @@ export const languageEngine: ExerciseEngine = {
     return makeWordQuestion(difficulty);
   },
 
-  timeLimitMs() {
+  parTimeMs() {
     return 12_000;
   },
 

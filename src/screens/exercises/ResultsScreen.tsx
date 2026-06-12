@@ -236,7 +236,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
                     <Text style={styles.breakdownAnswer} numberOfLines={1}>✓ {result.correctAnswerLabel}</Text>
                     {!result.isCorrect && (
                       <Text style={styles.breakdownWrong} numberOfLines={1}>
-                        {result.userAnswerLabel === null ? 'Timed out' : `You: ${result.userAnswerLabel}`}
+                        {result.userAnswerLabel === null ? 'No answer' : `You: ${result.userAnswerLabel}`}
                       </Text>
                     )}
                   </View>

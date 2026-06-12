@@ -64,7 +64,7 @@ export const equationFixEngine: ExerciseEngine = {
   },
   generate: (d, count) => Array.from({ length: count }, () => makeEquationFix(d)),
   generateOne: (d) => makeEquationFix(d),
-  timeLimitMs: (d) => TIME_LIMITS[d],
+  parTimeMs: (d) => TIME_LIMITS[d],
   isCorrect: (q, raw) => raw === String(q.payload?.answer),
   correctAnswerLabel: (q) => String(q.payload?.answer ?? ''),
   formatUserAnswer: (raw) => raw,

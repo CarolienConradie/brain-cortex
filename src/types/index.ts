@@ -99,14 +99,16 @@ export interface MultiplicationQuestion extends ExerciseQuestion {
 
 export interface QuestionResult {
   question: ExerciseQuestion;
-  /** Display string of the user's answer; null if they ran out of time. */
+  /** Display string of the user's answer; null if unanswered. */
   userAnswerLabel: string | null;
   /** Display string of the correct answer. */
   correctAnswerLabel: string;
   isCorrect: boolean;
+  /** True time taken to answer, in ms (there is no time limit). */
   responseTimeMs: number;
   pointsEarned: number;
-  timeLimitMs: number;
+  /** Reference "par" time used to scale speed points — not a limit. */
+  parTimeMs: number;
   /** The live (CAT) difficulty this question was generated at. */
   difficulty: Difficulty;
 }

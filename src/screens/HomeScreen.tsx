@@ -436,7 +436,7 @@ function PuzzleCard({
           userAnswer: engine.formatUserAnswer(choice),
           isCorrect,
           responseTimeMs: Date.now() - shownAtRef.current,
-          timeLimitMs: 0,
+          parTimeMs: 0,
           difficulty: 'hard',
           pointsEarned: isCorrect ? reward : 0,
         },

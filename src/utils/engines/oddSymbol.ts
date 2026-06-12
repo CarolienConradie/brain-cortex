@@ -53,7 +53,7 @@ export const oddSymbolEngine: ExerciseEngine = {
   },
   generate: (d, count) => Array.from({ length: count }, () => makeOddSymbol(d)),
   generateOne: (d) => makeOddSymbol(d),
-  timeLimitMs: (d) => TIME_LIMITS[d],
+  parTimeMs: (d) => TIME_LIMITS[d],
   isCorrect: (q, raw) => raw === String(q.payload?.answer),
   correctAnswerLabel: (q) => String(q.payload?.answer ?? ''),
   formatUserAnswer: (raw) => raw,

@@ -106,7 +106,7 @@ export const patternEngine: ExerciseEngine = {
     return makePatternQuestion(difficulty);
   },
 
-  timeLimitMs(difficulty) {
+  parTimeMs(difficulty) {
     return TIME_LIMITS[difficulty];
   },
 

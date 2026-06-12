@@ -177,7 +177,7 @@ function EngineCard({
               <Text style={styles.difficultyIcon}>{meta.icon}</Text>
               <Text style={[styles.difficultyBtnLabel, { color: meta.color }]}>{meta.label}</Text>
               <Text style={[styles.difficultyTime, { color: meta.color }]}>
-                {Math.round(engine.timeLimitMs(d) / 1000)}s
+                ⚡ ~{Math.round(engine.parTimeMs(d) / 1000)}s
               </Text>
             </TouchableOpacity>
           );
