@@ -1,42 +1,83 @@
 import { Difficulty, ExerciseQuestion } from '../../types';
 import { ExerciseEngine } from './types';
 
-const BANK: Record<Difficulty, { word: string; hint: string }[]> = {
+/**
+ * "Spot the correct spelling" — for each commonly-misspelled word we keep the
+ * correct spelling plus three plausible misspellings (real-world error
+ * patterns). The player picks the right one. Big bank + four lookalike options
+ * makes it varied and genuinely tricky.
+ */
+interface SpellEntry {
+  correct: string;
+  hint: string;
+  wrong: [string, string, string];
+}
+
+export const BANK: Record<Difficulty, SpellEntry[]> = {
   beginner: [
-    { word: 'CAT', hint: 'a furry pet' },
-    { word: 'SUN', hint: 'it lights the day' },
-    { word: 'DOG', hint: "man's best friend" },
-    { word: 'HAT', hint: 'you wear it on your head' },
-    { word: 'CUP', hint: 'you drink from it' },
-    { word: 'BED', hint: 'you sleep in it' },
+    { correct: 'friend', hint: 'someone you like', wrong: ['freind', 'frend', 'friende'] },
+    { correct: 'because', hint: 'for the reason that', wrong: ['becuase', 'becouse', 'becasue'] },
+    { correct: 'beautiful', hint: 'very pretty', wrong: ['beutiful', 'beatiful', 'beautifull'] },
+    { correct: 'tomorrow', hint: 'the day after today', wrong: ['tomorow', 'tommorow', 'tomorro'] },
+    { correct: 'different', hint: 'not the same', wrong: ['diffrent', 'diferent', 'differant'] },
+    { correct: 'favorite', hint: 'the one you like best', wrong: ['favrite', 'faverite', 'favorate'] },
+    { correct: 'finally', hint: 'at last', wrong: ['finaly', 'finnally', 'fianlly'] },
+    { correct: 'little', hint: 'small', wrong: ['littel', 'litle', 'litel'] },
+    { correct: 'family', hint: 'your relatives', wrong: ['familey', 'famly', 'famaly'] },
+    { correct: 'animal', hint: 'a living creature', wrong: ['aniaml', 'anmal', 'animel'] },
+    { correct: 'morning', hint: 'start of the day', wrong: ['mornning', 'moarning', 'mornin'] },
+    { correct: 'happened', hint: 'took place', wrong: ['happend', 'hapened', 'happenned'] },
+    { correct: 'pretty', hint: 'nice to look at', wrong: ['pritty', 'prety', 'prettey'] },
   ],
   easy: [
-    { word: 'BIRD', hint: 'it can fly' },
-    { word: 'FISH', hint: 'it swims' },
-    { word: 'TREE', hint: 'it has leaves' },
-    { word: 'STAR', hint: 'it shines at night' },
-    { word: 'BOOK', hint: 'you read it' },
-    { word: 'RAIN', hint: 'it falls from clouds' },
+    { correct: 'believe', hint: 'to think it is true', wrong: ['beleive', 'belive', 'beleeve'] },
+    { correct: 'receive', hint: 'to get something', wrong: ['recieve', 'receeve', 'receve'] },
+    { correct: 'weird', hint: 'strange', wrong: ['wierd', 'weild', 'waird'] },
+    { correct: 'separate', hint: 'to split apart', wrong: ['seperate', 'seperete', 'sepparate'] },
+    { correct: 'definitely', hint: 'for certain', wrong: ['definately', 'definatly', 'defenitely'] },
+    { correct: 'necessary', hint: 'needed', wrong: ['neccessary', 'necesary', 'neccesary'] },
+    { correct: 'surprise', hint: 'an unexpected event', wrong: ['suprise', 'surprize', 'suprize'] },
+    { correct: 'address', hint: 'where you live', wrong: ['adress', 'addres', 'adddress'] },
+    { correct: 'calendar', hint: 'shows the months', wrong: ['calender', 'calandar', 'calenddar'] },
+    { correct: 'restaurant', hint: 'where you eat out', wrong: ['restaraunt', 'restarant', 'resturant'] },
+    { correct: 'february', hint: 'the second month', wrong: ['febuary', 'febraury', 'feburary'] },
+    { correct: 'beginning', hint: 'the start', wrong: ['begining', 'beggining', 'beginnning'] },
+    { correct: 'wednesday', hint: 'a day of the week', wrong: ['wendsday', 'wednsday', 'wednessday'] },
   ],
   medium: [
-    { word: 'PLANET', hint: 'Earth is one' },
-    { word: 'GARDEN', hint: 'where flowers grow' },
-    { word: 'ORANGE', hint: 'a citrus fruit' },
-    { word: 'WINDOW', hint: 'you look through it' },
-    { word: 'PENCIL', hint: 'you write with it' },
-    { word: 'BRIDGE', hint: 'it crosses a river' },
+    { correct: 'embarrass', hint: 'to make ashamed', wrong: ['embarass', 'embaras', 'embarras'] },
+    { correct: 'occurred', hint: 'happened', wrong: ['occured', 'ocurred', 'occurrd'] },
+    { correct: 'recommend', hint: 'to suggest', wrong: ['recomend', 'reccommend', 'recommmend'] },
+    { correct: 'accommodate', hint: 'to make room for', wrong: ['accomodate', 'acommodate', 'accommadate'] },
+    { correct: 'privilege', hint: 'a special right', wrong: ['priviledge', 'privelege', 'privilage'] },
+    { correct: 'conscience', hint: 'sense of right and wrong', wrong: ['concience', 'conscence', 'consience'] },
+    { correct: 'maintenance', hint: 'upkeep', wrong: ['maintainance', 'maintenence', 'maintnance'] },
+    { correct: 'existence', hint: 'the state of being', wrong: ['existance', 'exsistence', 'existense'] },
+    { correct: 'rhythm', hint: 'a musical beat', wrong: ['rythm', 'rhythym', 'rhytm'] },
+    { correct: 'guarantee', hint: 'a firm promise', wrong: ['garantee', 'guarentee', 'guaruntee'] },
+    { correct: 'grammar', hint: 'rules of language', wrong: ['grammer', 'gramar', 'grammor'] },
+    { correct: 'noticeable', hint: 'easy to see', wrong: ['noticable', 'noticeble', 'noticibale'] },
+    { correct: 'argument', hint: 'a disagreement', wrong: ['arguement', 'arguemnt', 'argumant'] },
   ],
   hard: [
-    { word: 'JOURNEY', hint: 'a long trip' },
-    { word: 'LIBRARY', hint: 'where books live' },
-    { word: 'DIAMOND', hint: 'a precious gem' },
-    { word: 'VOLCANO', hint: 'it erupts lava' },
-    { word: 'HARMONY', hint: 'musical agreement' },
-    { word: 'GRAVITY', hint: 'it pulls things down' },
+    { correct: 'bureaucracy', hint: 'rule by officials / red tape', wrong: ['beaurocracy', 'bureacracy', 'buraucracy'] },
+    { correct: 'conscientious', hint: 'careful and thorough', wrong: ['consciencious', 'conscientous', 'consientious'] },
+    { correct: 'millennium', hint: 'a thousand years', wrong: ['millenium', 'milennium', 'millennum'] },
+    { correct: 'entrepreneur', hint: 'a business founder', wrong: ['entrepeneur', 'entreprenuer', 'enterpreneur'] },
+    { correct: 'liaison', hint: 'a link between groups', wrong: ['liason', 'liaision', 'liasion'] },
+    { correct: 'questionnaire', hint: 'a set of survey questions', wrong: ['questionaire', 'questionniare', 'questonnaire'] },
+    { correct: 'silhouette', hint: 'a dark outline', wrong: ['silouette', 'sillhouette', 'silhoette'] },
+    { correct: 'fluorescent', hint: 'glowing light', wrong: ['flourescent', 'fluorescant', 'florescent'] },
+    { correct: 'minuscule', hint: 'extremely small', wrong: ['miniscule', 'minuscle', 'minescule'] },
+    { correct: 'camaraderie', hint: 'friendship and trust', wrong: ['comraderie', 'camraderie', 'camaradery'] },
+    { correct: 'sergeant', hint: 'a military rank', wrong: ['sargeant', 'sergent', 'sargent'] },
+    { correct: 'handkerchief', hint: 'a small cloth', wrong: ['hankerchief', 'handkercheif', 'handkerchif'] },
+    { correct: 'pharaoh', hint: 'an ancient Egyptian king', wrong: ['pharoah', 'faraoh', 'pharao'] },
+    { correct: 'pronunciation', hint: 'how a word is said', wrong: ['pronounciation', 'pronunciaton', 'prononciation'] },
   ],
 };
 
-const TIME_LIMITS: Record<Difficulty, number> = { beginner: 18_000, easy: 20_000, medium: 24_000, hard: 28_000 };
+const PAR_TIMES: Record<Difficulty, number> = { beginner: 12_000, easy: 11_000, medium: 10_000, hard: 9_000 };
 
 function shuffle<T>(arr: T[]): T[] {
   const r = [...arr];
@@ -48,39 +89,36 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 function makeSpelling(difficulty: Difficulty): ExerciseQuestion {
-  const entry = BANK[difficulty][Math.floor(Math.random() * BANK[difficulty].length)];
-  const sequence = entry.word.split('');
-  let tiles = shuffle(sequence);
-  // Avoid handing them the word already in order.
-  if (sequence.length > 2 && tiles.join('') === sequence.join('')) tiles = shuffle(sequence);
+  const list = BANK[difficulty];
+  const entry = list[Math.floor(Math.random() * list.length)];
   return {
     id: `spell_${Date.now()}_${Math.floor(Math.random() * 100000)}`,
-    prompt: `Spell it: ${entry.hint}`,
-    displayText: `Spell it: ${entry.hint}`,
-    choices: tiles,
-    payload: { sequence },
+    prompt: 'Pick the correct spelling',
+    displayText: entry.hint,
+    choices: shuffle([entry.correct, ...entry.wrong]),
+    payload: { answer: entry.correct },
   };
 }
 
 /**
- * Spelling — language: spell the word from a hint by tapping scrambled letters.
- * No `studyDurationMs` → the game screen skips the study phase (so the answer
- * is never shown), going straight to the tap-the-tiles recall.
+ * Spelling — language: spot the correctly spelled word among three plausible
+ * misspellings. A recognition task (multiple-choice), so the game screen shows
+ * the four lookalike options directly.
  */
 export const spellingEngine: ExerciseEngine = {
   meta: {
     type: 'spelling',
-    title: 'Spelling Bee',
-    description: 'Tap the scrambled letters to spell the word from the hint.',
+    title: 'Spelling',
+    description: 'Spot the correctly spelled word among the lookalikes.',
     icon: '🐝',
     domain: 'language',
     category: 'learning',
-    interaction: 'sequence-recall',
+    interaction: 'multiple-choice',
   },
   generate: (d, count) => Array.from({ length: count }, () => makeSpelling(d)),
   generateOne: (d) => makeSpelling(d),
-  parTimeMs: (d) => TIME_LIMITS[d],
-  isCorrect: (q, raw) => raw === ((q.payload?.sequence as string[]) ?? []).join(','),
-  correctAnswerLabel: (q) => ((q.payload?.sequence as string[]) ?? []).join(''),
-  formatUserAnswer: (raw) => raw.split(',').join(''),
+  parTimeMs: (d) => PAR_TIMES[d],
+  isCorrect: (q, raw) => raw === String(q.payload?.answer ?? ''),
+  correctAnswerLabel: (q) => String(q.payload?.answer ?? ''),
+  formatUserAnswer: (raw) => raw,
 };
