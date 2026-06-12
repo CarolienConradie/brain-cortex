@@ -62,7 +62,7 @@ export const oddOneOutEngine: ExerciseEngine = {
   },
   generate: (d, count) => Array.from({ length: count }, () => makeOddOneOut(d)),
   generateOne: (d) => makeOddOneOut(d),
-  timeLimitMs: (d) => TIME_LIMITS[d],
+  parTimeMs: (d) => TIME_LIMITS[d],
   isCorrect: (q, raw) => raw === String(q.payload?.answer),
   correctAnswerLabel: (q) => String(q.payload?.answer ?? ''),
   formatUserAnswer: (raw) => raw,

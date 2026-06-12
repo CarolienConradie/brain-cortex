@@ -1,5 +1,5 @@
 import { Difficulty, ExerciseQuestion } from '../../types';
-import { TIME_LIMITS_MS } from '../scoringEngine';
+import { PAR_TIMES_MS } from '../scoringEngine';
 import { ExerciseEngine } from './types';
 
 const RANGES: Record<Difficulty, [number, number]> = {
@@ -35,7 +35,7 @@ export const additionEngine: ExerciseEngine = {
   },
   generate: (d, count) => Array.from({ length: count }, () => makeAddition(d)),
   generateOne: (d) => makeAddition(d),
-  timeLimitMs: (d) => TIME_LIMITS_MS[d],
+  parTimeMs: (d) => PAR_TIMES_MS[d],
   isCorrect: (q, raw) => {
     const p = parseInt(raw, 10);
     return !isNaN(p) && p === Number(q.payload?.answer);

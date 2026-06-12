@@ -79,7 +79,7 @@ export const spellingEngine: ExerciseEngine = {
   },
   generate: (d, count) => Array.from({ length: count }, () => makeSpelling(d)),
   generateOne: (d) => makeSpelling(d),
-  timeLimitMs: (d) => TIME_LIMITS[d],
+  parTimeMs: (d) => TIME_LIMITS[d],
   isCorrect: (q, raw) => raw === ((q.payload?.sequence as string[]) ?? []).join(','),
   correctAnswerLabel: (q) => ((q.payload?.sequence as string[]) ?? []).join(''),
   formatUserAnswer: (raw) => raw.split(',').join(''),

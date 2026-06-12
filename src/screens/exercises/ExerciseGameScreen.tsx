@@ -35,6 +35,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ExerciseGame'>;
 const TOTAL_QUESTIONS = 10;
 const FEEDBACK_MS = 900;
 const COUNTDOWN_START = 3;
+const RESPONSE_TIME_CAP_MS = 60_000; // data hygiene: ignore "walked away" outliers
 
 const DIFF_ORDER: Difficulty[] = ['beginner', 'easy', 'medium', 'hard'];
 const DIFF_COLOR: Record<Difficulty, string> = {
@@ -43,6 +44,31 @@ const DIFF_COLOR: Record<Difficulty, string> = {
   medium: Colors.warning,
   hard: Colors.error,
 };
+
+/**
+ * A subtle count-up stopwatch shown during a question. There is no limit and no
+ * failure state — it just reflects how long you're taking, reinforcing the goal
+ * of getting faster. Self-updates on its own interval so the parent screen does
+ * not re-render every tick.
+ */
+function Stopwatch({
+  getElapsed,
+  running,
+  resetKey,
+}: {
+  getElapsed: () => number;
+  running: boolean;
+  resetKey: number;
+}) {
+  const [ms, setMs] = useState(0);
+  useEffect(() => {
+    if (!running) return;
+    setMs(0);
+    const id = setInterval(() => setMs(getElapsed()), 100);
+    return () => clearInterval(id);
+  }, [running, resetKey, getElapsed]);
+  return <Text style={styles.stopwatch}>⏱ {(ms / 1000).toFixed(1)}s</Text>;
+}
 
 export default function ExerciseGameScreen({ navigation, route }: Props) {
   const { difficulty, exerciseType, workoutDate, workoutExerciseId, source } = route.params;
@@ -55,7 +81,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   // ─── Engine ──────────────────────────────────────────────────────────────────
   const engine = useMemo(() => getEngine(exerciseType), [exerciseType]);
   const interaction = engine.meta.interaction;
-  const startTimeLimit = useMemo(() => engine.timeLimitMs(difficulty), [engine, difficulty]);
+  const startParTime = useMemo(() => engine.parTimeMs(difficulty), [engine, difficulty]);
 
   // ─── Game state ─────────────────────────────────────────────────────────────
   const [phase, setPhase] = useState<GamePhase>('loading');
@@ -83,12 +109,10 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const liveDiffRef = useRef<Difficulty>(difficulty);
   const recentRef = useRef<boolean[]>([]);                 // correctness since last difficulty change
   const currentQuestionRef = useRef<ExerciseQuestion | null>(null);
-  const currentTimeLimitRef = useRef<number>(startTimeLimit);
+  const currentParTimeRef = useRef<number>(startParTime);
   const lastKeyRef = useRef<string>('');                   // avoids back-to-back duplicate questions
 
   // ─── Animations ─────────────────────────────────────────────────────────────
-  const timerBarAnim = useRef(new Animated.Value(1)).current;
-  const timerAnimRef = useRef<Animated.CompositeAnimation | null>(null);
   const studyBarAnim = useRef(new Animated.Value(1)).current;
   const studyAnimRef = useRef<Animated.CompositeAnimation | null>(null);
   const countdownScale = useRef(new Animated.Value(0.4)).current;
@@ -101,7 +125,6 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     isMounted.current = true;
     return () => {
       isMounted.current = false;
-      timerAnimRef.current?.stop();
       studyAnimRef.current?.stop();
       if (studyTimeoutRef.current) clearTimeout(studyTimeoutRef.current);
       if (flashTimeoutRef.current) clearTimeout(flashTimeoutRef.current);
@@ -162,7 +185,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     }
     lastKeyRef.current = keyOf(q);
     currentQuestionRef.current = q;
-    currentTimeLimitRef.current = engine.timeLimitMs(diff);
+    currentParTimeRef.current = engine.parTimeMs(diff);
 
     setCurrentQuestion(q);
     setLiveDifficulty(diff);
@@ -189,7 +212,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     }, studyMs);
   }, []);
 
-  const beginRecall = useCallback((index: number) => {
+  const beginRecall = useCallback((_index: number) => {
     if (!isMounted.current) return;
     setPhase('question');
     timer.startQuestion();
@@ -201,26 +224,10 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       Animated.timing(questionOpacity, { toValue: 1, duration: 200, useNativeDriver: true }),
     ]).start();
 
-    timerBarAnim.setValue(1);
-    const anim = Animated.timing(timerBarAnim, {
-      toValue: 0,
-      duration: currentTimeLimitRef.current,
-      useNativeDriver: false,
-    });
-    timerAnimRef.current = anim;
-    anim.start(({ finished }) => {
-      if (finished && isMounted.current) handleTimeout(index);
-    });
-
     if (interaction === 'numeric-input') {
       setTimeout(() => inputRef.current?.focus(), 150);
     }
   }, [interaction]);
-
-  const handleTimeout = useCallback((index: number) => {
-    if (!isMounted.current) return;
-    commitAnswer(index, null);
-  }, []);
 
   // ─── Answer handlers ──────────────────────────────────────────────────────────
   const handleSubmit = useCallback(() => {
@@ -251,13 +258,12 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
 
   // ─── Commit an answer ────────────────────────────────────────────────────────
   const commitAnswer = useCallback((index: number, rawAnswer: string | null) => {
-    timerAnimRef.current?.stop();
-    timerAnimRef.current = null;
-
     const question = currentQuestionRef.current;
     if (!question) return;
-    const timeLimitMs = currentTimeLimitRef.current;
-    const responseTime = timer.getQuestionElapsed();
+    const parTimeMs = currentParTimeRef.current;
+    // No time limit — record the true time taken (capped only to keep an
+    // accidental "walked away" answer from skewing the speed data).
+    const responseTime = Math.min(timer.getQuestionElapsed(), RESPONSE_TIME_CAP_MS);
     const isCorrect = rawAnswer !== null && engine.isCorrect(question, rawAnswer);
 
     const newStreak = isCorrect ? streakRef.current + 1 : 0;
@@ -267,16 +273,16 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       setLastIsCorrect(isCorrect);
     }
 
-    const points = scoreQuestion(isCorrect, responseTime, timeLimitMs, newStreak);
+    const points = scoreQuestion(isCorrect, responseTime, parTimeMs, newStreak);
 
     const result: QuestionResult = {
       question,
       userAnswerLabel: rawAnswer === null ? null : engine.formatUserAnswer(rawAnswer),
       correctAnswerLabel: engine.correctAnswerLabel(question),
       isCorrect,
-      responseTimeMs: Math.min(responseTime, timeLimitMs),
+      responseTimeMs: responseTime,
       pointsEarned: points,
-      timeLimitMs,
+      parTimeMs,
       difficulty: liveDiffRef.current, // CAT difficulty for this question (before any step)
     };
 
@@ -351,7 +357,6 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
         text: 'Quit',
         style: 'destructive',
         onPress: () => {
-          timerAnimRef.current?.stop();
           studyAnimRef.current?.stop();
           if (studyTimeoutRef.current) clearTimeout(studyTimeoutRef.current);
           navigation.goBack();
@@ -365,11 +370,6 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const sequence = (question?.payload?.sequence as string[] | undefined) ?? [];
   const tiles = question?.choices ?? [];
   const difficultyColor = DIFF_COLOR[liveDifficulty];
-  const timerBarColor = timerBarAnim.interpolate({
-    inputRange: [0, 0.3, 1],
-    outputRange: [Colors.error, Colors.warning, Colors.success],
-  });
-  const timerBarWidth = timerBarAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
   const studyBarWidth = studyBarAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
 
   const defaultPrompt =
@@ -446,17 +446,14 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
           </View>
         </View>
 
-        {/* Timer / study bar */}
-        <View style={styles.timerTrack}>
-          <Animated.View
-            style={[
-              styles.timerFill,
-              isStudy
-                ? { width: studyBarWidth, backgroundColor: Colors.accent }
-                : { width: timerBarWidth, backgroundColor: timerBarColor },
-            ]}
-          />
-        </View>
+        {/* Study countdown bar — only while memorising a sequence */}
+        {isStudy && (
+          <View style={styles.timerTrack}>
+            <Animated.View
+              style={[styles.timerFill, { width: studyBarWidth, backgroundColor: Colors.accent }]}
+            />
+          </View>
+        )}
 
         {/* Adaptive difficulty flash */}
         {difficultyFlash && (
@@ -510,6 +507,12 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
                   </Text>
                 </View>
               </View>
+
+              <Stopwatch
+                getElapsed={timer.getQuestionElapsed}
+                running={phase === 'question'}
+                resetKey={currentIndex}
+              />
 
               <Text style={styles.prompt}>{promptText}</Text>
 
@@ -683,6 +686,12 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.bold,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
+  },
+  stopwatch: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.semibold,
+    color: Colors.textMuted,
+    marginBottom: Spacing.xs,
   },
   prompt: { fontSize: FontSize.lg, color: Colors.textSecondary, fontWeight: FontWeight.medium },
   questionText: {

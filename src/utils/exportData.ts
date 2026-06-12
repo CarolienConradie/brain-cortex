@@ -32,7 +32,7 @@ const QUESTION_COLUMNS = [
   'user_answer',
   'is_correct',
   'response_time_ms',
-  'time_limit_ms',
+  'par_time_ms',
   'points_earned',
 ] as const;
 
@@ -66,7 +66,7 @@ export function toQuestionsCsv(sessions: SessionLog[]): string {
           q.userAnswer,
           q.isCorrect ? 1 : 0,
           q.responseTimeMs,
-          q.timeLimitMs,
+          q.parTimeMs,
           q.pointsEarned,
         ].map(csvCell).join(',')
       );

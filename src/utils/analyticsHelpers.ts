@@ -190,3 +190,46 @@ export function getDomainSessionStats(history: SessionRecord[]): DomainSessionSt
   }));
 }
 
+// ─── Per-domain speed trend ("am I getting faster?") ──────────────────────────
+
+export interface DomainSpeedTrend {
+  domain: CognitiveDomain;
+  baselineMs: number;   // avg response time over your first sessions in this domain
+  recentMs: number;     // avg response time over your most recent sessions
+  pctFaster: number;    // positive = faster than baseline, negative = slower
+  enough: boolean;      // true once there's enough data to judge a trend
+}
+
+const SPEED_TREND_WINDOW = 3;     // sessions averaged at each end
+const SPEED_TREND_MIN = 5;        // minimum sessions in a domain before judging
+
+/**
+ * Compares your most recent sessions against your earliest ones, per domain, to
+ * answer "am I getting faster?". Uses session avg response time; the two windows
+ * never overlap (we require >= SPEED_TREND_MIN sessions). Ordered fastest-
+ * improving first; domains without enough data come last.
+ */
+export function getDomainSpeedTrends(history: SessionRecord[]): DomainSpeedTrend[] {
+  const groups: Partial<Record<CognitiveDomain, SessionRecord[]>> = {};
+  history.forEach((r) => {
+    (groups[r.domain] ??= []).push(r);
+  });
+  const avg = (arr: number[]) => (arr.length > 0 ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
+
+  return (Object.entries(groups) as [CognitiveDomain, SessionRecord[]][])
+    .map(([domain, recs]) => {
+      const sorted = [...recs].sort((a, b) => (a.completedAt < b.completedAt ? -1 : 1));
+      const enough = sorted.length >= SPEED_TREND_MIN;
+      const baseline = sorted.slice(0, SPEED_TREND_WINDOW);
+      const recent = sorted.slice(-SPEED_TREND_WINDOW);
+      const baselineMs = Math.round(avg(baseline.map((r) => r.avgResponseTimeMs)));
+      const recentMs = Math.round(avg(recent.map((r) => r.avgResponseTimeMs)));
+      const pctFaster = baselineMs > 0 ? ((baselineMs - recentMs) / baselineMs) * 100 : 0;
+      return { domain, baselineMs, recentMs, pctFaster, enough };
+    })
+    .sort((a, b) => {
+      if (a.enough !== b.enough) return a.enough ? -1 : 1;
+      return b.pctFaster - a.pctFaster;
+    });
+}
+

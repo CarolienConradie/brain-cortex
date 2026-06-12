@@ -1,6 +1,6 @@
 import { MultiplicationQuestion } from '../../types';
 import { generateQuestions } from '../questionGenerator';
-import { TIME_LIMITS_MS } from '../scoringEngine';
+import { PAR_TIMES_MS } from '../scoringEngine';
 import { ExerciseEngine } from './types';
 
 /**
@@ -26,8 +26,8 @@ export const multiplicationEngine: ExerciseEngine = {
     return generateQuestions('multiplication', difficulty, 1)[0];
   },
 
-  timeLimitMs(difficulty) {
-    return TIME_LIMITS_MS[difficulty];
+  parTimeMs(difficulty) {
+    return PAR_TIMES_MS[difficulty];
   },
 
   isCorrect(question, rawAnswer) {

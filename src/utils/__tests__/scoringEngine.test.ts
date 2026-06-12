@@ -3,7 +3,7 @@ import {
   calculateXP,
   buildSessionResult,
   gradeSession,
-  TIME_LIMITS_MS,
+  PAR_TIMES_MS,
 } from '../scoringEngine';
 import type { QuestionResult } from '../../types';
 
@@ -12,8 +12,8 @@ describe('scoreQuestion', () => {
     expect(scoreQuestion(false, 1000, 10000, 5)).toBe(0);
   });
 
-  it('awards base + full time bonus for an instant correct answer', () => {
-    expect(scoreQuestion(true, 0, 10000, 0)).toBe(160); // 100 base + 60 bonus, ×1
+  it('awards base + full speed bonus for an instant correct answer', () => {
+    expect(scoreQuestion(true, 0, 10000, 0)).toBe(180); // 100 base + 80 speed bonus, ×1
   });
 
   it('rewards faster answers with more points', () => {
@@ -21,11 +21,11 @@ describe('scoreQuestion', () => {
   });
 
   it('applies the streak multiplier, capped at 2×', () => {
-    expect(scoreQuestion(true, 0, 10000, 30)).toBe(320); // 160 × 2.0 (capped)
+    expect(scoreQuestion(true, 0, 10000, 30)).toBe(360); // 180 × 2.0 (capped)
   });
 
-  it('clamps the time bonus to zero when over the limit', () => {
-    expect(scoreQuestion(true, 20000, 10000, 0)).toBe(100); // base only
+  it('still awards the full base (no penalty) for a correct answer slower than par', () => {
+    expect(scoreQuestion(true, 20000, 10000, 0)).toBe(100); // base only, no speed bonus
   });
 });
 
@@ -71,7 +71,7 @@ describe('buildSessionResult', () => {
     isCorrect,
     responseTimeMs,
     pointsEarned,
-    timeLimitMs: 10000,
+    parTimeMs: 10000,
     difficulty: 'medium',
   });
 
@@ -98,10 +98,10 @@ describe('buildSessionResult', () => {
   });
 });
 
-describe('TIME_LIMITS_MS', () => {
-  it('gives more time at easier difficulties', () => {
-    expect(TIME_LIMITS_MS.beginner).toBeGreaterThan(TIME_LIMITS_MS.easy);
-    expect(TIME_LIMITS_MS.easy).toBeGreaterThan(TIME_LIMITS_MS.medium);
-    expect(TIME_LIMITS_MS.medium).toBeGreaterThan(TIME_LIMITS_MS.hard);
+describe('PAR_TIMES_MS', () => {
+  it('gives a more generous par time at easier difficulties', () => {
+    expect(PAR_TIMES_MS.beginner).toBeGreaterThan(PAR_TIMES_MS.easy);
+    expect(PAR_TIMES_MS.easy).toBeGreaterThan(PAR_TIMES_MS.medium);
+    expect(PAR_TIMES_MS.medium).toBeGreaterThan(PAR_TIMES_MS.hard);
   });
 });

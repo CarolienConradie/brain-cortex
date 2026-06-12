@@ -15,7 +15,7 @@ The CSV is **one row per question** with its session context — tidy for pandas
 | `source` | `workout` / `train` / `coach` / `baseline` (calibration) / `puzzle` (daily puzzle) |
 | `domain`, `exercise_type`, `interaction` | what was trained |
 | `start_difficulty`, `q_difficulty` | chosen tier, and the live (CAT) tier per question |
-| `is_correct`, `response_time_ms`, `time_limit_ms`, `points_earned` | per-answer outcome |
+| `is_correct`, `response_time_ms`, `par_time_ms`, `points_earned` | per-answer outcome. `response_time_ms` is the true time taken (no limit); `par_time_ms` is the reference time used to scale speed points (0 for untimed baseline/puzzle) |
 | `session_accuracy`, `session_score` | session-level summaries |
 
 ## 2. Run the analysis

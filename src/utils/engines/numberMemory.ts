@@ -41,7 +41,7 @@ export const numberMemoryEngine: ExerciseEngine = {
   },
   generate: (d, count) => Array.from({ length: count }, () => makeNumberMemory(d)),
   generateOne: (d) => makeNumberMemory(d),
-  timeLimitMs: (d) => TIME_LIMITS[d],
+  parTimeMs: (d) => TIME_LIMITS[d],
   studyDurationMs: (d) => STUDY_MS[d],
   isCorrect: (q, raw) => raw === ((q.payload?.sequence as string[]) ?? []).join(','),
   correctAnswerLabel: (q) => ((q.payload?.sequence as string[]) ?? []).join(' '),

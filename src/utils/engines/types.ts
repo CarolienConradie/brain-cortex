@@ -33,8 +33,8 @@ export interface ExerciseEngine {
   /** Generate a single question at the given difficulty (for adaptive sessions). */
   generateOne(difficulty: Difficulty): ExerciseQuestion;
 
-  /** Per-question time limit in milliseconds. */
-  timeLimitMs(difficulty: Difficulty): number;
+  /** Per-question "par" time in ms — the reference for scaling speed points (not a limit). */
+  parTimeMs(difficulty: Difficulty): number;
 
   /** Whether the user's raw answer string is correct for this question. */
   isCorrect(question: ExerciseQuestion, rawAnswer: string): boolean;

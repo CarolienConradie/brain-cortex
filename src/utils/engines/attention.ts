@@ -76,7 +76,7 @@ export const attentionEngine: ExerciseEngine = {
     return makeAttentionQuestion(difficulty);
   },
 
-  timeLimitMs(difficulty) {
+  parTimeMs(difficulty) {
     return TIME_LIMITS[difficulty];
   },
 

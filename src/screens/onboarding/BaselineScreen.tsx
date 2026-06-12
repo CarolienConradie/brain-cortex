@@ -123,7 +123,7 @@ export default function BaselineScreen() {
         userAnswer: current.engine.formatUserAnswer(rawAnswer),
         isCorrect,
         responseTimeMs: Date.now() - questionStartRef.current,
-        timeLimitMs: 0, // calibration is untimed
+        parTimeMs: 0, // calibration is untimed
         difficulty: 'beginner',
         pointsEarned: 0,
       },

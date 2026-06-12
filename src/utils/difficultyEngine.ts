@@ -1,6 +1,6 @@
 import type { SessionRecord } from '../store/progressStore';
 import { Difficulty } from '../types';
-import { TIME_LIMITS_MS } from './scoringEngine';
+import { PAR_TIMES_MS } from './scoringEngine';
 
 // ─── Configuration ────────────────────────────────────────────────────────────
 
@@ -9,7 +9,7 @@ const MIN_SESSIONS  = 3;     // minimum sessions before a promotion can trigger
 
 // Promotion thresholds (current → harder)
 const PROMOTE_ACCURACY   = 0.85;  // 85% correct
-const PROMOTE_SPEED      = 0.35;  // answered with 35%+ of time remaining
+const PROMOTE_SPEED      = 0.35;  // answered 35%+ faster than par time
 const PROMOTE_THRESHOLD  = 0.72;  // weighted readiness score needed
 
 // Demotion thresholds (current → easier)
@@ -23,7 +23,7 @@ export interface PerformanceMetrics {
   sessionCount: number;      // sessions at current difficulty in the window
   totalSessions: number;     // all sessions analysed
   avgAccuracy: number;       // 0–1
-  avgSpeedRatio: number;     // 0–1 (fraction of time limit remaining)
+  avgSpeedRatio: number;     // 0–1 (how far under par time, 1 = instant)
   consistency: number;       // 0–1 (1 = perfectly consistent)
   accuracyTrend: number;     // −1 to +1 (positive = improving)
 }
@@ -42,8 +42,8 @@ export interface DifficultyAssessment {
 // ─── Private helpers ──────────────────────────────────────────────────────────
 
 function speedRatioFor(avgResponseMs: number, difficulty: Difficulty): number {
-  const limit = TIME_LIMITS_MS[difficulty];
-  return Math.max(0, Math.min(1, 1 - avgResponseMs / limit));
+  const par = PAR_TIMES_MS[difficulty];
+  return Math.max(0, Math.min(1, 1 - avgResponseMs / par));
 }
 
 function coefficientOfVariation(values: number[]): number {
