@@ -133,14 +133,6 @@ export function planWorkout(params: PlanParams): AssignedExercise[] {
   });
 }
 
-/** A variable (but per-day deterministic) bonus XP reward — 25–100, in steps of 5. */
-export function dailyBonusXp(dateStr: string): number {
-  // Multiplicative hash spreads near-identical consecutive-day seeds far apart.
-  const rng = seededRng((dateToSeed(dateStr) * 2654435761) >>> 0);
-  rng(); // advance once to decorrelate
-  return 25 + Math.round((rng() * 75) / 5) * 5;
-}
-
 export function getTodayDateStr(): string {
   const d = new Date();
   const yyyy = d.getFullYear();

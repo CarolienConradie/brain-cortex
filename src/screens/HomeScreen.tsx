@@ -24,7 +24,7 @@ import {
 } from '../constants/theme';
 import Card from '../components/Card';
 import ProgressBar from '../components/ProgressBar';
-import { getCategoryColor, dailyBonusXp, getTodayDateStr } from '../utils/workoutScheduler';
+import { getCategoryColor, getTodayDateStr } from '../utils/workoutScheduler';
 import { getEngineForDomain, getEngine } from '../utils/engines';
 import { getPrimaryFocus } from '../utils/insightsEngine';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
@@ -40,7 +40,7 @@ export default function HomeScreen() {
   const user = useAuthStore((s) => s.user);
   const getTodaysWorkout = useWorkoutStore((s) => s.getTodaysWorkout);
   const ensureDailyPuzzle = useWorkoutStore((s) => s.ensureDailyPuzzle);
-  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, baselineScores, sessionHistory, bonusClaimedDate, claimDailyBonus, puzzleSolvedDate, solveDailyPuzzle, checkAndUpdateStreak } =
+  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, baselineScores, sessionHistory, puzzleSolvedDate, solveDailyPuzzle, checkAndUpdateStreak } =
     useProgressStore();
 
   useEffect(() => {
@@ -78,8 +78,6 @@ export default function HomeScreen() {
   const levelProgress = getLevelProgress(xp);
 
   const todayKey = getTodayDateStr();
-  const bonusReward = dailyBonusXp(todayKey);
-  const bonusClaimedToday = bonusClaimedDate === todayKey;
 
   const PUZZLE_REWARD = 40;
   const puzzle = ensureDailyPuzzle();
@@ -177,15 +175,6 @@ export default function HomeScreen() {
             const next = workout.exercises.find((e) => !e.completed);
             if (next) handleStartExercise(next);
           }}
-        />
-      )}
-
-      {/* Variable-reward bonus (revealed on workout completion) */}
-      {allDone && (
-        <BonusCard
-          claimed={bonusClaimedToday}
-          reward={bonusReward}
-          onClaim={() => claimDailyBonus(bonusReward)}
         />
       )}
 
@@ -408,25 +397,6 @@ function StatCard({
   );
 }
 
-function BonusCard({ claimed, reward, onClaim }: { claimed: boolean; reward: number; onClaim: () => void }) {
-  return (
-    <View style={styles.bonusCard}>
-      <Text style={styles.bonusEmoji}>🎁</Text>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.bonusTitle}>{claimed ? 'Bonus claimed!' : 'Mystery bonus unlocked'}</Text>
-        <Text style={styles.bonusBody}>
-          {claimed ? `+${reward} XP added today 🎉` : "You finished today's workout — open your reward"}
-        </Text>
-      </View>
-      {!claimed && (
-        <TouchableOpacity style={styles.bonusBtn} onPress={onClaim} activeOpacity={0.85}>
-          <Text style={styles.bonusBtnText}>Open</Text>
-        </TouchableOpacity>
-      )}
-    </View>
-  );
-}
-
 function PuzzleCard({
   puzzle,
   solved,
@@ -558,28 +528,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
   },
   coachBtnText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.white },
-
-  bonusCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    backgroundColor: '#F3E8FF',
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    marginBottom: Spacing.md,
-    borderWidth: 1.5,
-    borderColor: '#D8B4FE',
-  },
-  bonusEmoji: { fontSize: 28 },
-  bonusTitle: { fontSize: FontSize.md, fontWeight: FontWeight.extrabold, color: '#7C3AED' },
-  bonusBody: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 2 },
-  bonusBtn: {
-    backgroundColor: '#7C3AED',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 10,
-    borderRadius: Radius.full,
-  },
-  bonusBtnText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.white },
 
   puzzleCard: {
     backgroundColor: '#FFF7ED',
