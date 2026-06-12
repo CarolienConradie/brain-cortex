@@ -12,7 +12,7 @@ The CSV is **one row per question** with its session context — tidy for pandas
 |---|---|
 | `session_id` | groups questions into a session |
 | `completed_at`, `date`, `hour_of_day`, `day_of_week` | when |
-| `source` | workout / train / coach |
+| `source` | `workout` / `train` / `coach` / `baseline` (calibration) / `puzzle` (daily puzzle) |
 | `domain`, `exercise_type`, `interaction` | what was trained |
 | `start_difficulty`, `q_difficulty` | chosen tier, and the live (CAT) tier per question |
 | `is_correct`, `response_time_ms`, `time_limit_ms`, `points_earned` | per-answer outcome |
@@ -35,6 +35,8 @@ The app **adaptively holds your accuracy near ~80%** — it makes things harder 
 > **Don't expect accuracy to climb.** It's pinned ~flat *by design.* Real improvement shows up as **difficulty rising** and **response time falling** at that same accuracy.
 
 The report's verdict uses exactly that: a domain is "improving" if the difficulty you sustain trends **up** and/or your correct-answer response time trends **down**.
+
+**Where baseline & puzzle fit:** your one-time **baseline calibration** (`source=baseline`) is session #1 for each domain — the anchor your later sessions are measured against. It's untimed and always at the easiest tier, so treat its response time as a careful "thinking time", not a speed score. The **Puzzle of the Day** (`source=puzzle`) is a single hard reasoning item per day; it's pulled out of the learning curve (one always-hard question is too noisy) and reported on its own as first-try accuracy.
 
 ## What you can (and can't) conclude
 

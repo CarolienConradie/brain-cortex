@@ -59,6 +59,7 @@ def build_sessions(df: pd.DataFrame) -> pd.DataFrame:
             hour_of_day=("hour_of_day", "first"),
             accuracy=("is_correct", "mean"),
             mean_difficulty=("q_difficulty_rank", "mean"),
+            n_questions=("is_correct", "size"),
         )
         .reset_index()
     )
@@ -70,7 +71,6 @@ def build_sessions(df: pd.DataFrame) -> pd.DataFrame:
     )
     sessions = sessions.merge(correct_rt, on="session_id", how="left")
     sessions = sessions.sort_values("completed_at").reset_index(drop=True)
-    sessions["ordinal"] = sessions.groupby("domain").cumcount() + 1
     return sessions
 
 
@@ -95,10 +95,28 @@ def report(sessions: pd.DataFrame) -> None:
 
     print("\nReading it: accuracy is held ~flat by the adaptive engine, so look at")
     print("difficulty (should rise) and response time (should fall). Those moving in")
-    print("the right direction = genuine skill gains.\n")
+    print("the right direction = genuine skill gains.")
+    print("(Session #1 per domain is your untimed baseline calibration — the anchor.)\n")
     print("Caveat: this is within-task improvement on these specific games (and n=1).")
     print("It does NOT prove general/'far-transfer' cognitive gains — that needs a")
     print("controlled study.\n")
+
+
+def report_puzzle(puzzle: pd.DataFrame) -> None:
+    """Puzzle of the Day = one hard reasoning item/day; tracked on its own."""
+    if puzzle.empty:
+        return
+    p = puzzle.sort_values("completed_at").reset_index(drop=True)
+    first_try_acc = p["accuracy"].mean()  # each puzzle session is a single item
+    print("Puzzle of the Day")
+    print("-" * 40)
+    print(f"  attempts: {len(p)}   first-try accuracy: {first_try_acc:.0%}")
+    if len(p) >= 3:
+        rt = p["correct_rt_ms"].dropna()
+        if len(rt) >= 3:
+            slope, _ = trend(range(len(rt)), rt)
+            print(f"  solve-time trend: {slope:+.0f} ms/puzzle (negative = faster)")
+    print()
 
 
 def plot_domains(sessions: pd.DataFrame, outdir: str) -> None:
@@ -129,7 +147,12 @@ def plot_domains(sessions: pd.DataFrame, outdir: str) -> None:
 
 
 def plot_fatigue(df: pd.DataFrame, outdir: str) -> None:
-    by_idx = df.groupby("q_index").agg(
+    # Only the timed gameplay sessions show real fatigue (baseline is untimed,
+    # the puzzle is a single item).
+    timed = df[df["source"].isin(["workout", "train", "coach"])]
+    if timed.empty:
+        return
+    by_idx = timed.groupby("q_index").agg(
         accuracy=("is_correct", "mean"),
         rt=("response_time_ms", "median"),
     )
@@ -156,8 +179,17 @@ def main() -> None:
     if df.empty:
         print("No rows in the CSV — play a few sessions and export again.")
         return
-    sessions = build_sessions(df)
+    all_sessions = build_sessions(df)
+
+    # The puzzle is a single hard reasoning item/day — too noisy for the learning
+    # curve, so pull it out and report it separately. Baseline stays in as the
+    # session-#1 anchor for each domain.
+    puzzle = all_sessions[all_sessions["source"] == "puzzle"]
+    sessions = all_sessions[all_sessions["source"] != "puzzle"].copy()
+    sessions["ordinal"] = sessions.groupby("domain").cumcount() + 1
+
     report(sessions)
+    report_puzzle(puzzle)
     print("Writing plots…")
     plot_domains(sessions, args.outdir)
     plot_fatigue(df, args.outdir)

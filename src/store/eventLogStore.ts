@@ -98,9 +98,49 @@ export function buildSessionLog(
   };
 }
 
+/** For sessions that don't go through the game screen (baseline, puzzle). */
+export interface ManualSessionInput {
+  source: ExerciseSource;
+  exerciseType: ExerciseType;
+  domain: CognitiveDomain;
+  interaction: InteractionKind;
+  startDifficulty: Difficulty;
+  startedAtMs: number;
+  questions: QuestionLog[];
+}
+
+function manualToSessionLog(input: ManualSessionInput): SessionLog {
+  const now = new Date();
+  const { date, hourOfDay, dayOfWeek } = localParts(now);
+  const correctCount = input.questions.filter((q) => q.isCorrect).length;
+  const rts = input.questions.map((q) => q.responseTimeMs).filter((n) => n > 0);
+  return {
+    id: `${input.startedAtMs}-${Math.floor(Math.random() * 100000)}`,
+    startedAt: new Date(input.startedAtMs).toISOString(),
+    completedAt: now.toISOString(),
+    date,
+    hourOfDay,
+    dayOfWeek,
+    source: input.source,
+    exerciseType: input.exerciseType,
+    domain: input.domain,
+    interaction: input.interaction,
+    startDifficulty: input.startDifficulty,
+    accuracy: input.questions.length ? correctCount / input.questions.length : 0,
+    totalScore: input.questions.reduce((s, q) => s + q.pointsEarned, 0),
+    xpEarned: 0,
+    avgResponseTimeMs: rts.length ? Math.round(rts.reduce((a, b) => a + b, 0) / rts.length) : 0,
+    totalDurationMs: now.getTime() - input.startedAtMs,
+    questionCount: input.questions.length,
+    correctCount,
+    questions: input.questions,
+  };
+}
+
 interface EventLogState {
   sessions: SessionLog[];
   logSession: (result: SessionResult, source: ExerciseSource, startedAtMs: number) => void;
+  logManualSession: (input: ManualSessionInput) => void;
   clear: () => void;
   reset: () => void;
 }
@@ -112,6 +152,10 @@ export const useEventLogStore = create<EventLogState>()(
       logSession: (result, source, startedAtMs) =>
         set((state) => ({
           sessions: [...state.sessions, buildSessionLog(result, source, startedAtMs)].slice(-CAP),
+        })),
+      logManualSession: (input) =>
+        set((state) => ({
+          sessions: [...state.sessions, manualToSessionLog(input)].slice(-CAP),
         })),
       clear: () => set({ sessions: [] }),
       reset: () => set({ sessions: [] }),
