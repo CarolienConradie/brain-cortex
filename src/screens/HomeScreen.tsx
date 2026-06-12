@@ -24,8 +24,8 @@ import {
 } from '../constants/theme';
 import Card from '../components/Card';
 import ProgressBar from '../components/ProgressBar';
-import { getCategoryColor, getTodayDateStr } from '../utils/workoutScheduler';
-import { getEngineForDomain } from '../utils/engines';
+import { getTodayDateStr } from '../utils/workoutScheduler';
+import { getEngineForDomain, getEngine, getEnginesForDomain } from '../utils/engines';
 import { getPrimaryFocus } from '../utils/insightsEngine';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
 
@@ -65,6 +65,7 @@ export default function HomeScreen() {
       difficulty: domains[coachFocus.domain].adaptiveDifficulty,
       exerciseType: engine.meta.type,
       source: 'coach',
+      mix: true,
     });
   };
   const completedCount = workout.exercises.filter((e) => e.completed).length;
@@ -101,6 +102,7 @@ export default function HomeScreen() {
       exerciseType: ex.exerciseType,
       workoutDate: workout.date,
       workoutExerciseId: ex.id,
+      mix: true,
     });
   };
 
@@ -279,14 +281,15 @@ function WorkoutProgressBanner({
 }) {
   const progress = total > 0 ? completed / total : 0;
   return (
-    <TouchableOpacity style={styles.workoutBanner} activeOpacity={0.85} onPress={onStartNext}>
+    <TouchableOpacity style={styles.workoutBanner} activeOpacity={0.9} onPress={onStartNext}>
       <View style={styles.workoutBannerLeft}>
+        <Text style={styles.workoutKicker}>💪 DAILY TRAINING</Text>
         <Text style={styles.workoutBannerTitle}>
-          {completed === 0 ? "Start Today's Workout" : 'Continue Workout'}
+          {completed === 0 ? "Start today's exercises" : 'Continue training'}
         </Text>
         <Text style={styles.workoutBannerSub}>
           {completed === 0
-            ? `${total} exercises · ${xpTotal} XP available`
+            ? `${total} mixed sessions · ${xpTotal} XP up for grabs`
             : `${completed}/${total} done · ${xpTotal} XP available`}
         </Text>
         <View style={styles.workoutProgressTrack}>
@@ -322,24 +325,29 @@ function ExerciseItem({
   exercise: AssignedExercise;
   onPress: () => void;
 }) {
-  const catColor = getCategoryColor(exercise.category);
+  // The session mixes the domain's games, so present it as a domain workout.
+  const domain = getEngine(exercise.exerciseType).meta.domain;
+  const dMeta = DOMAIN_META[domain];
+  const gameCount = getEnginesForDomain(domain).length;
   const reviewable = exercise.completed && !!exercise.result;
   const inert = exercise.completed && !exercise.result;
   return (
     <TouchableOpacity activeOpacity={inert ? 1 : 0.8} onPress={onPress} disabled={inert}>
       <Card variant="default" style={styles.exerciseCard} padding="md">
         <View style={styles.exerciseRow}>
-          <View style={[styles.exerciseIconWrap, { backgroundColor: `${catColor}18` }]}>
-            <Text style={{ fontSize: 22 }}>{exercise.icon}</Text>
+          <View style={[styles.exerciseIconWrap, { backgroundColor: `${dMeta.color}18` }]}>
+            <Text style={{ fontSize: 22 }}>{dMeta.icon}</Text>
           </View>
           <View style={styles.exerciseInfo}>
             <View style={styles.exerciseTopRow}>
               <Text style={[styles.exerciseName, exercise.completed && styles.exerciseNameDone]}>
-                {exercise.title}
+                {dMeta.label}
               </Text>
               <DifficultyPill difficulty={exercise.difficulty} />
             </View>
-            <Text style={styles.exerciseMeta}>{exercise.durationMinutes} min · +{exercise.xpReward} XP</Text>
+            <Text style={styles.exerciseMeta}>
+              {gameCount > 1 ? `Mix of ${gameCount} games · ` : ''}+{exercise.xpReward} XP
+            </Text>
           </View>
           <View style={[styles.exerciseStatus, exercise.completed && styles.exerciseStatusDone]}>
             <Text style={{ fontSize: 14, color: exercise.completed ? Colors.success : Colors.primary }}>
@@ -489,25 +497,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: Colors.primary,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
+    borderRadius: Radius.xl,
+    paddingVertical: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
     marginBottom: Spacing.md,
-    ...Shadow.md,
+    ...Shadow.lg,
   },
-  workoutBannerLeft: { flex: 1, marginRight: Spacing.sm },
-  workoutBannerTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold, color: Colors.white },
-  workoutBannerSub: { fontSize: FontSize.sm, color: 'rgba(255,255,255,0.75)', marginTop: 2, marginBottom: Spacing.sm },
-  workoutProgressTrack: { height: 4, backgroundColor: 'rgba(255,255,255,0.3)', borderRadius: 2, overflow: 'hidden' },
-  workoutProgressFill: { height: 4, backgroundColor: Colors.white, borderRadius: 2 },
+  workoutBannerLeft: { flex: 1, marginRight: Spacing.md },
+  workoutKicker: { fontSize: FontSize.xs, fontWeight: FontWeight.extrabold, color: 'rgba(255,255,255,0.85)', letterSpacing: 1, marginBottom: 4 },
+  workoutBannerTitle: { fontSize: FontSize.xxl, fontWeight: FontWeight.extrabold, color: Colors.white },
+  workoutBannerSub: { fontSize: FontSize.md, color: 'rgba(255,255,255,0.8)', marginTop: 4, marginBottom: Spacing.md },
+  workoutProgressTrack: { height: 7, backgroundColor: 'rgba(255,255,255,0.3)', borderRadius: 4, overflow: 'hidden' },
+  workoutProgressFill: { height: 7, backgroundColor: Colors.white, borderRadius: 4 },
   workoutBannerBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: 'rgba(255,255,255,0.25)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  workoutBannerBtnText: { fontSize: 18, color: Colors.white },
+  workoutBannerBtnText: { fontSize: 26, color: Colors.white },
 
   completeBanner: {
     flexDirection: 'row',

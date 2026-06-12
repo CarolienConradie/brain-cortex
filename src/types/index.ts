@@ -12,6 +12,8 @@ export type RootStackParamList = {
     workoutDate?: string;
     workoutExerciseId?: string;
     source?: ExerciseSource;
+    /** When true, rotate through the domain's games instead of one type. */
+    mix?: boolean;
   };
   Results: {
     sessionResult: SessionResult;
