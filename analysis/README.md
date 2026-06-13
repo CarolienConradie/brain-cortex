@@ -2,9 +2,19 @@
 
 Turn your training data into an answer to *"is this actually helping?"*
 
-## 1. Export your data
+## 1. Get the data
 
-In the app: **Profile → Training Data → Export CSV** (or JSON). Share it to yourself (AirDrop / Files / email) and save it next to this folder, e.g. `analysis/export.csv`.
+**One device (just you):** in the app, **Profile → Training Data → Export CSV** (or JSON). Share it to yourself (AirDrop / Files / email) and save it next to this folder, e.g. `analysis/export.csv`.
+
+**Multiple users (centralised):** opted-in users' sessions are written to the Firestore `sessions` collection (one immutable doc per session). Pull them all into one CSV with the Admin SDK:
+
+```bash
+pip install firebase-admin
+# Firebase console → Project settings → Service accounts → Generate new private key
+python pull_sessions.py --key /path/to/serviceAccount.json --out export.csv
+```
+
+This produces the **same per-question schema** below, plus a `user_id` column — so the analysis works unchanged, and you can also slice per user (`df.groupby('user_id')`). Two requirements: each user must opt in (**Profile → Contribute to research**), and the [Firestore rules](../firestore.rules) must be published. **Never commit the service-account key** (`analysis/*.json` is git-ignored).
 
 The CSV is **one row per question** with its session context — tidy for pandas.
 
@@ -42,10 +52,12 @@ The report's verdict uses exactly that: a domain is "improving" if the difficult
 
 - ✅ **Within-task learning** — "I'm measurably faster/handling harder items on *these games*." Fully supported by this data.
 - ✅ **Retention** — performance after gaps (compare sessions before/after a break).
-- ❌ **Far transfer** — "I'm generally smarter." *Not* provable from n=1 self-tracking; that needs a controlled study with a non-training control group. (This is the well-known brain-training caveat — be honest about it in any write-up.)
+- ✅ **Cohort patterns** *(with multiple users)* — average learning curves, who improves fastest, how it varies by time-of-day. More users tightens the estimates and lets you see between-person variation.
+- ❌ **Far transfer** — "I'm generally smarter." *Not* provable even with many users from self-tracking alone; that needs a controlled study with a non-training control group. (This is the well-known brain-training caveat — be honest about it in any write-up.)
 
 ## Ideas to extend
 
+- **Per-user then pooled**: `groupby('user_id')` for individual curves, then average the per-user slopes — more honest than pooling all rows (which over-weights heavy users).
 - **Control for difficulty properly**: regress `response_time_ms ~ q_difficulty_rank + session_ordinal` (e.g. with `statsmodels`) — the session coefficient is your speed gain *holding difficulty fixed*.
 - **Item difficulty**: `groupby('prompt')['is_correct'].mean()` to find your hardest items.
 - **Time-of-day**: `groupby('hour_of_day')` accuracy/RT — when are you sharpest?
