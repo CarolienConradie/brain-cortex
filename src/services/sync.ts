@@ -1,8 +1,12 @@
-import { doc, getDoc, setDoc } from '@firebase/firestore';
+import { doc, getDoc, setDoc, serverTimestamp } from '@firebase/firestore';
 import { getFirebaseDb } from './firebase';
 import { ProgressSnapshot } from '../store/progressStore';
+// Type-only import: erased at build time, so it doesn't create a runtime
+// import cycle with eventLogStore (which imports this module).
+import type { SessionLog } from '../store/eventLogStore';
 
 const COLLECTION = 'users';
+const SESSIONS = 'sessions';
 
 /**
  * Fetch a user's progress snapshot from Firestore.
@@ -23,4 +27,20 @@ export async function pullProgress(uid: string): Promise<ProgressSnapshot | null
 export async function pushProgress(uid: string, snapshot: ProgressSnapshot): Promise<void> {
   const db = getFirebaseDb();
   await setDoc(doc(db, COLLECTION, uid), snapshot);
+}
+
+/**
+ * Append one finished session to the cloud event log as an immutable document
+ * (`sessions/{id}`), tagged with the owner's uid. Idempotent — re-uploading the
+ * same session id overwrites the identical doc. Offline writes are queued by
+ * Firestore and flushed on reconnect. Callers fire-and-forget (best effort);
+ * the local event log remains the source of truth on-device.
+ */
+export async function logSessionToCloud(uid: string, session: SessionLog): Promise<void> {
+  const db = getFirebaseDb();
+  await setDoc(doc(db, SESSIONS, session.id), {
+    ...session,
+    userId: uid,
+    uploadedAt: serverTimestamp(),
+  });
 }

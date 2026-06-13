@@ -85,6 +85,8 @@ export default function ProfileScreen() {
     domains,
     baselineScores,
     sessionHistory,
+    researchConsent,
+    setResearchConsent,
   } = useProgressStore();
 
   const { reminderEnabled, reminderHour, setReminderEnabled, setReminderHour } = useSettingsStore();
@@ -346,6 +348,23 @@ export default function ProfileScreen() {
           <Text style={styles.dataBtnText}>Export JSON</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Research opt-in */}
+      <Card variant="elevated" style={styles.reminderCard}>
+        <View style={styles.reminderRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.reminderLabel}>Contribute to research</Text>
+            <Text style={styles.reminderSub}>
+              Securely share your session data (no name or email) to help study how training improves over time. Off by default; turn off anytime.
+            </Text>
+          </View>
+          <Switch
+            value={researchConsent}
+            onValueChange={setResearchConsent}
+            trackColor={{ true: Colors.primary, false: Colors.border }}
+          />
+        </View>
+      </Card>
 
       {/* Share */}
       <TouchableOpacity style={styles.shareBtn} onPress={handleShare} activeOpacity={0.85}>

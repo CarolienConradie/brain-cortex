@@ -10,6 +10,9 @@ import {
   SessionResult,
 } from '../types';
 import { getEngine } from '../utils/engines';
+import { useAuthStore } from './authStore';
+import { useProgressStore } from './progressStore';
+import { logSessionToCloud } from '../services/sync';
 
 // ─── Analytics schema (the data-science dataset) ──────────────────────────────
 
@@ -137,6 +140,20 @@ function manualToSessionLog(input: ManualSessionInput): SessionLog {
   };
 }
 
+/**
+ * Best-effort upload of a finished session to the cloud event log — only for a
+ * signed-in user who has opted in to research. Fire-and-forget: offline writes
+ * are queued by Firestore, and the local log is always the on-device source of
+ * truth, so a failure here is harmless.
+ */
+function maybeUploadSession(log: SessionLog) {
+  const uid = useAuthStore.getState().user?.id;
+  const consent = useProgressStore.getState().researchConsent;
+  if (uid && consent) {
+    logSessionToCloud(uid, log).catch(() => {});
+  }
+}
+
 interface EventLogState {
   sessions: SessionLog[];
   logSession: (result: SessionResult, source: ExerciseSource, startedAtMs: number) => void;
@@ -149,14 +166,16 @@ export const useEventLogStore = create<EventLogState>()(
   persist(
     (set) => ({
       sessions: [],
-      logSession: (result, source, startedAtMs) =>
-        set((state) => ({
-          sessions: [...state.sessions, buildSessionLog(result, source, startedAtMs)].slice(-CAP),
-        })),
-      logManualSession: (input) =>
-        set((state) => ({
-          sessions: [...state.sessions, manualToSessionLog(input)].slice(-CAP),
-        })),
+      logSession: (result, source, startedAtMs) => {
+        const log = buildSessionLog(result, source, startedAtMs);
+        set((state) => ({ sessions: [...state.sessions, log].slice(-CAP) }));
+        maybeUploadSession(log);
+      },
+      logManualSession: (input) => {
+        const log = manualToSessionLog(input);
+        set((state) => ({ sessions: [...state.sessions, log].slice(-CAP) }));
+        maybeUploadSession(log);
+      },
       clear: () => set({ sessions: [] }),
       reset: () => set({ sessions: [] }),
     }),
