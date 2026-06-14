@@ -30,8 +30,17 @@ The CSV is **one row per question** with its session context — tidy for pandas
 
 ## 2. Run the analysis
 
+Easiest — the runner sets up an isolated venv on first use (keeping your base Python clean) and does everything:
+
 ```bash
 cd analysis
+./run.sh                      # analyse ./export.csv
+./run.sh --key sa.json        # pull all users from the cloud, then analyse
+```
+
+Or manually, in your own environment:
+
+```bash
 pip install pandas numpy matplotlib
 python analyze_improvement.py export.csv
 ```

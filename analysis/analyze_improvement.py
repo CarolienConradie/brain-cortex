@@ -45,7 +45,9 @@ def trend(x, y):
     if m.sum() < 3:
         return float("nan"), float("nan")
     slope = np.polyfit(x[m], y[m], 1)[0]
-    r = np.corrcoef(x[m], y[m])[0, 1]
+    # corrcoef divides by the standard deviation, so a flat series (e.g. accuracy
+    # held constant by the adaptive engine) would warn + return NaN. Skip it.
+    r = float("nan") if np.std(x[m]) == 0 or np.std(y[m]) == 0 else np.corrcoef(x[m], y[m])[0, 1]
     return slope, r
 
 
