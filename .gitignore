@@ -17,6 +17,7 @@ docs/out/
 analysis/plots/
 analysis/*.csv
 analysis/*.json
+analysis/.venv/
 
 # Native
 .kotlin/
