@@ -17,7 +17,13 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <NavigationContainer>
+      <NavigationContainer
+        documentTitle={{
+          // Web tab title — without this, nested navigators resolve to "undefined".
+          formatter: (options) =>
+            options?.title ? `${options.title} · Brain Cortex` : 'Brain Cortex',
+        }}
+      >
         <StatusBar style="auto" />
         <ErrorBoundary>
           <RootNavigator />
