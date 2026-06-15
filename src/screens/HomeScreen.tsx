@@ -36,7 +36,7 @@ export default function HomeScreen() {
   const navigation = useNavigation<Nav>();
   const user = useAuthStore((s) => s.user);
   const getTodaysWorkout = useWorkoutStore((s) => s.getTodaysWorkout);
-  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, baselineScores, sessionHistory, puzzleSolvedDate, checkAndUpdateStreak } =
+  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, baselineScores, sessionHistory, puzzleSolvedDate, lastBenchmarkDate, checkAndUpdateStreak } =
     useProgressStore();
 
   useEffect(() => {
@@ -76,6 +76,13 @@ export default function HomeScreen() {
 
   const todayKey = getTodayDateStr();
   const puzzleSolved = puzzleSolvedDate === todayKey;
+
+  // Weekly check-in is due if never done or ≥7 days since the last one.
+  const benchmarkDue = (() => {
+    if (!lastBenchmarkDate) return true;
+    const days = (Date.parse(todayKey) - Date.parse(lastBenchmarkDate)) / 86_400_000;
+    return days >= 7;
+  })();
 
   // Last 3 achievements for preview strip
   const recentAchievements = [...unlockedAchievements]
@@ -190,6 +197,18 @@ export default function HomeScreen() {
             <Text style={styles.coachBtnText}>Train {DOMAIN_META[coachFocus.domain].label} →</Text>
           </TouchableOpacity>
         </View>
+      )}
+
+      {/* Weekly check-in (fixed benchmark) */}
+      {benchmarkDue && (
+        <TouchableOpacity style={styles.benchmarkCard} onPress={() => navigation.navigate('Benchmark')} activeOpacity={0.85}>
+          <Text style={styles.benchmarkEmoji}>📋</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.benchmarkTitle}>Weekly check-in</Text>
+            <Text style={styles.benchmarkBody}>A 3-min fixed test — see how much faster you've really gotten.</Text>
+          </View>
+          <Text style={styles.benchmarkChevron}>›</Text>
+        </TouchableOpacity>
       )}
 
       {/* Puzzle of the Day */}
@@ -468,6 +487,21 @@ const styles = StyleSheet.create({
   },
   coachBtnText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.white },
 
+  benchmarkCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    backgroundColor: Colors.primaryLight,
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+    borderWidth: 1.5,
+    borderColor: Colors.primary,
+  },
+  benchmarkEmoji: { fontSize: 28 },
+  benchmarkTitle: { fontSize: FontSize.md, fontWeight: FontWeight.extrabold, color: Colors.primary },
+  benchmarkBody: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 2 },
+  benchmarkChevron: { fontSize: 28, color: Colors.primary, fontWeight: FontWeight.bold },
   puzzleCard: {
     backgroundColor: '#FFF7ED',
     borderRadius: Radius.lg,

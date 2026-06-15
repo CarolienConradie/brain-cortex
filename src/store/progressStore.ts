@@ -118,6 +118,7 @@ export interface ProgressSnapshot {
   baselineCompleted: boolean;
   baselineScores: Partial<Record<CognitiveDomain, number>>;  // starting-point snapshot
   puzzleSolvedDate: string | null;  // YYYY-MM-DD the daily puzzle was solved
+  lastBenchmarkDate: string | null; // YYYY-MM-DD of the last weekly check-in
   researchConsent: boolean;     // opted in to contribute anonymised session data
   updatedAt: number;            // ms epoch of last change — used to resolve sync conflicts
 }
@@ -143,6 +144,7 @@ interface ProgressState {
   baselineCompleted: boolean;
   baselineScores: Partial<Record<CognitiveDomain, number>>;
   puzzleSolvedDate: string | null;
+  lastBenchmarkDate: string | null;
   researchConsent: boolean;
   updatedAt: number;
 
@@ -158,6 +160,7 @@ interface ProgressState {
   applyBaseline: (scores: Partial<Record<CognitiveDomain, number>>) => void;
   solveDailyPuzzle: (amount: number) => void;
   setResearchConsent: (value: boolean) => void;
+  markBenchmarkDone: () => void;
   /** Reset all progress to a clean slate (e.g. on sign-out). */
   reset: () => void;
 }
@@ -182,6 +185,7 @@ function freshProgressState() {
     baselineCompleted: false,
     baselineScores: {} as Partial<Record<CognitiveDomain, number>>,
     puzzleSolvedDate: null as string | null,
+    lastBenchmarkDate: null as string | null,
     researchConsent: false,
     updatedAt: 0,
     pendingLevelUps: 0,
@@ -210,6 +214,7 @@ export function getProgressSnapshot(s: ProgressState): ProgressSnapshot {
     baselineCompleted: s.baselineCompleted,
     baselineScores: s.baselineScores,
     puzzleSolvedDate: s.puzzleSolvedDate,
+    lastBenchmarkDate: s.lastBenchmarkDate,
     researchConsent: s.researchConsent,
     updatedAt: s.updatedAt,
   };
@@ -389,11 +394,14 @@ export const useProgressStore = create<ProgressState>()(
         baselineCompleted: snapshot.baselineCompleted ?? false,
         baselineScores: snapshot.baselineScores ?? {},
         puzzleSolvedDate: snapshot.puzzleSolvedDate ?? null,
+        lastBenchmarkDate: snapshot.lastBenchmarkDate ?? null,
         researchConsent: snapshot.researchConsent ?? false,
         updatedAt: snapshot.updatedAt ?? Date.now(),
       }),
 
       setResearchConsent: (value) => set({ researchConsent: value, updatedAt: Date.now() }),
+
+      markBenchmarkDone: () => set({ lastBenchmarkDate: todayStr(), updatedAt: Date.now() }),
 
       reset: () => set(freshProgressState()),
 
