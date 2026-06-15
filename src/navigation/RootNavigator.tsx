@@ -13,6 +13,7 @@ import BaselineScreen from '../screens/onboarding/BaselineScreen';
 import ExerciseGameScreen from '../screens/exercises/ExerciseGameScreen';
 import ResultsScreen from '../screens/exercises/ResultsScreen';
 import PuzzleScreen from '../screens/PuzzleScreen';
+import BenchmarkScreen from '../screens/BenchmarkScreen';
 import ComponentGalleryScreen from '../screens/dev/ComponentGalleryScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -77,6 +78,11 @@ export default function RootNavigator() {
           <Stack.Screen
             name="Puzzle"
             component={PuzzleScreen}
+            options={{ animation: 'slide_from_bottom', gestureEnabled: false }}
+          />
+          <Stack.Screen
+            name="Benchmark"
+            component={BenchmarkScreen}
             options={{ animation: 'slide_from_bottom', gestureEnabled: false }}
           />
           {__DEV__ && (

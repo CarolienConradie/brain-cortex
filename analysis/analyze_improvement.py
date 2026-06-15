@@ -121,6 +121,26 @@ def report_puzzle(puzzle: pd.DataFrame) -> None:
     print()
 
 
+def report_benchmark(bench: pd.DataFrame) -> None:
+    """Weekly check-in = a FIXED task per domain at fixed difficulty. Because it
+    never changes, response time over time is the cleanest 'am I improving?'
+    signal — no adaptive-difficulty confound."""
+    if bench.empty:
+        return
+    print("Weekly check-in (fixed benchmark — the clean comparable signal)")
+    print("-" * 60)
+    print(f"{'domain':<11}{'checks':>7}{'latest':>9}{'RT Δ/check (ms)':>17}")
+    for domain, g in bench.groupby("domain"):
+        g = g.sort_values("completed_at")
+        rt = g["correct_rt_ms"]
+        latest = rt.dropna()
+        latest_str = f"{latest.iloc[-1] / 1000:.1f}s" if len(latest) else "—"
+        slope, _ = trend(range(len(g)), rt) if len(g) >= 3 else (float("nan"), 0)
+        slope_str = f"{slope:+.0f}" if slope == slope else "—"
+        print(f"{domain:<11}{len(g):>7}{latest_str:>9}{slope_str:>17}")
+    print("  (negative RT slope = faster on the same fixed task = real improvement)\n")
+
+
 def plot_domains(sessions: pd.DataFrame, outdir: str) -> None:
     os.makedirs(outdir, exist_ok=True)
     for domain, g in sessions.groupby("domain"):
@@ -183,14 +203,17 @@ def main() -> None:
         return
     all_sessions = build_sessions(df)
 
-    # The puzzle is a special timed hard-reasoning challenge — different format
-    # from regular play, so pull it out and report it separately. Baseline stays
-    # in as the session-#1 anchor for each domain.
+    # Pull out the special formats so they don't distort the adaptive learning
+    # curve: the puzzle (timed hard-reasoning challenge) and the weekly benchmark
+    # (fixed difficulty by design). Baseline stays in as each domain's session-#1
+    # anchor. Both are reported on their own below.
     puzzle = all_sessions[all_sessions["source"] == "puzzle"]
-    sessions = all_sessions[all_sessions["source"] != "puzzle"].copy()
+    benchmark = all_sessions[all_sessions["source"] == "benchmark"]
+    sessions = all_sessions[~all_sessions["source"].isin(["puzzle", "benchmark"])].copy()
     sessions["ordinal"] = sessions.groupby("domain").cumcount() + 1
 
     report(sessions)
+    report_benchmark(benchmark)
     report_puzzle(puzzle)
     print("Writing plots…")
     plot_domains(sessions, args.outdir)

@@ -22,7 +22,7 @@ The CSV is **one row per question** with its session context — tidy for pandas
 |---|---|
 | `session_id` | groups questions into a session |
 | `completed_at`, `date`, `hour_of_day`, `day_of_week` | when |
-| `source` | `workout` / `train` / `coach` / `baseline` (calibration) / `puzzle` (daily puzzle) |
+| `source` | `workout` / `train` / `coach` / `baseline` (calibration) / `puzzle` (daily puzzle) / `benchmark` (weekly fixed check-in) |
 | `domain`, `exercise_type`, `interaction` | what was trained |
 | `start_difficulty`, `q_difficulty` | chosen tier, and the live (CAT) tier per question |
 | `is_correct`, `response_time_ms`, `par_time_ms`, `points_earned` | per-answer outcome. `response_time_ms` is the true time taken (no limit); `par_time_ms` is the reference time used to scale speed points (0 for untimed baseline/puzzle) |
@@ -54,6 +54,8 @@ The app **adaptively holds your accuracy near ~80%** — it makes things harder 
 > **Don't expect accuracy to climb.** It's pinned ~flat *by design.* Real improvement shows up as **difficulty rising** and **response time falling** at that same accuracy.
 
 The report's verdict uses exactly that: a domain is "improving" if the difficulty you sustain trends **up** and/or your correct-answer response time trends **down**.
+
+**The cleanest signal — `source=benchmark`.** The **weekly check-in** runs a *fixed* task per domain at a *fixed* difficulty, so it has none of the adaptive-difficulty confound. Response time on the benchmark, week over week, is the most honest answer to "am I getting faster?" — the analysis reports it separately as the gold series.
 
 **Where baseline & puzzle fit:** your one-time **baseline calibration** (`source=baseline`) is session #1 for each domain — the anchor your later sessions are measured against. It's untimed and always at the easiest tier, so treat its response time as a careful "thinking time", not a speed score. The **Puzzle of the Day** (`source=puzzle`) is a short timed set of hard reasoning puzzles; it's pulled out of the learning curve (always-hard, special format) and reported on its own as accuracy.
 

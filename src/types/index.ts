@@ -6,6 +6,7 @@ export type RootStackParamList = {
   Main: undefined;
   Gallery: undefined;
   Puzzle: undefined;
+  Benchmark: undefined;
   ExerciseGame: {
     difficulty: Difficulty;
     exerciseType: ExerciseType;
@@ -73,7 +74,7 @@ export type ExerciseType =
 export type CognitiveDomain = 'speed' | 'memory' | 'attention' | 'reasoning' | 'language';
 
 /** Where a session was launched from (for analytics). */
-export type ExerciseSource = 'workout' | 'train' | 'coach' | 'puzzle' | 'baseline';
+export type ExerciseSource = 'workout' | 'train' | 'coach' | 'puzzle' | 'baseline' | 'benchmark';
 
 /** How a question is presented and answered — selects the interaction UI. */
 export type InteractionKind = 'numeric-input' | 'multiple-choice' | 'sequence-recall' | 'tap-target';
