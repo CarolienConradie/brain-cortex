@@ -4,6 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import RootNavigator from './src/navigation/RootNavigator';
 import ErrorBoundary from './src/components/ErrorBoundary';
+import WebFrame from './src/components/WebFrame';
 import { useAuthStore } from './src/store/authStore';
 
 export default function App() {
@@ -25,9 +26,11 @@ export default function App() {
         }}
       >
         <StatusBar style="auto" />
-        <ErrorBoundary>
-          <RootNavigator />
-        </ErrorBoundary>
+        <WebFrame>
+          <ErrorBoundary>
+            <RootNavigator />
+          </ErrorBoundary>
+        </WebFrame>
       </NavigationContainer>
     </SafeAreaProvider>
   );
