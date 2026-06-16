@@ -45,6 +45,7 @@ yarn-error.*
 .env.*
 .env*.local
 !.env.example
+!.env.example
 
 # Firebase native config (contains API keys — add your own)
 google-services.json

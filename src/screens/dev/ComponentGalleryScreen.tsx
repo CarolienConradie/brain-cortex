@@ -12,6 +12,7 @@ import PrimaryButton from '../../components/PrimaryButton';
 import ProgressBar from '../../components/ProgressBar';
 import GoogleSignInButton from '../../components/GoogleSignInButton';
 import TrainingCalendar from '../../components/TrainingCalendar';
+import ErrorBoundary from '../../components/ErrorBoundary';
 import ChoiceAnswer from '../exercises/interactions/ChoiceAnswer';
 import SequenceTiles from '../exercises/interactions/SequenceTiles';
 
@@ -89,6 +90,28 @@ function TilesDemo() {
         onUndo={() => setUsed((p) => p.slice(0, -1))}
       />
       <Text style={styles.caption}>Order: {used.map((i) => tiles[i]).join(' ') || '—'}</Text>
+    </View>
+  );
+}
+
+function Boom({ crash }: { crash: boolean }) {
+  if (crash) throw new Error('Demo error from the gallery');
+  return <Text style={styles.caption}>Working content ✓ — tap to make the child throw</Text>;
+}
+
+function ErrorBoundaryDemo() {
+  const [crash, setCrash] = useState(false);
+  return (
+    <View style={{ gap: Spacing.sm }}>
+      {/* key remounts the boundary so the demo can recover after a crash */}
+      <ErrorBoundary key={crash ? 'crashed' : 'ok'}>
+        <Boom crash={crash} />
+      </ErrorBoundary>
+      <PrimaryButton
+        label={crash ? 'Reset' : 'Trigger error'}
+        onPress={() => setCrash((c) => !c)}
+        variant={crash ? 'primary' : 'secondary'}
+      />
     </View>
   );
 }
@@ -234,6 +257,10 @@ export default function ComponentGalleryScreen() {
 
         <Section title="GoogleSignInButton">
           <GoogleSignInButton />
+        </Section>
+
+        <Section title="ErrorBoundary (interactive)">
+          <Card variant="elevated"><ErrorBoundaryDemo /></Card>
         </Section>
       </ScrollView>
     </View>
