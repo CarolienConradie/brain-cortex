@@ -6,9 +6,13 @@ import RootNavigator from './src/navigation/RootNavigator';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import WebFrame from './src/components/WebFrame';
 import { useAuthStore } from './src/store/authStore';
+import { useDailyReminder } from './src/hooks/useDailyReminder';
 
 export default function App() {
   const initAuthListener = useAuthStore((s) => s.initAuthListener);
+
+  // Re-apply the daily reminder schedule on launch (if the user enabled it).
+  useDailyReminder();
 
   useEffect(() => {
     // Wire up Firebase onAuthStateChanged — returns the unsubscribe function

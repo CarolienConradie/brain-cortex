@@ -1,4 +1,5 @@
 import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
 
 // Show reminders as a banner when the app is foregrounded.
 Notifications.setNotificationHandler({
@@ -9,6 +10,22 @@ Notifications.setNotificationHandler({
     shouldSetBadge: false,
   }),
 });
+
+/**
+ * One-time setup. Android needs a notification channel or scheduled
+ * notifications silently never display. No-op on iOS/web.
+ */
+export async function initNotifications(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  try {
+    await Notifications.setNotificationChannelAsync('default', {
+      name: 'Daily reminders',
+      importance: Notifications.AndroidImportance.DEFAULT,
+    });
+  } catch {
+    // ignore — not available (e.g. Expo Go limitations)
+  }
+}
 
 /** Ask for notification permission (returns whether it's granted). */
 export async function ensureNotificationPermission(): Promise<boolean> {
