@@ -30,7 +30,7 @@ function generateMultiplicationQuestion(
 
 /** Generates `count` unique questions (no duplicate a×b pairs). */
 export function generateQuestions(
-  type: ExerciseType,
+  _type: ExerciseType,
   difficulty: Difficulty,
   count: number = 10
 ): MultiplicationQuestion[] {

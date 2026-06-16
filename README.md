@@ -9,17 +9,20 @@ A brain-training mobile app built with Expo / React Native. Train five cognitive
   - 🧩 Reasoning — Pattern Finder, Odd One Out, Equation Fix
   - 🧠 Memory — Memory Recall, Number Recall
   - 🎯 Attention — Focus Count, Odd Symbol
-  - 🔤 Language — Word Match, Spelling Bee
-- **Onboarding baseline** — a quick first-run calibration that sets your starting score in every domain, so you can see how far you've come
-- **Per-domain scoring** — separate, real scores for each domain (not one vague number) shown on Home, Analytics, and Profile
-- **Two layers of adaptive difficulty** — a **beginner → easy → medium → hard** ladder that adjusts *between* sessions (per domain) and *within* a session in real time (CAT) to keep you in flow
-- **Personalized daily planner** — one balanced set (one exercise per domain), weakness-first and rotated, with the game **mixed up per domain each day**
-- **Daily extras** — a variable-reward **mystery bonus** for finishing your set, and a **Puzzle of the Day** for extra XP
-- **Gamification** — XP, levels, daily streaks with recovery shields, and 12 achievements across three rarities
-- **Brain Coach (on-device)** — weakness detection, per-domain trend forecasts, and a ranked, personalized coaching feed
-- **Habit features** — a training-streak calendar, share cards, and a smart daily reminder learned from when you usually train (reminders fire in a dev/standalone build)
-- **Analytics dashboard** — per-domain scores, 7-day bar charts, accuracy/score trend lines, response-time tracking, week-over-week deltas
+  - 🔤 Language — Word Match, Spelling (spot the correctly-spelled word)
+- **Mixed sessions** — each workout rotates through *all* of a domain's games, so you're never doing one type the whole time
+- **Speed, not time limits** — there's no countdown; a stopwatch counts up and you earn **speed points** for answering faster (slower never penalises, only earns less)
+- **Onboarding baseline + weekly check-in** — a first-run calibration sets your starting point, and a *fixed* weekly benchmark (same tasks, same difficulty) is the clean, comparable measure of whether you're actually getting faster
+- **Two layers of adaptive difficulty** — a **beginner → easy → medium → hard** ladder that adjusts *between* sessions (per domain) and *within* a session in real time (CAT)
+- **Personalized daily planner** — one balanced set (one exercise per domain), weakness-first and rotated
+- **Puzzle of the Day** — a tap-in, timed multi-step reasoning challenge for bonus XP
+- **Gamification** — XP, levels, daily streaks with recovery shields, and achievements across three rarities
+- **Brain Coach (on-device)** — weakness detection, per-domain trend forecasts, and a ranked coaching feed
+- **Analytics dashboard** — per-domain scores, 7-day charts, accuracy/score trends, and a **Speed Trend** (recent answer speed vs your first sessions)
+- **Habit features** — a training-streak calendar, share cards, and a smart daily reminder
 - **Cloud sync** — progress backs up to Firestore and restores on reinstall / new device (local-first; works offline; accounts isolated on sign-out)
+- **Research mode (opt-in)** — anonymised per-session data collection to Firestore + in-app CSV/JSON export, feeding the [`/analysis`](./analysis) data-science pipeline
+- **Runs on iOS, Android, and Web** (Expo + react-native-web)
 
 ## Tech Stack
 
@@ -28,9 +31,11 @@ A brain-training mobile app built with Expo / React Native. Train five cognitive
 | Framework | [Expo](https://expo.dev) SDK 54 / React Native 0.81 |
 | Language | TypeScript |
 | State | [Zustand](https://github.com/pmndrs/zustand) v5 + AsyncStorage persistence |
-| Auth | Firebase Auth (email/password) via Firebase JS SDK 10 |
+| Auth | Firebase Auth (email/password + Google) via Firebase JS SDK 10 |
+| Cloud | Firestore — progress sync + opt-in research session log |
 | Charts | [victory-native](https://formidable.com/open-source/victory/docs/native/) v36 + react-native-svg |
 | Navigation | React Navigation v7 (native stack + bottom tabs) |
+| Web | react-native-web (shareable PWA build) |
 
 ## Getting Started
 
@@ -108,8 +113,8 @@ src/
 ├── navigation/       # Stack + tab navigators
 ├── screens/          # Screen components
 │   └── exercises/    # Game screen, exercise list, results
-├── services/         # Firebase auth + Firestore sync
-├── store/            # Zustand stores (auth, progress, workout)
+├── services/         # Firebase auth, Firestore sync + session upload
+├── store/            # Zustand stores (auth, progress, workout, settings, eventLog)
 ├── types/            # Shared TypeScript types
 └── utils/
     ├── engines/      # One ExerciseEngine per exercise type (+ registry)
@@ -124,7 +129,7 @@ Every exercise implements one interface and registers in one place — everythin
 // src/utils/engines/myExercise.ts
 export const myEngine: ExerciseEngine = {
   meta: { type, title, icon, domain, category, interaction },
-  generate, generateOne, timeLimitMs, isCorrect, correctAnswerLabel, formatUserAnswer,
+  generate, generateOne, parTimeMs, isCorrect, correctAnswerLabel, formatUserAnswer,
 };
 // then register it in src/utils/engines/index.ts
 ```
@@ -140,7 +145,7 @@ The recommended starting difficulty surfaces on the Train screen (readiness bar 
 
 ## Testing
 
-Pure game logic (scoring, difficulty engines, exercise engines, the workout planner, and the insights/coach engine) is covered by unit tests — no React Native env needed.
+Pure logic is covered by unit tests — no React Native env needed: scoring, difficulty & exercise engines, workout planner, insights/coach engine, analytics & speed-trend helpers, the spelling word bank, the session-log builders, and the data export.
 
 ```bash
 npm test          # run once

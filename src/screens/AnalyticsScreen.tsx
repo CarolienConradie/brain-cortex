@@ -468,7 +468,7 @@ export default function AnalyticsScreen() {
             />
             <VictoryBar
               horizontal
-              data={catStats.map((c, i) => ({ x: c.label, y: c.count }))}
+              data={catStats.map((c) => ({ x: c.label, y: c.count }))}
               style={{ data: { fill: CHART_COLORS.category } }}
               cornerRadius={{ top: 5 } as any}
               barWidth={20}

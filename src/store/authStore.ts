@@ -51,7 +51,7 @@ function buildUserProfile(firebaseUser: FirebaseUser): User {
   };
 }
 
-export const useAuthStore = create<AuthState>((set, get) => ({
+export const useAuthStore = create<AuthState>((set) => ({
   firebaseUser: null,
   user: null,
   isAuthenticated: false,
