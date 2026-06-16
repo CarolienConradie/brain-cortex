@@ -16,6 +16,8 @@ python pull_sessions.py --key /path/to/serviceAccount.json --out export.csv
 
 This produces the **same per-question schema** below, plus a `user_id` column — so the analysis works unchanged, and you can also slice per user (`df.groupby('user_id')`). Two requirements: each user must opt in (**Profile → Contribute to research**), and the [Firestore rules](../firestore.rules) must be published. **Never commit the service-account key** (`analysis/*.json` is git-ignored).
 
+**Prefer SQL?** Stream `sessions` straight into BigQuery and query it with the ready-made statements in [`bigquery.sql`](./bigquery.sql) — setup in [BIGQUERY.md](./BIGQUERY.md).
+
 The CSV is **one row per question** with its session context — tidy for pandas.
 
 | column | meaning |

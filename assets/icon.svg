@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7E76FF"/>
+      <stop offset="1" stop-color="#6C63FF"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="url(#bg)"/>
+  <g transform="translate(512 524) scale(1.18) translate(-512 -512)"
+     stroke="#FFFFFF" stroke-width="34" fill="none"
+     stroke-linecap="round" stroke-linejoin="round">
+    <!-- brain outline -->
+    <path d="M512 330
+             C 426 312, 352 350, 344 422
+             C 300 436, 292 506, 332 536
+             C 318 596, 366 660, 446 656
+             C 470 690, 554 690, 578 656
+             C 658 660, 706 596, 692 536
+             C 732 506, 724 436, 680 422
+             C 672 350, 598 312, 512 330 Z"/>
+    <!-- central seam -->
+    <path d="M512 332 L512 668"/>
+    <!-- left folds -->
+    <path d="M440 396 C 482 424, 482 470, 440 498"/>
+    <path d="M408 540 C 452 560, 462 604, 430 640"/>
+    <!-- right folds -->
+    <path d="M584 396 C 542 424, 542 470, 584 498"/>
+    <path d="M616 540 C 572 560, 562 604, 594 640"/>
+  </g>
+</svg>
