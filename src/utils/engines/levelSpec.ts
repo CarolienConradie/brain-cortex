@@ -1,4 +1,4 @@
-import { ExerciseType } from '../../types';
+import { Difficulty, ExerciseType } from '../../types';
 
 /**
  * Schema for level-based exercise progression.
@@ -103,6 +103,25 @@ export interface LevelProgression {
 
 /** Default window size when a criterion omits it. */
 export const DEFAULT_WINDOW_SIZE = 5;
+
+/**
+ * Back-compat: an engine that hasn't yet been migrated to consume
+ * `DifficultyVector` directly can still be driven by a `Difficulty` string.
+ * Levels carry their legacy difficulty under `vector.custom.legacyDifficulty`
+ * during the transition. This helper resolves it, with a sensible fallback.
+ */
+export function levelToLegacyDifficulty(
+  progression: LevelProgression,
+  level: number,
+  fallback: Difficulty = 'beginner',
+): Difficulty {
+  const spec = getLevel(progression, level);
+  const raw = spec?.vector.custom?.legacyDifficulty;
+  if (raw === 'beginner' || raw === 'easy' || raw === 'medium' || raw === 'hard') {
+    return raw;
+  }
+  return fallback;
+}
 
 // ─── Schema helpers (pure) ───────────────────────────────────────────────────
 

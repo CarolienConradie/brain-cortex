@@ -1,5 +1,6 @@
 import { ExerciseType } from '../../types';
 import { LevelProgression } from './levelSpec';
+import { multiplicationProgression } from './levels/multiplication.levels';
 
 /**
  * Registry of per-exercise-type level progressions.
@@ -14,7 +15,9 @@ import { LevelProgression } from './levelSpec';
  * entirely (no levels tracked, no toast events, no behaviour change).
  */
 
-const REGISTRY: Partial<Record<ExerciseType, LevelProgression>> = {};
+const REGISTRY: Partial<Record<ExerciseType, LevelProgression>> = {
+  multiplication: multiplicationProgression,
+};
 
 /** Returns the registered progression for an exercise type, if any. */
 export function getProgression(type: ExerciseType): LevelProgression | undefined {

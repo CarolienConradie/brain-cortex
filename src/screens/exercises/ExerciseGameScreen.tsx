@@ -74,7 +74,7 @@ function Stopwatch({
 }
 
 export default function ExerciseGameScreen({ navigation, route }: Props) {
-  const { difficulty, exerciseType, workoutDate, workoutExerciseId, source, mix } = route.params;
+  const { difficulty, exerciseType, workoutDate, workoutExerciseId, source, mix, level } = route.params;
   const markExerciseComplete = useWorkoutStore((s) => s.markExerciseComplete);
   const recordExercise = useProgressStore((s) => s.recordExercise);
   const logSession = useEventLogStore((s) => s.logSession);
@@ -364,7 +364,14 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const finishGame = useCallback((finalResults: QuestionResult[]) => {
     setPhase('done');
     // Session is labelled by the chosen difficulty; CAT varied it in-session.
-    const sessionResult = buildSessionResult(finalResults, exerciseType, difficulty, timer.getSessionStartMs());
+    const sessionResult = buildSessionResult(
+      finalResults,
+      exerciseType,
+      difficulty,
+      timer.getSessionStartMs(),
+      // Multiplication doesn't surface hints yet, so always 0; boss levels TBD.
+      { level, hintsUsed: 0, isBossRound: false },
+    );
     recordExercise(sessionResult);
     // Rich per-question logging for the data-science dataset.
     logSession(sessionResult, source ?? (workoutDate ? 'workout' : 'train'), timer.getSessionStartMs());
@@ -376,7 +383,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
         navigation.replace('Results', { sessionResult, workoutDate, workoutExerciseId });
       }
     }, 300);
-  }, [exerciseType, difficulty, navigation, workoutDate, workoutExerciseId, source, markExerciseComplete, recordExercise, logSession]);
+  }, [exerciseType, difficulty, level, navigation, workoutDate, workoutExerciseId, source, markExerciseComplete, recordExercise, logSession]);
 
   // ─── Quit ─────────────────────────────────────────────────────────────────────
   const handleQuit = () => {

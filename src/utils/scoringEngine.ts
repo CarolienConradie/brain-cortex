@@ -52,12 +52,23 @@ export function calculateXP(
   return Math.round((base + accuracyBonus) * difficultyBonus[difficulty]);
 }
 
+/** Optional level metadata captured alongside a session. */
+export interface SessionLevelMeta {
+  /** Level the session was played at. */
+  level?: number;
+  /** Hints the player surfaced or used (0 = no-hint completion). */
+  hintsUsed?: number;
+  /** True when the session was a boss-round level. */
+  isBossRound?: boolean;
+}
+
 /** Build a full SessionResult from collected question results. */
 export function buildSessionResult(
   results: QuestionResult[],
   exerciseType: ExerciseType,
   difficulty: Difficulty,
-  sessionStartMs: number
+  sessionStartMs: number,
+  levelMeta: SessionLevelMeta = {}
 ): SessionResult {
   const correct = results.filter((r) => r.isCorrect).length;
   const accuracy = results.length > 0 ? correct / results.length : 0;
@@ -79,6 +90,9 @@ export function buildSessionResult(
     totalDurationMs,
     xpEarned,
     completedAt: new Date().toISOString(),
+    level: levelMeta.level,
+    hintsUsed: levelMeta.hintsUsed,
+    isBossRound: levelMeta.isBossRound,
   };
 }
 
