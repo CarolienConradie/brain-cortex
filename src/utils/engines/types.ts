@@ -6,6 +6,7 @@ import {
   InteractionKind,
 } from '../../types';
 import { WorkoutCategory } from '../../types/workout';
+import { DifficultyVector } from './levelSpec';
 
 /** Static descriptor for an exercise type — drives catalog, scheduler, and UI. */
 export interface ExerciseMeta {
@@ -27,14 +28,18 @@ export interface ExerciseMeta {
 export interface ExerciseEngine {
   meta: ExerciseMeta;
 
-  /** Generate `count` questions at the given difficulty. */
-  generate(difficulty: Difficulty, count: number): ExerciseQuestion[];
+  /**
+   * Generate `count` questions. Engines that have migrated to the level
+   * system read knobs from `vector` when provided (par time, item count,
+   * etc.); legacy engines ignore it and key off `difficulty`.
+   */
+  generate(difficulty: Difficulty, count: number, vector?: DifficultyVector): ExerciseQuestion[];
 
-  /** Generate a single question at the given difficulty (for adaptive sessions). */
-  generateOne(difficulty: Difficulty): ExerciseQuestion;
+  /** Generate a single question (for adaptive sessions). See `generate`. */
+  generateOne(difficulty: Difficulty, vector?: DifficultyVector): ExerciseQuestion;
 
   /** Per-question "par" time in ms — the reference for scaling speed points (not a limit). */
-  parTimeMs(difficulty: Difficulty): number;
+  parTimeMs(difficulty: Difficulty, vector?: DifficultyVector): number;
 
   /** Whether the user's raw answer string is correct for this question. */
   isCorrect(question: ExerciseQuestion, rawAnswer: string): boolean;
@@ -49,5 +54,5 @@ export interface ExerciseEngine {
    * Optional: for exercises with a "study then recall" flow (e.g. memory),
    * how long the study phase lasts in ms. Absent = no study phase.
    */
-  studyDurationMs?(difficulty: Difficulty): number;
+  studyDurationMs?(difficulty: Difficulty, vector?: DifficultyVector): number;
 }

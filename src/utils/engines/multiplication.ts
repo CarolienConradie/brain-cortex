@@ -1,12 +1,31 @@
 import { MultiplicationQuestion } from '../../types';
-import { generateQuestions } from '../questionGenerator';
+import { generateQuestions, OperandRange, operandRangeFor } from '../questionGenerator';
 import { PAR_TIMES_MS } from '../scoringEngine';
+import { DifficultyVector } from './levelSpec';
 import { ExerciseEngine } from './types';
 
 /**
  * Multiplication — trains processing speed via timed mental arithmetic.
- * Wraps the existing questionGenerator + scoringEngine so behaviour is unchanged.
+ *
+ * When a `DifficultyVector` is supplied (level-driven session), the engine
+ * reads par time and operand range from it. When omitted, falls back to the
+ * legacy Difficulty-keyed defaults so existing callers (CAT step, workouts,
+ * mistake-replay) keep working unchanged.
  */
+function rangeFromVector(vector: DifficultyVector | undefined, difficulty: import('../../types').Difficulty): OperandRange {
+  const fallback = operandRangeFor(difficulty);
+  const custom = vector?.custom;
+  if (!custom) return fallback;
+  const a = custom.aRange as Partial<{ min: number; max: number }> | undefined;
+  const b = custom.bRange as Partial<{ min: number; max: number }> | undefined;
+  return {
+    aMin: a?.min ?? fallback.aMin,
+    aMax: a?.max ?? fallback.aMax,
+    bMin: b?.min ?? fallback.bMin,
+    bMax: b?.max ?? fallback.bMax,
+  };
+}
+
 export const multiplicationEngine: ExerciseEngine = {
   meta: {
     type: 'multiplication',
@@ -18,16 +37,16 @@ export const multiplicationEngine: ExerciseEngine = {
     interaction: 'numeric-input',
   },
 
-  generate(difficulty, count) {
-    return generateQuestions('multiplication', difficulty, count);
+  generate(difficulty, count, vector) {
+    return generateQuestions('multiplication', difficulty, count, rangeFromVector(vector, difficulty));
   },
 
-  generateOne(difficulty) {
-    return generateQuestions('multiplication', difficulty, 1)[0];
+  generateOne(difficulty, vector) {
+    return generateQuestions('multiplication', difficulty, 1, rangeFromVector(vector, difficulty))[0];
   },
 
-  parTimeMs(difficulty) {
-    return PAR_TIMES_MS[difficulty];
+  parTimeMs(difficulty, vector) {
+    return vector?.parTimeMs ?? PAR_TIMES_MS[difficulty];
   },
 
   isCorrect(question, rawAnswer) {
