@@ -28,7 +28,7 @@ import {
   getDomainSpeedTrends,
   DayStats,
 } from '../utils/analyticsHelpers';
-import { getCoachInsights, getDomainTrends, DomainTrend } from '../utils/insightsEngine';
+import { getDomainTrends, DomainTrend } from '../utils/insightsEngine';
 import { Colors, FontSize, FontWeight, Spacing, Radius } from '../constants/theme';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
 import Card from '../components/Card';
@@ -61,15 +61,6 @@ const xAxisStyle = {
 const CHART_PAD_BAR = { top: 12, bottom: 44, left: 52, right: 12 };
 const CHART_PAD_LINE = { top: 16, bottom: 44, left: 52, right: 16 };
 const CHART_H = 196;
-
-function toneBg(tone: string): string {
-  switch (tone) {
-    case 'focus': return Colors.primaryLight;
-    case 'win':   return Colors.successLight;
-    case 'nudge': return Colors.warningLight;
-    default:      return Colors.surfaceAlt;
-  }
-}
 
 // ─── Main screen ─────────────────────────────────────────────────────────────
 
@@ -108,10 +99,6 @@ export default function AnalyticsScreen() {
   const playedDomains = useMemo(
     () => DOMAIN_ORDER.filter((d) => domains[d].sessions > 0 || baselineScores[d] != null),
     [domains, baselineScores]
-  );
-  const coachInsights = useMemo(
-    () => getCoachInsights({ domains, baselineScores, history: sessionHistory, streak }),
-    [domains, baselineScores, sessionHistory, streak]
   );
   const trendMap = useMemo(() => {
     const m: Record<string, DomainTrend> = {};
@@ -477,22 +464,6 @@ export default function AnalyticsScreen() {
         )}
       </ChartCard>
 
-      {/* ── Brain Coach ────────────────────────────────────────────────────── */}
-      {coachInsights.length > 0 && (
-        <View style={styles.insightsSection}>
-          <Text style={styles.sectionTitle}>🧠 Brain Coach</Text>
-          {coachInsights.map((ins) => (
-            <View key={ins.id} style={[styles.coachRow, { backgroundColor: toneBg(ins.tone) }]}>
-              <Text style={styles.coachRowIcon}>{ins.icon}</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.coachRowTitle}>{ins.title}</Text>
-                <Text style={styles.coachRowBody}>{ins.body}</Text>
-              </View>
-            </View>
-          ))}
-        </View>
-      )}
-
       {/* ── All-time bests ─────────────────────────────────────────────────── */}
       {hasAny && (
         <Card variant="elevated" style={styles.bestsCard}>
@@ -776,25 +747,12 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 
-  // Insights
-  insightsSection: { marginBottom: Spacing.md },
   sectionTitle: {
     fontSize: FontSize.lg,
     fontWeight: FontWeight.semibold,
     color: Colors.text,
     marginBottom: Spacing.sm,
   },
-  coachRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    marginBottom: Spacing.sm,
-  },
-  coachRowIcon: { fontSize: 20, marginTop: 1 },
-  coachRowTitle: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: Colors.text },
-  coachRowBody: { fontSize: FontSize.sm, color: Colors.textSecondary, lineHeight: 19, marginTop: 2 },
 
   // All-time bests
   bestsCard: { marginBottom: Spacing.md },

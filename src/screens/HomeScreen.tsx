@@ -25,8 +25,7 @@ import {
 import Card from '../components/Card';
 import ProgressBar from '../components/ProgressBar';
 import { getTodayDateStr } from '../utils/workoutScheduler';
-import { getEngineForDomain, getEngine, getEnginesForDomain } from '../utils/engines';
-import { getPrimaryFocus } from '../utils/insightsEngine';
+import { getEngine, getEnginesForDomain } from '../utils/engines';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -56,18 +55,6 @@ export default function HomeScreen() {
   const workout = getTodaysWorkout({ count: DAILY_WORKOUT_COUNT, domains, baselineScores, recentDomains });
   const playedDomains = DOMAIN_ORDER.filter((d) => domains[d].sessions > 0 || baselineScores[d] != null);
 
-  const coachFocus = getPrimaryFocus({ domains, baselineScores, history: sessionHistory, streak });
-  const handleTrainFocus = () => {
-    if (!coachFocus) return;
-    const engine = getEngineForDomain(coachFocus.domain);
-    if (!engine) return;
-    navigation.navigate('ExerciseGame', {
-      difficulty: domains[coachFocus.domain].adaptiveDifficulty,
-      exerciseType: engine.meta.type,
-      source: 'coach',
-      mix: true,
-    });
-  };
   const completedCount = workout.exercises.filter((e) => e.completed).length;
   const totalCount = workout.exercises.length;
   const allDone = completedCount === totalCount;
@@ -178,25 +165,6 @@ export default function HomeScreen() {
             if (next) handleStartExercise(next);
           }}
         />
-      )}
-
-      {/* Brain Coach */}
-      {coachFocus && (
-        <View style={styles.coachCard}>
-          <Text style={styles.coachKicker}>🧠 BRAIN COACH</Text>
-          <Text style={styles.coachTitle}>
-            Today's focus: {DOMAIN_META[coachFocus.domain].label}
-          </Text>
-          <Text style={styles.coachBody}>
-            It's your lowest domain at {coachFocus.score}
-            {coachFocus.projected && coachFocus.projected > coachFocus.score
-              ? ` — a few sessions could lift it to ~${coachFocus.projected}.`
-              : '.'}
-          </Text>
-          <TouchableOpacity style={styles.coachBtn} onPress={handleTrainFocus} activeOpacity={0.85}>
-            <Text style={styles.coachBtnText}>Train {DOMAIN_META[coachFocus.domain].label} →</Text>
-          </TouchableOpacity>
-        </View>
       )}
 
       {/* Weekly check-in (fixed benchmark) */}
@@ -459,33 +427,6 @@ const styles = StyleSheet.create({
   levelPillText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.primary },
 
   statsRow: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md },
-
-  coachCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    marginBottom: Spacing.md,
-    borderWidth: 1.5,
-    borderColor: Colors.primaryLight,
-    ...Shadow.sm,
-  },
-  coachKicker: {
-    fontSize: FontSize.xs,
-    fontWeight: FontWeight.extrabold,
-    color: Colors.primary,
-    letterSpacing: 0.8,
-    marginBottom: 4,
-  },
-  coachTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold, color: Colors.text },
-  coachBody: { fontSize: FontSize.sm, color: Colors.textSecondary, lineHeight: 20, marginTop: 4, marginBottom: Spacing.md },
-  coachBtn: {
-    alignSelf: 'flex-start',
-    backgroundColor: Colors.primary,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 10,
-    borderRadius: Radius.full,
-  },
-  coachBtnText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.white },
 
   benchmarkCard: {
     flexDirection: 'row',
