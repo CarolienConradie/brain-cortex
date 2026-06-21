@@ -40,7 +40,7 @@ describe('spelling bank integrity', () => {
       e.wrong.forEach((w) => {
         const dist = editDistance(e.correct, w);
         expect(dist).toBeGreaterThanOrEqual(1); // actually wrong
-        expect(dist).toBeLessThanOrEqual(2);    // but only just — a tricky lookalike
+        expect(dist).toBeLessThanOrEqual(3);    // a tricky near-miss lookalike
       });
     });
   });

@@ -62,13 +62,17 @@ export type ExerciseType =
   | 'addition'
   | 'memory-sequence'
   | 'number-memory'
+  | 'word-list-recall'
   | 'pattern'
   | 'odd-one-out'
   | 'equation-fix'
   | 'focus-count'
   | 'odd-symbol'
+  | 'stroop'
   | 'word-match'
-  | 'spelling';
+  | 'spelling'
+  | 'analogies'
+  | 'sentence-fix';
 
 /** Cognitive domains the app trains. */
 export type CognitiveDomain = 'speed' | 'memory' | 'attention' | 'reasoning' | 'language';

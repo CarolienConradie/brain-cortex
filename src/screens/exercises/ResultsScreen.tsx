@@ -90,6 +90,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
   const grade = gradeSession(accuracy, totalScore, difficulty);
   const gradeMeta = GRADE_META[grade];
   const correctCount = questions.filter((q) => q.isCorrect).length;
+  const wrongQuestions = questions.filter((q) => !q.isCorrect);
 
   // ─── Entry animations ───────────────────────────────────────────────────────
   const headerScale = useRef(new Animated.Value(0.7)).current;
@@ -317,6 +318,30 @@ export default function ResultsScreen({ navigation, route }: Props) {
             </View>
           );
         })()}
+
+        {/* Mistakes to review */}
+        {wrongQuestions.length > 0 && (
+          <View style={styles.mistakesSection}>
+            <Text style={styles.mistakesTitle}>📖 Review Your Mistakes</Text>
+            {wrongQuestions.map((r, i) => {
+              const label = r.question.prompt ?? r.question.displayText;
+              const rule = (r.question.payload as Record<string, unknown> | undefined)?.rule as string | undefined;
+              return (
+                <View key={`mistake-${i}`} style={styles.mistakeCard}>
+                  <Text style={styles.mistakePrompt}>{label}</Text>
+                  {r.question.displayText !== label && (
+                    <Text style={styles.mistakeContext}>{r.question.displayText}</Text>
+                  )}
+                  <View style={styles.mistakeRow}>
+                    <Text style={styles.mistakeWrong}>✗ {r.userAnswerLabel ?? 'No answer'}</Text>
+                    <Text style={styles.mistakeCorrect}>✓ {r.correctAnswerLabel}</Text>
+                  </View>
+                  {rule && <Text style={styles.mistakeRule}>💡 {rule}</Text>}
+                </View>
+              );
+            })}
+          </View>
+        )}
 
         {/* XP level progress */}
         <Card variant="elevated" style={styles.card}>
@@ -641,6 +666,55 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     color: Colors.textSecondary,
     marginTop: 2,
+  },
+  // ── Mistakes review ──
+  mistakesSection: { marginBottom: Spacing.md },
+  mistakesTitle: {
+    fontSize: FontSize.lg,
+    fontWeight: FontWeight.semibold,
+    color: Colors.text,
+    marginBottom: Spacing.sm,
+  },
+  mistakeCard: {
+    backgroundColor: Colors.errorLight,
+    borderRadius: Radius.md,
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+    borderWidth: 1,
+    borderColor: `${Colors.error}30`,
+  },
+  mistakePrompt: {
+    fontSize: FontSize.md,
+    fontWeight: FontWeight.semibold,
+    color: Colors.text,
+    marginBottom: 4,
+  },
+  mistakeContext: {
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+    marginBottom: 6,
+    fontStyle: 'italic',
+  },
+  mistakeRow: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+    flexWrap: 'wrap',
+  },
+  mistakeWrong: {
+    fontSize: FontSize.sm,
+    color: Colors.error,
+    fontWeight: FontWeight.bold,
+  },
+  mistakeCorrect: {
+    fontSize: FontSize.sm,
+    color: Colors.success,
+    fontWeight: FontWeight.bold,
+  },
+  mistakeRule: {
+    fontSize: FontSize.sm,
+    color: Colors.primary,
+    marginTop: 6,
+    fontWeight: FontWeight.medium,
   },
   // ── Level progress ──
   xpProgressSub: {

@@ -29,6 +29,7 @@ import { useGameTimer } from '../../hooks/useGameTimer';
 import { useWorkoutStore } from '../../store/workoutStore';
 import { useProgressStore } from '../../store/progressStore';
 import { useEventLogStore } from '../../store/eventLogStore';
+import { useMistakeStore } from '../../store/mistakeStore';
 import ChoiceAnswer from './interactions/ChoiceAnswer';
 import SequenceTiles from './interactions/SequenceTiles';
 
@@ -77,6 +78,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const markExerciseComplete = useWorkoutStore((s) => s.markExerciseComplete);
   const recordExercise = useProgressStore((s) => s.recordExercise);
   const logSession = useEventLogStore((s) => s.logSession);
+  const recordMistake = useMistakeStore((s) => s.recordMistake);
   const insets = useSafeAreaInsets();
   const timer = useGameTimer();
 
@@ -289,6 +291,17 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       setLastIsCorrect(isCorrect);
     }
 
+    if (!isCorrect && rawAnswer !== null) {
+      recordMistake({
+        exerciseType: qEngine.meta.type,
+        difficulty: liveDiffRef.current,
+        prompt: question.prompt ?? question.displayText,
+        displayText: question.displayText,
+        correctAnswer: qEngine.correctAnswerLabel(question),
+        userAnswer: qEngine.formatUserAnswer(rawAnswer),
+      });
+    }
+
     const points = scoreQuestion(isCorrect, responseTime, parTimeMs, newStreak);
 
     const result: QuestionResult = {
@@ -387,6 +400,13 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const tiles = question?.choices ?? [];
   const difficultyColor = DIFF_COLOR[liveDifficulty];
   const studyBarWidth = studyBarAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
+
+  const STROOP_COLORS: Record<string, string> = {
+    RED: '#E53E3E', BLUE: '#3182CE', GREEN: '#38A169',
+    YELLOW: '#D69E2E', PURPLE: '#805AD5', ORANGE: '#DD6B20',
+  };
+  const isStroop = currentEngineRef.current?.meta.type === 'stroop';
+  const stroopInkColor = isStroop ? STROOP_COLORS[String(question?.payload?.inkColor ?? '')] : undefined;
 
   const defaultPrompt =
     liveInteraction === 'numeric-input' ? 'What is'
@@ -546,7 +566,8 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
                 <Animated.Text
                   style={[
                     styles.questionText,
-                    { fontSize: qFontSize },
+                    { fontSize: isStroop ? 64 : qFontSize },
+                    stroopInkColor ? { color: stroopInkColor, fontWeight: '900' } : undefined,
                     { opacity: questionOpacity, transform: [{ translateY: questionSlide }] },
                   ]}
                 >
