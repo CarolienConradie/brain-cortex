@@ -24,6 +24,8 @@ import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../con
 import { scoreQuestion, buildSessionResult } from '../../utils/scoringEngine';
 import { stepWithinSession } from '../../utils/difficultyEngine';
 import { getEngine, getEnginesForDomain, ExerciseEngine } from '../../utils/engines';
+import { getProgression } from '../../utils/engines/progressions';
+import { DifficultyVector, LevelSpec, getLevel } from '../../utils/engines/levelSpec';
 import { DOMAIN_META } from '../../constants/domains';
 import { useGameTimer } from '../../hooks/useGameTimer';
 import { useWorkoutStore } from '../../store/workoutStore';
@@ -92,7 +94,25 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     () => (mix ? [engine, ...getEnginesForDomain(domain).filter((e) => e !== engine)] : [engine]),
     [mix, engine, domain]
   );
-  const startParTime = useMemo(() => engine.parTimeMs(difficulty), [engine, difficulty]);
+
+  // Level-driven session: resolve the level spec once. The engine reads the
+  // vector knobs; the screen reads isBoss for SessionResult. When the player
+  // launched from a workout or the legacy difficulty buttons, `level` is
+  // undefined and engines fall back to the Difficulty-keyed defaults.
+  const levelSpec = useMemo<LevelSpec | undefined>(() => {
+    if (level == null) return undefined;
+    const progression = getProgression(exerciseType);
+    if (!progression) return undefined;
+    return getLevel(progression, level);
+  }, [level, exerciseType]);
+  const levelVector: DifficultyVector | undefined = levelSpec?.vector;
+  const useVector = levelVector != null;
+  const isBossRound = Boolean(levelSpec?.isBoss);
+
+  const startParTime = useMemo(
+    () => engine.parTimeMs(difficulty, levelVector),
+    [engine, difficulty, levelVector]
+  );
 
   // ─── Game state ─────────────────────────────────────────────────────────────
   const [phase, setPhase] = useState<GamePhase>('loading');
@@ -193,15 +213,18 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       const seq = x.payload?.sequence;
       return Array.isArray(seq) ? (seq as string[]).join(',') : x.displayText;
     };
-    let q = qEngine.generateOne(diff);
+    // Only pass the vector to the *primary* engine — mix-mode rotation
+    // through sibling engines uses their default Difficulty-keyed knobs.
+    const vectorForCall = qEngine === engine ? levelVector : undefined;
+    let q = qEngine.generateOne(diff, vectorForCall);
     let attempts = 0;
     while (attempts < 4 && keyOf(q) === lastKeyRef.current) {
-      q = qEngine.generateOne(diff);
+      q = qEngine.generateOne(diff, vectorForCall);
       attempts++;
     }
     lastKeyRef.current = keyOf(q);
     currentQuestionRef.current = q;
-    currentParTimeRef.current = qEngine.parTimeMs(diff);
+    currentParTimeRef.current = qEngine.parTimeMs(diff, vectorForCall);
 
     setCurrentQuestion(q);
     setLiveInteraction(qEngine.meta.interaction);
@@ -210,13 +233,13 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     setUserInput('');
     setSeqAnswer([]);
 
-    const studyMs = qEngine.studyDurationMs?.(diff);
+    const studyMs = qEngine.studyDurationMs?.(diff, vectorForCall);
     if (qEngine.meta.interaction === 'sequence-recall' && studyMs) {
       beginStudy(index, studyMs, q);
     } else {
       beginRecall(index);
     }
-  }, [enginePool]);
+  }, [enginePool, engine, levelVector]);
 
   const beginStudy = useCallback((index: number, studyMs: number, _q: ExerciseQuestion) => {
     setPhase('study');
@@ -319,14 +342,18 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     resultsRef.current = newResults;
 
     // ── Real-time adaptive difficulty (CAT) ──
-    recentRef.current = [...recentRef.current, isCorrect];
-    const nextDiff = stepWithinSession(liveDiffRef.current, recentRef.current);
-    if (nextDiff !== liveDiffRef.current) {
-      const dir: 'up' | 'down' =
-        DIFF_ORDER.indexOf(nextDiff) > DIFF_ORDER.indexOf(liveDiffRef.current) ? 'up' : 'down';
-      liveDiffRef.current = nextDiff;
-      recentRef.current = [];
-      if (isMounted.current) triggerFlash(dir, nextDiff);
+    // Disabled for level-driven sessions: the player picked a specific level
+    // and the session should hold that bar for the whole 10 questions.
+    if (!useVector) {
+      recentRef.current = [...recentRef.current, isCorrect];
+      const nextDiff = stepWithinSession(liveDiffRef.current, recentRef.current);
+      if (nextDiff !== liveDiffRef.current) {
+        const dir: 'up' | 'down' =
+          DIFF_ORDER.indexOf(nextDiff) > DIFF_ORDER.indexOf(liveDiffRef.current) ? 'up' : 'down';
+        liveDiffRef.current = nextDiff;
+        recentRef.current = [];
+        if (isMounted.current) triggerFlash(dir, nextDiff);
+      }
     }
 
     if (isMounted.current) {
@@ -350,7 +377,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
         beginQuestion(index + 1);
       }
     }, FEEDBACK_MS);
-  }, [engine]);
+  }, [engine, useVector]);
 
   const triggerFlash = useCallback((dir: 'up' | 'down', to: Difficulty) => {
     setDifficultyFlash({ dir, to });
@@ -369,8 +396,9 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       exerciseType,
       difficulty,
       timer.getSessionStartMs(),
-      // Multiplication doesn't surface hints yet, so always 0; boss levels TBD.
-      { level, hintsUsed: 0, isBossRound: false },
+      // Multiplication doesn't surface hints yet, so hintsUsed stays 0.
+      // isBossRound is derived from the selected level's spec.
+      { level, hintsUsed: 0, isBossRound },
     );
     recordExercise(sessionResult);
     // Rich per-question logging for the data-science dataset.
@@ -383,7 +411,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
         navigation.replace('Results', { sessionResult, workoutDate, workoutExerciseId });
       }
     }, 300);
-  }, [exerciseType, difficulty, level, navigation, workoutDate, workoutExerciseId, source, markExerciseComplete, recordExercise, logSession]);
+  }, [exerciseType, difficulty, level, isBossRound, navigation, workoutDate, workoutExerciseId, source, markExerciseComplete, recordExercise, logSession]);
 
   // ─── Quit ─────────────────────────────────────────────────────────────────────
   const handleQuit = () => {
