@@ -4,8 +4,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CognitiveDomain, Difficulty, ExerciseType, SessionResult } from '../types';
 import { getAdaptiveDifficulty } from '../utils/difficultyEngine';
 import { getEngine } from '../utils/engines';
+import { getProgression } from '../utils/engines/progressions';
+import { assessUnlock, MasterySessionLike } from '../utils/masteryEngine';
 import { getLevelFromXP } from '../constants/levels';
 import type { AchievementId, UnlockedAchievement } from '../constants/achievements';
+import { ExerciseLevelState, migrateProgressStore } from './progressMigration';
+
+export type { ExerciseLevelState } from './progressMigration';
+export { migrateProgressStore } from './progressMigration';
 
 // Re-exported for backwards compatibility — the catalogs now live in pure
 // modules (src/constants/levels.ts, src/constants/achievements.ts) so the docs
@@ -31,6 +37,22 @@ export interface SessionRecord {
   xpEarned: number;         // after streak bonus
   difficulty: string;
   completedAt: string;
+  /** Level the session was played at; absent on legacy records. */
+  level?: number;
+  /** Hints surfaced or used during the session; absent = unknown. */
+  hintsUsed?: number;
+  /** True when the session was a boss-round level. */
+  isBossRound?: boolean;
+}
+
+// ─── Per-exercise-type level state ───────────────────────────────────────────
+
+// `ExerciseLevelState` is defined in ./progressMigration and re-exported above.
+
+export interface PendingExerciseUnlock {
+  type: ExerciseType;
+  fromLevel: number;
+  toLevel: number;
 }
 
 // ─── Per-domain cognitive stats ──────────────────────────────────────────────
@@ -114,6 +136,8 @@ export interface ProgressSnapshot {
   xpEarnedTodayDate: string | null;
   sessionHistory: SessionRecord[];
   domains: Record<CognitiveDomain, DomainStat>;
+  /** Per-exercise-type level state; only populated for types with a progression. */
+  exerciseLevels: Partial<Record<ExerciseType, ExerciseLevelState>>;
   unlockedAchievements: UnlockedAchievement[];
   baselineCompleted: boolean;
   baselineScores: Partial<Record<CognitiveDomain, number>>;  // starting-point snapshot
@@ -141,6 +165,7 @@ interface ProgressState {
 
   sessionHistory: SessionRecord[];
   domains: Record<CognitiveDomain, DomainStat>;
+  exerciseLevels: Partial<Record<ExerciseType, ExerciseLevelState>>;
   baselineCompleted: boolean;
   baselineScores: Partial<Record<CognitiveDomain, number>>;
   puzzleSolvedDate: string | null;
@@ -152,6 +177,7 @@ interface ProgressState {
   pendingLevelUps: number;
   pendingAchievements: AchievementId[];
   pendingDifficultyChange: { from: Difficulty; to: Difficulty } | null;
+  pendingExerciseUnlocks: PendingExerciseUnlock[];
 
   recordExercise: (result: SessionResult) => void;
   checkAndUpdateStreak: () => void;
@@ -161,6 +187,8 @@ interface ProgressState {
   solveDailyPuzzle: (amount: number) => void;
   setResearchConsent: (value: boolean) => void;
   markBenchmarkDone: () => void;
+  /** Set the active level for an exercise type. No-ops above highestUnlocked. */
+  setExerciseLevel: (type: ExerciseType, level: number) => void;
   /** Reset all progress to a clean slate (e.g. on sign-out). */
   reset: () => void;
 }
@@ -182,6 +210,7 @@ function freshProgressState() {
     unlockedAchievements: [] as UnlockedAchievement[],
     sessionHistory: [] as SessionRecord[],
     domains: initDomains(),
+    exerciseLevels: {} as Partial<Record<ExerciseType, ExerciseLevelState>>,
     baselineCompleted: false,
     baselineScores: {} as Partial<Record<CognitiveDomain, number>>,
     puzzleSolvedDate: null as string | null,
@@ -191,6 +220,7 @@ function freshProgressState() {
     pendingLevelUps: 0,
     pendingAchievements: [] as AchievementId[],
     pendingDifficultyChange: null as { from: Difficulty; to: Difficulty } | null,
+    pendingExerciseUnlocks: [] as PendingExerciseUnlock[],
   };
 }
 
@@ -210,6 +240,7 @@ export function getProgressSnapshot(s: ProgressState): ProgressSnapshot {
     xpEarnedTodayDate: s.xpEarnedTodayDate,
     sessionHistory: s.sessionHistory,
     domains: s.domains,
+    exerciseLevels: s.exerciseLevels,
     unlockedAchievements: s.unlockedAchievements,
     baselineCompleted: s.baselineCompleted,
     baselineScores: s.baselineScores,
@@ -280,6 +311,9 @@ export const useProgressStore = create<ProgressState>()(
           xpEarned: bonusXP,
           difficulty: result.difficulty,
           completedAt: result.completedAt,
+          level: result.level,
+          hintsUsed: result.hintsUsed,
+          isBossRound: result.isBossRound,
         };
         const newHistory = [...state.sessionHistory, newRecord].slice(-200);
 
@@ -307,6 +341,47 @@ export const useProgressStore = create<ProgressState>()(
           newDomainAdaptive !== prevDomain.adaptiveDifficulty
             ? { from: prevDomain.adaptiveDifficulty, to: newDomainAdaptive }
             : null;
+
+        // ── Level unlock evaluation ──────────────────────────────────────────────
+        // Skipped (no-op) for exercise types that don't have a progression
+        // registered — keeps current behaviour for unmigrated exercises.
+        let newExerciseLevels = state.exerciseLevels;
+        let newExerciseUnlocks = state.pendingExerciseUnlocks;
+        const progression = getProgression(result.exerciseType);
+        if (progression) {
+          const prev =
+            state.exerciseLevels[result.exerciseType] ??
+            { highestUnlocked: 1, currentLevel: 1 };
+          const playedLevel = result.level ?? prev.currentLevel;
+          const masterySessions: MasterySessionLike[] = newHistory
+            .filter((r) => r.exerciseType === result.exerciseType)
+            .map((r) => ({
+              level: r.level ?? prev.currentLevel,
+              accuracy: r.accuracy,
+              avgResponseTimeMs: r.avgResponseTimeMs,
+              hintsUsed: r.hintsUsed,
+              isBossRound: r.isBossRound,
+            }));
+          const assessment = assessUnlock(progression, playedLevel, masterySessions);
+          const nextHighest = Math.max(prev.highestUnlocked, assessment.highestUnlocked);
+          // Auto-advance the active level only when the player was already at
+          // the previous ceiling — never demote a player who chose to revisit
+          // an earlier level.
+          const nextCurrent =
+            nextHighest > prev.highestUnlocked && prev.currentLevel === prev.highestUnlocked
+              ? nextHighest
+              : prev.currentLevel;
+          if (nextHighest > prev.highestUnlocked) {
+            newExerciseUnlocks = [
+              ...state.pendingExerciseUnlocks,
+              { type: result.exerciseType, fromLevel: prev.highestUnlocked, toLevel: nextHighest },
+            ];
+          }
+          newExerciseLevels = {
+            ...state.exerciseLevels,
+            [result.exerciseType]: { highestUnlocked: nextHighest, currentLevel: nextCurrent },
+          };
+        }
 
         // ── Achievements ───────────────────────────────────────────────────────
         const unlockedIds = new Set(state.unlockedAchievements.map((a) => a.id));
@@ -346,6 +421,7 @@ export const useProgressStore = create<ProgressState>()(
           xpEarnedTodayDate: today,
           sessionHistory: newHistory,
           domains: newDomains,
+          exerciseLevels: newExerciseLevels,
           updatedAt: Date.now(),
           unlockedAchievements: [
             ...state.unlockedAchievements,
@@ -354,6 +430,7 @@ export const useProgressStore = create<ProgressState>()(
           pendingLevelUps: levelUps,
           pendingAchievements: newlyUnlocked,
           pendingDifficultyChange: newDifficultyChange,
+          pendingExerciseUnlocks: newExerciseUnlocks,
         });
       },
 
@@ -373,7 +450,12 @@ export const useProgressStore = create<ProgressState>()(
         }
       },
 
-      clearPending: () => set({ pendingLevelUps: 0, pendingAchievements: [], pendingDifficultyChange: null }),
+      clearPending: () => set({
+        pendingLevelUps: 0,
+        pendingAchievements: [],
+        pendingDifficultyChange: null,
+        pendingExerciseUnlocks: [],
+      }),
 
       hydrateFromCloud: (snapshot) => set({
         xp: snapshot.xp,
@@ -390,6 +472,7 @@ export const useProgressStore = create<ProgressState>()(
         sessionHistory: snapshot.sessionHistory ?? [],
         // Merge over a full domain set so every domain key always exists.
         domains: { ...initDomains(), ...(snapshot.domains ?? {}) },
+        exerciseLevels: snapshot.exerciseLevels ?? {},
         unlockedAchievements: snapshot.unlockedAchievements ?? [],
         baselineCompleted: snapshot.baselineCompleted ?? false,
         baselineScores: snapshot.baselineScores ?? {},
@@ -402,6 +485,20 @@ export const useProgressStore = create<ProgressState>()(
       setResearchConsent: (value) => set({ researchConsent: value, updatedAt: Date.now() }),
 
       markBenchmarkDone: () => set({ lastBenchmarkDate: todayStr(), updatedAt: Date.now() }),
+
+      setExerciseLevel: (type, level) => set((state) => {
+        const prev = state.exerciseLevels[type] ?? { highestUnlocked: 1, currentLevel: 1 };
+        // Never let the player select a level they haven't unlocked yet.
+        const clamped = Math.max(1, Math.min(level, prev.highestUnlocked));
+        if (clamped === prev.currentLevel) return state;
+        return {
+          exerciseLevels: {
+            ...state.exerciseLevels,
+            [type]: { ...prev, currentLevel: clamped },
+          },
+          updatedAt: Date.now(),
+        };
+      }),
 
       reset: () => set(freshProgressState()),
 
@@ -438,38 +535,9 @@ export const useProgressStore = create<ProgressState>()(
     }),
     {
       name: 'progress-store',
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => AsyncStorage),
-      migrate: (persisted: any, version: number) => {
-        if (!persisted) return persisted;
-        // v0 → v1: introduce per-domain stats. All prior sessions were
-        // multiplication (the speed domain), so fold legacy data into `speed`.
-        if (version === 0) {
-          const domains = initDomains();
-          domains.speed = {
-            score: typeof persisted.brainScore === 'number' ? persisted.brainScore : 50,
-            sessions: persisted.totalExercisesCompleted ?? 0,
-            bestAccuracy: persisted.bestAccuracy ?? 0,
-            lastPlayed: persisted.lastActiveDate ?? null,
-            adaptiveDifficulty: persisted.adaptiveDifficulty ?? 'medium',
-          };
-          const sessionHistory = Array.isArray(persisted.sessionHistory)
-            ? persisted.sessionHistory.map((r: any) => ({
-                ...r,
-                exerciseType: r.exerciseType ?? 'multiplication',
-                domain: r.domain ?? 'speed',
-              }))
-            : [];
-          const { adaptiveDifficulty, ...rest } = persisted;
-          return {
-            ...rest,
-            domains,
-            sessionHistory,
-            brainScore: aggregateBrainScore(domains),
-          };
-        }
-        return persisted;
-      },
+      migrate: migrateProgressStore,
       partialize: (s) => getProgressSnapshot(s),
     }
   )

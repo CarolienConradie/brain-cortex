@@ -1,0 +1,49 @@
+import { ExerciseType } from '../../types';
+import { LevelProgression } from './levelSpec';
+
+/**
+ * Registry of per-exercise-type level progressions.
+ *
+ * Kept separate from the engine registry on purpose:
+ *   - Engines own generation. Progressions own the unlock/level ladder.
+ *   - This lets us roll out the new level system one exercise at a time
+ *     without forcing every engine to be migrated in lockstep.
+ *
+ * Exercises with no progression registered behave as before — the store
+ * sees `getProgression(type) === undefined` and skips unlock evaluation
+ * entirely (no levels tracked, no toast events, no behaviour change).
+ */
+
+const REGISTRY: Partial<Record<ExerciseType, LevelProgression>> = {};
+
+/** Returns the registered progression for an exercise type, if any. */
+export function getProgression(type: ExerciseType): LevelProgression | undefined {
+  return REGISTRY[type];
+}
+
+/** Returns all exercise types that currently have a progression registered. */
+export function getProgressedExerciseTypes(): ExerciseType[] {
+  return Object.keys(REGISTRY) as ExerciseType[];
+}
+
+/**
+ * Test-only registration helper. Production code should populate the
+ * registry by writing a static `register(...)` import at module-load time
+ * once the first engine adopts a real progression. Until then this stays
+ * the only way to inject one.
+ */
+export function __setProgressionForTesting(
+  type: ExerciseType,
+  progression: LevelProgression | undefined,
+): void {
+  if (progression == null) {
+    delete REGISTRY[type];
+  } else {
+    REGISTRY[type] = progression;
+  }
+}
+
+/** Test-only: wipe every registered progression. */
+export function __clearProgressionsForTesting(): void {
+  (Object.keys(REGISTRY) as ExerciseType[]).forEach((t) => delete REGISTRY[t]);
+}
