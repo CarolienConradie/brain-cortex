@@ -10,7 +10,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuthStore } from '../store/authStore';
-import { useWorkoutStore, DAILY_WORKOUT_COUNT, PUZZLE_QUESTION_COUNT } from '../store/workoutStore';
+import { useWorkoutStore, DAILY_WORKOUT_COUNT } from '../store/workoutStore';
+import { getPuzzleType } from '../utils/puzzleGenerator';
 import { useProgressStore, getLevelProgress, ACHIEVEMENTS, RARITY_COLORS } from '../store/progressStore';
 import { RootStackParamList } from '../types';
 import { AssignedExercise } from '../types/workout';
@@ -380,7 +381,11 @@ function StatCard({
   );
 }
 
+const PUZZLE_NAMES: Record<string, string> = { 'number-cross': 'Number Grid', anagram: 'Anagram Challenge', logic: 'Logic Puzzle' };
+const PUZZLE_EMOJIS: Record<string, string> = { 'number-cross': '🔢', anagram: '🔤', logic: '🧩' };
+
 function PuzzleCard({ solved, onOpen }: { solved: boolean; onOpen: () => void }) {
+  const todayType = getPuzzleType(getTodayDateStr());
   if (solved) {
     return (
       <View style={styles.puzzleCard}>
@@ -392,10 +397,10 @@ function PuzzleCard({ solved, onOpen }: { solved: boolean; onOpen: () => void })
 
   return (
     <TouchableOpacity style={styles.puzzleCard} onPress={onOpen} activeOpacity={0.85}>
-      <Text style={styles.puzzleKicker}>🧩 PUZZLE OF THE DAY</Text>
-      <Text style={styles.puzzlePrompt}>Beat the clock</Text>
+      <Text style={styles.puzzleKicker}>{PUZZLE_EMOJIS[todayType] ?? '🧩'} PUZZLE OF THE DAY</Text>
+      <Text style={styles.puzzlePrompt}>{PUZZLE_NAMES[todayType] ?? 'Daily Puzzle'}</Text>
       <Text style={styles.puzzleQuestion}>
-        {PUZZLE_QUESTION_COUNT} tougher reasoning puzzles, one timer — solve them for bonus XP.
+        A unique brain teaser every day — 3 minutes on the clock, 50 XP if you solve it.
       </Text>
       <View style={styles.puzzleCta}>
         <Text style={styles.puzzleCtaText}>Take the challenge →</Text>

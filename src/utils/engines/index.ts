@@ -11,6 +11,10 @@ import { attentionEngine } from './attention';
 import { oddSymbolEngine } from './oddSymbol';
 import { languageEngine } from './language';
 import { spellingEngine } from './spelling';
+import { stroopEngine } from './stroop';
+import { analogiesEngine } from './analogies';
+import { sentenceFixEngine } from './sentenceFix';
+import { wordListRecallEngine } from './wordListRecall';
 
 export * from './types';
 
@@ -31,12 +35,16 @@ const ENGINES: Partial<Record<ExerciseType, ExerciseEngine>> = {
   // memory
   'memory-sequence': memoryEngine,
   'number-memory': numberMemoryEngine,
+  'word-list-recall': wordListRecallEngine,
   // attention
   'focus-count': attentionEngine,
   'odd-symbol': oddSymbolEngine,
+  stroop: stroopEngine,
   // language
   'word-match': languageEngine,
   spelling: spellingEngine,
+  analogies: analogiesEngine,
+  'sentence-fix': sentenceFixEngine,
 };
 
 /** Get the engine for a type. Throws if the type isn't registered (yet). */
