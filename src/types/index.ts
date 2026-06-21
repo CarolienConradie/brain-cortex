@@ -132,4 +132,10 @@ export interface SessionResult {
   totalDurationMs: number;
   xpEarned: number;
   completedAt: string;
+  /** Level the session was played at, when the exercise has a level progression. */
+  level?: number;
+  /** Number of hints the player surfaced or used. 0 = no-hint completion. */
+  hintsUsed?: number;
+  /** True when the session was a boss-round level. */
+  isBossRound?: boolean;
 }
