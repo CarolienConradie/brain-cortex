@@ -14,8 +14,11 @@ import { Colors, FontSize, FontWeight, Spacing, Radius } from '../../constants/t
 import Card from '../../components/Card';
 import ProgressBar from '../../components/ProgressBar';
 import { assessDifficulty } from '../../utils/difficultyEngine';
-import { useProgressStore, SessionRecord, DomainStat } from '../../store/progressStore';
+import { assessUnlock, MasterySessionLike } from '../../utils/masteryEngine';
+import { useProgressStore, SessionRecord, DomainStat, ExerciseLevelState } from '../../store/progressStore';
 import { getAvailableEngines, ExerciseEngine } from '../../utils/engines';
+import { getProgression } from '../../utils/engines/progressions';
+import { LevelProgression, levelToLegacyDifficulty } from '../../utils/engines/levelSpec';
 import { DOMAIN_META, DOMAIN_ORDER } from '../../constants/domains';
 import { CognitiveDomain } from '../../types';
 
@@ -31,7 +34,7 @@ const DIFFICULTY_META: Record<Difficulty, { label: string; color: string; bg: st
 export default function ExerciseListScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
-  const { sessionHistory, domains } = useProgressStore();
+  const { sessionHistory, domains, exerciseLevels, setExerciseLevel } = useProgressStore();
 
   const engines = getAvailableEngines();
   const coveredDomains = new Set(engines.map((e) => e.meta.domain));
@@ -39,6 +42,18 @@ export default function ExerciseListScreen() {
 
   const handleStart = (difficulty: Difficulty, exerciseType: ExerciseType) => {
     navigation.navigate('ExerciseGame', { difficulty, exerciseType });
+  };
+
+  const handleStartLevel = (
+    exerciseType: ExerciseType,
+    level: number,
+    progression: LevelProgression,
+  ) => {
+    setExerciseLevel(exerciseType, level);
+    // Map the level back to a legacy Difficulty so engines that haven't
+    // migrated to read DifficultyVector directly keep generating correctly.
+    const difficulty = levelToLegacyDifficulty(progression, level);
+    navigation.navigate('ExerciseGame', { exerciseType, difficulty, level });
   };
 
   return (
@@ -61,7 +76,10 @@ export default function ExerciseListScreen() {
           engine={engine}
           sessionHistory={sessionHistory}
           domainStat={domains[engine.meta.domain]}
+          progression={getProgression(engine.meta.type)}
+          levelState={exerciseLevels[engine.meta.type]}
           onStart={handleStart}
+          onStartLevel={handleStartLevel}
         />
       ))}
 
@@ -93,18 +111,29 @@ function EngineCard({
   engine,
   sessionHistory,
   domainStat,
+  progression,
+  levelState,
   onStart,
+  onStartLevel,
 }: {
   engine: ExerciseEngine;
   sessionHistory: SessionRecord[];
   domainStat: DomainStat;
+  progression: LevelProgression | undefined;
+  levelState: ExerciseLevelState | undefined;
   onStart: (difficulty: Difficulty, exerciseType: ExerciseType) => void;
+  onStartLevel: (
+    exerciseType: ExerciseType,
+    level: number,
+    progression: LevelProgression,
+  ) => void;
 }) {
   const domain = engine.meta.domain as CognitiveDomain;
   const domainMeta = DOMAIN_META[domain];
   const domainHistory = sessionHistory.filter((r) => r.domain === domain);
   const assessment = assessDifficulty(domainHistory, domainStat.adaptiveDifficulty);
   const hasData = assessment.metrics.sessionCount >= 2;
+  const usesProgression = progression != null;
 
   return (
     <Card variant="elevated" style={styles.exerciseCard} padding="lg">
@@ -124,8 +153,17 @@ function EngineCard({
 
       <Text style={styles.exerciseDesc}>{engine.meta.description}</Text>
 
-      {/* Adaptive recommendation */}
-      {hasData && (
+      {usesProgression && progression && (
+        <LevelLadder
+          progression={progression}
+          levelState={levelState}
+          sessionHistory={sessionHistory}
+          onStartLevel={onStartLevel}
+        />
+      )}
+
+      {/* Adaptive recommendation — only when no level progression is registered. */}
+      {!usesProgression && hasData && (
         <View style={styles.recommendCard}>
           <View style={styles.recommendHeader}>
             <Text style={styles.recommendTitle}>AI Recommendation</Text>
@@ -152,39 +190,155 @@ function EngineCard({
         </View>
       )}
 
-      <Text style={styles.difficultyLabel}>Choose difficulty</Text>
-
-      <View style={styles.difficultyRow}>
-        {(['beginner', 'easy', 'medium', 'hard'] as Difficulty[]).map((d) => {
-          const meta = DIFFICULTY_META[d];
-          const isRecommended = hasData && assessment.recommendedDifficulty === d;
-          return (
-            <TouchableOpacity
-              key={d}
-              style={[
-                styles.difficultyBtn,
-                { backgroundColor: meta.bg },
-                isRecommended && styles.difficultyBtnRecommended,
-              ]}
-              onPress={() => onStart(d, engine.meta.type)}
-              activeOpacity={0.75}
-            >
-              {isRecommended && (
-                <View style={styles.recommendedBadge}>
-                  <Text style={styles.recommendedBadgeText}>⭐ Best</Text>
-                </View>
-              )}
-              <Text style={styles.difficultyIcon}>{meta.icon}</Text>
-              <Text style={[styles.difficultyBtnLabel, { color: meta.color }]}>{meta.label}</Text>
-              <Text style={[styles.difficultyTime, { color: meta.color }]}>
-                ⚡ ~{Math.round(engine.parTimeMs(d) / 1000)}s
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      {!usesProgression && (
+        <>
+          <Text style={styles.difficultyLabel}>Choose difficulty</Text>
+          <View style={styles.difficultyRow}>
+            {(['beginner', 'easy', 'medium', 'hard'] as Difficulty[]).map((d) => {
+              const meta = DIFFICULTY_META[d];
+              const isRecommended = hasData && assessment.recommendedDifficulty === d;
+              return (
+                <TouchableOpacity
+                  key={d}
+                  style={[
+                    styles.difficultyBtn,
+                    { backgroundColor: meta.bg },
+                    isRecommended && styles.difficultyBtnRecommended,
+                  ]}
+                  onPress={() => onStart(d, engine.meta.type)}
+                  activeOpacity={0.75}
+                >
+                  {isRecommended && (
+                    <View style={styles.recommendedBadge}>
+                      <Text style={styles.recommendedBadgeText}>⭐ Best</Text>
+                    </View>
+                  )}
+                  <Text style={styles.difficultyIcon}>{meta.icon}</Text>
+                  <Text style={[styles.difficultyBtnLabel, { color: meta.color }]}>{meta.label}</Text>
+                  <Text style={[styles.difficultyTime, { color: meta.color }]}>
+                    ⚡ ~{Math.round(engine.parTimeMs(d) / 1000)}s
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </>
+      )}
     </Card>
   );
+}
+
+function LevelLadder({
+  progression,
+  levelState,
+  sessionHistory,
+  onStartLevel,
+}: {
+  progression: LevelProgression;
+  levelState: ExerciseLevelState | undefined;
+  sessionHistory: SessionRecord[];
+  onStartLevel: (
+    exerciseType: ExerciseType,
+    level: number,
+    progression: LevelProgression,
+  ) => void;
+}) {
+  const highestUnlocked = levelState?.highestUnlocked ?? 1;
+  const currentLevel = levelState?.currentLevel ?? 1;
+
+  // Build the mastery session view assessUnlock expects, scoped to this
+  // exercise so other exercises don't contribute to the unlock signal.
+  const masteryHistory: MasterySessionLike[] = sessionHistory
+    .filter((r) => r.exerciseType === progression.exerciseType)
+    .map((r) => ({
+      level: r.level ?? currentLevel,
+      accuracy: r.accuracy,
+      avgResponseTimeMs: r.avgResponseTimeMs,
+      hintsUsed: r.hintsUsed,
+      isBossRound: r.isBossRound,
+    }));
+
+  const assessment = assessUnlock(progression, currentLevel, masteryHistory);
+  const nextLevel = assessment.nextLevel;
+  const blockers = assessment.blockers;
+  const progressPct = Math.round(assessment.progressToNext * 100);
+
+  return (
+    <View style={styles.ladderWrap}>
+      <Text style={styles.ladderTitle}>Levels</Text>
+
+      {progression.levels.map((spec) => {
+        const isUnlocked = spec.level <= highestUnlocked;
+        const isCurrent = spec.level === currentLevel;
+        return (
+          <TouchableOpacity
+            key={spec.level}
+            style={[
+              styles.levelRow,
+              isCurrent && styles.levelRowCurrent,
+              !isUnlocked && styles.levelRowLocked,
+            ]}
+            disabled={!isUnlocked}
+            onPress={() => onStartLevel(progression.exerciseType, spec.level, progression)}
+            activeOpacity={0.75}
+          >
+            <View style={styles.levelNumberBadge}>
+              <Text style={styles.levelNumberText}>{spec.level}</Text>
+            </View>
+            <View style={styles.levelMeta}>
+              <Text style={[styles.levelLabel, !isUnlocked && styles.levelLabelLocked]}>
+                {spec.label}
+                {spec.isBoss ? ' 👑' : ''}
+              </Text>
+              {spec.mechanics.length > 0 && (
+                <Text style={styles.levelMechanics}>
+                  {spec.mechanics.join(' · ')}
+                </Text>
+              )}
+            </View>
+            {isCurrent && (
+              <View style={styles.currentBadge}>
+                <Text style={styles.currentBadgeText}>Current</Text>
+              </View>
+            )}
+            {!isUnlocked && <Text style={styles.lockIcon}>🔒</Text>}
+          </TouchableOpacity>
+        );
+      })}
+
+      {nextLevel && (
+        <View style={styles.unlockProgress}>
+          <View style={styles.unlockHeader}>
+            <Text style={styles.unlockTitle}>Next: {nextLevel.label}</Text>
+            <Text style={styles.unlockPct}>{progressPct}%</Text>
+          </View>
+          <ProgressBar
+            progress={assessment.progressToNext}
+            color={Colors.primary}
+            trackColor={Colors.primaryLight}
+            height={6}
+          />
+          {blockers.length > 0 && (
+            <Text style={styles.unlockBlockers}>
+              {blockers.map((b) => formatBlocker(b)).join(' · ')}
+            </Text>
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function formatBlocker(b: { kind: string; have: number; need: number }): string {
+  switch (b.kind) {
+    case 'minSessions':         return `${b.have}/${b.need} sessions`;
+    case 'minAccuracy':         return `${Math.round(b.have * 100)}/${Math.round(b.need * 100)}% accuracy`;
+    case 'minStreak':           return `streak ${b.have}/${b.need}`;
+    case 'noHintCompletions':   return `no-hint ${b.have}/${b.need}`;
+    case 'bossWinsRequired':    return `boss wins ${b.have}/${b.need}`;
+    case 'minSpeedRatio':       return `speed ${Math.round(b.have * 100)}/${Math.round(b.need * 100)}%`;
+    default:                    return `${b.kind} ${b.have}/${b.need}`;
+  }
 }
 
 const styles = StyleSheet.create({
@@ -323,4 +477,69 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
   },
   comingSoonBadgeText: { fontSize: FontSize.xs, fontWeight: FontWeight.semibold, color: Colors.primary },
+
+  // Level ladder
+  ladderWrap: { marginBottom: Spacing.md, gap: Spacing.sm },
+  ladderTitle: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.semibold,
+    color: Colors.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  levelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  levelRowCurrent: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primaryLight,
+  },
+  levelRowLocked: { opacity: 0.5 },
+  levelNumberBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: Colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  levelNumberText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.text },
+  levelMeta: { flex: 1, gap: 2 },
+  levelLabel: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.text },
+  levelLabelLocked: { color: Colors.textMuted },
+  levelMechanics: { fontSize: FontSize.xs, color: Colors.textMuted, textTransform: 'capitalize' },
+  currentBadge: {
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: Radius.full,
+  },
+  currentBadgeText: { fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white },
+  lockIcon: { fontSize: 18 },
+  unlockProgress: {
+    marginTop: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    gap: 6,
+  },
+  unlockHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  unlockTitle: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.text },
+  unlockPct: { fontSize: FontSize.xs, fontWeight: FontWeight.bold, color: Colors.primary },
+  unlockBlockers: { fontSize: FontSize.xs, color: Colors.textSecondary, marginTop: 4 },
 });

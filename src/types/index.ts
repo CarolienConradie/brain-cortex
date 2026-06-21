@@ -15,6 +15,8 @@ export type RootStackParamList = {
     source?: ExerciseSource;
     /** When true, rotate through the domain's games instead of one type. */
     mix?: boolean;
+    /** Level the player picked, when the exercise has a registered progression. */
+    level?: number;
   };
   Results: {
     sessionResult: SessionResult;
