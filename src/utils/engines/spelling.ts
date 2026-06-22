@@ -1,4 +1,5 @@
 import { Difficulty, ExerciseQuestion } from '../../types';
+import { DifficultyVector } from './levelSpec';
 import { ExerciseEngine } from './types';
 
 interface SpellEntry {
@@ -200,14 +201,36 @@ function pickFresh(list: SpellEntry[]): SpellEntry {
   return entry;
 }
 
-function makeSpelling(difficulty: Difficulty): ExerciseQuestion {
+/**
+ * Resolve a hint level (0/1/2) from a vector, defaulting to 2 — the legacy
+ * "hint is the question" behaviour.
+ *   - 2: hint shown inline as displayText (original UX)
+ *   - 1: hint hidden behind an on-demand "💡 Hint" button (counts toward
+ *        hintsUsed when tapped)
+ *   - 0: no hint surfaced at all
+ */
+function resolveHintLevel(vector: DifficultyVector | undefined): 0 | 1 | 2 {
+  const v = vector?.hintLevel;
+  return v === 0 || v === 1 || v === 2 ? v : 2;
+}
+
+function makeSpelling(difficulty: Difficulty, vector?: DifficultyVector): ExerciseQuestion {
   const entry = pickFresh(BANK[difficulty]);
+  const hintLevel = resolveHintLevel(vector);
+  // displayText is what the player reads above the choices. At hintLevel 2
+  // that's the meaning hint (original UX). At lower levels we fall back to a
+  // generic ask so the player has to recognise the correct spelling without
+  // semantic help.
+  const displayText = hintLevel >= 2 ? entry.hint : 'Find the correctly spelled word';
   return {
     id: `spell_${Date.now()}_${Math.floor(Math.random() * 100000)}`,
     prompt: 'Pick the correct spelling',
-    displayText: entry.hint,
+    displayText,
     choices: shuffle([entry.correct, ...entry.wrong]),
-    payload: { answer: entry.correct },
+    // payload.hint + payload.hintLevel let the game screen render the
+    // on-demand hint button (level 1) or hide hints entirely (level 0)
+    // without needing engine-specific knowledge.
+    payload: { answer: entry.correct, hint: entry.hint, hintLevel },
   };
 }
 
@@ -221,9 +244,9 @@ export const spellingEngine: ExerciseEngine = {
     category: 'learning',
     interaction: 'multiple-choice',
   },
-  generate: (d, count) => Array.from({ length: count }, () => makeSpelling(d)),
-  generateOne: (d) => makeSpelling(d),
-  parTimeMs: (d) => PAR_TIMES[d],
+  generate: (d, count, vector) => Array.from({ length: count }, () => makeSpelling(d, vector)),
+  generateOne: (d, vector) => makeSpelling(d, vector),
+  parTimeMs: (d, vector) => vector?.parTimeMs ?? PAR_TIMES[d],
   isCorrect: (q, raw) => raw === String(q.payload?.answer ?? ''),
   correctAnswerLabel: (q) => String(q.payload?.answer ?? ''),
   formatUserAnswer: (raw) => raw,

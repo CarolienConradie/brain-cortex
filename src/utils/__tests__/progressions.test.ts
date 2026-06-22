@@ -1,5 +1,6 @@
 import {
   __clearProgressionsForTesting,
+  __restoreDefaultProgressionsForTesting,
   __setProgressionForTesting,
   getProgressedExerciseTypes,
   getProgression,
@@ -16,7 +17,9 @@ const multProgression: LevelProgression = {
 
 describe('progressions registry', () => {
   beforeEach(() => __clearProgressionsForTesting());
-  afterAll(() => __clearProgressionsForTesting());
+  // Restore the production set so later test files in the same jest worker
+  // still see the standard registry.
+  afterAll(() => __restoreDefaultProgressionsForTesting());
 
   it('returns undefined for unregistered exercise types', () => {
     expect(getProgression('multiplication')).toBeUndefined();

@@ -127,11 +127,18 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const [results, setResults] = useState<QuestionResult[]>([]);
   const [lastIsCorrect, setLastIsCorrect] = useState(false);
   const [streak, setStreak] = useState(0);
+  /** Whether the current question's on-demand hint (hintLevel === 1) is
+   *  already revealed. Reset per question. */
+  const [hintRevealed, setHintRevealed] = useState(false);
   const [runningScore, setRunningScore] = useState(0);
 
   // Refs (avoid stale closures in timers/callbacks)
   const streakRef = useRef(0);
   const resultsRef = useRef<QuestionResult[]>([]);
+  /** Counts how many times the player tapped "Show hint" across the session.
+   *  Surfaced in SessionResult so the noHintCompletions unlock criterion
+   *  becomes a real gate (a session counts as no-hint only when this is 0). */
+  const hintsUsedRef = useRef(0);
   const inputRef = useRef<TextInput>(null);
   const isMounted = useRef(true);
   const studyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -232,6 +239,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     setCurrentIndex(index);
     setUserInput('');
     setSeqAnswer([]);
+    setHintRevealed(false);
 
     const studyMs = qEngine.studyDurationMs?.(diff, vectorForCall);
     if (qEngine.meta.interaction === 'sequence-recall' && studyMs) {
@@ -274,6 +282,12 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     if (phase !== 'question' || userInput.trim() === '') return;
     commitAnswer(currentIndex, userInput);
   }, [phase, userInput, currentIndex]);
+
+  const handleRevealHint = useCallback(() => {
+    if (hintRevealed) return;
+    hintsUsedRef.current += 1;
+    setHintRevealed(true);
+  }, [hintRevealed]);
 
   const handlePickChoice = useCallback((choice: string) => {
     if (phase !== 'question') return;
@@ -396,9 +410,10 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       exerciseType,
       difficulty,
       timer.getSessionStartMs(),
-      // Multiplication doesn't surface hints yet, so hintsUsed stays 0.
+      // hintsUsed reflects how many times the player tapped "Show hint"
+      // (only meaningful for engines that emit payload.hintLevel === 1).
       // isBossRound is derived from the selected level's spec.
-      { level, hintsUsed: 0, isBossRound },
+      { level, hintsUsed: hintsUsedRef.current, isBossRound },
     );
     recordExercise(sessionResult);
     // Rich per-question logging for the data-science dataset.
@@ -628,6 +643,25 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
                 </Animated.Text>
               )}
 
+              {/* On-demand hint for engines that emit payload.hintLevel === 1.
+                  Generic — any future engine with a `hint` field gets it free. */}
+              {liveInteraction === 'multiple-choice' && question?.payload?.hintLevel === 1 && (
+                hintRevealed ? (
+                  <Text style={styles.hintRevealed} numberOfLines={3}>
+                    💡 {String(question.payload?.hint ?? '')}
+                  </Text>
+                ) : (
+                  <TouchableOpacity
+                    style={styles.hintButton}
+                    onPress={handleRevealHint}
+                    activeOpacity={0.75}
+                    disabled={phase !== 'question'}
+                  >
+                    <Text style={styles.hintButtonText}>💡 Show hint</Text>
+                  </TouchableOpacity>
+                )
+              )}
+
               <Text style={styles.correctCount}>✓ {correctCount} correct</Text>
             </View>
 
@@ -818,6 +852,24 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   correctCount: { fontSize: FontSize.sm, color: Colors.textMuted, marginTop: Spacing.sm },
+  hintButton: {
+    alignSelf: 'center',
+    marginTop: Spacing.sm,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  hintButtonText: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.primary },
+  hintRevealed: {
+    marginTop: Spacing.sm,
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+    fontStyle: 'italic',
+    textAlign: 'center',
+  },
   slotsRow: {
     flexDirection: 'row',
     gap: Spacing.sm,

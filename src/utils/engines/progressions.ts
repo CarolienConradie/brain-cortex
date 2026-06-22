@@ -2,6 +2,7 @@ import { ExerciseType } from '../../types';
 import { LevelProgression } from './levelSpec';
 import { multiplicationProgression } from './levels/multiplication.levels';
 import { memoryProgression } from './levels/memory.levels';
+import { spellingProgression } from './levels/spelling.levels';
 import { makeScaffoldProgression } from './levels/scaffold';
 
 // Exercise types that don't (yet) have a hand-authored, mechanic-rich
@@ -20,7 +21,6 @@ const SCAFFOLDED: ExerciseType[] = [
   'odd-symbol',
   'stroop',
   'word-match',
-  'spelling',
   'analogies',
   'sentence-fix',
 ];
@@ -38,13 +38,24 @@ const SCAFFOLDED: ExerciseType[] = [
  * entirely (no levels tracked, no toast events, no behaviour change).
  */
 
-const REGISTRY: Partial<Record<ExerciseType, LevelProgression>> = {
-  multiplication: multiplicationProgression,
-  'memory-sequence': memoryProgression,
-  ...Object.fromEntries(SCAFFOLDED.map((t) => [t, makeScaffoldProgression(t)])) as Partial<
-    Record<ExerciseType, LevelProgression>
-  >,
-};
+/**
+ * Build the production registry. Exported so test setup can restore it
+ * after a `__clearProgressionsForTesting()` call (jest runs files in shared
+ * workers, so a wipe in one file leaks into the next unless we put the
+ * standard set back).
+ */
+function buildDefaultRegistry(): Partial<Record<ExerciseType, LevelProgression>> {
+  return {
+    multiplication: multiplicationProgression,
+    'memory-sequence': memoryProgression,
+    spelling: spellingProgression,
+    ...Object.fromEntries(SCAFFOLDED.map((t) => [t, makeScaffoldProgression(t)])) as Partial<
+      Record<ExerciseType, LevelProgression>
+    >,
+  };
+}
+
+const REGISTRY: Partial<Record<ExerciseType, LevelProgression>> = buildDefaultRegistry();
 
 /** Returns the registered progression for an exercise type, if any. */
 export function getProgression(type: ExerciseType): LevelProgression | undefined {
@@ -76,4 +87,14 @@ export function __setProgressionForTesting(
 /** Test-only: wipe every registered progression. */
 export function __clearProgressionsForTesting(): void {
   (Object.keys(REGISTRY) as ExerciseType[]).forEach((t) => delete REGISTRY[t]);
+}
+
+/**
+ * Test-only: restore the production set of progressions. Call from `afterAll`
+ * in any test file that wiped the registry, so later test files in the same
+ * jest worker still see the standard registry.
+ */
+export function __restoreDefaultProgressionsForTesting(): void {
+  __clearProgressionsForTesting();
+  Object.assign(REGISTRY, buildDefaultRegistry());
 }

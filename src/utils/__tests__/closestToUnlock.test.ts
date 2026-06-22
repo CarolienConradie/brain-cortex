@@ -1,6 +1,10 @@
 import { pickClosestToUnlock, summarizeBlockers, SessionLike } from '../closestToUnlock';
 import { LevelProgression } from '../engines/levelSpec';
-import { __setProgressionForTesting, __clearProgressionsForTesting } from '../engines/progressions';
+import {
+  __clearProgressionsForTesting,
+  __restoreDefaultProgressionsForTesting,
+  __setProgressionForTesting,
+} from '../engines/progressions';
 import { ExerciseType } from '../../types';
 import { ExerciseLevelState } from '../../store/progressMigration';
 
@@ -25,7 +29,7 @@ function progression(type: ExerciseType, minSessions: number): LevelProgression 
 
 describe('pickClosestToUnlock', () => {
   beforeEach(() => __clearProgressionsForTesting());
-  afterAll(() => __clearProgressionsForTesting());
+  afterAll(() => __restoreDefaultProgressionsForTesting());
 
   it('returns null when no progressions are registered', () => {
     expect(pickClosestToUnlock([], {})).toBeNull();
