@@ -1,5 +1,5 @@
 import { DomainTable } from '../components/DomainTable'
-import { LevelLadder } from '../components/Levels'
+import { XpLadder, MultiplicationLadder, MemoryLadder, SpellingLadder } from '../components/Levels'
 import { AchievementGrid } from '../components/Achievements'
 
 # How It Works
@@ -14,46 +14,50 @@ Brain Cortex trains five distinct mental skills. Each is a self-contained **exer
 
 ## The games
 
-Eleven exercises, with **two or more in every domain** so workouts stay fresh:
+Fifteen exercises, with **two or more in every domain** so workouts stay fresh:
 
 | Domain | Games |
 |---|---|
 | ⚡ Speed | Times Tables · Quick Add |
 | 🧩 Reasoning | Pattern Finder · Odd One Out · Equation Fix |
-| 🧠 Memory | Memory Recall · Number Recall |
-| 🎯 Attention | Focus Count · Odd Symbol |
-| 🔤 Language | Word Match · Spelling |
+| 🧠 Memory | Memory Recall · Number Recall · Word List |
+| 🎯 Attention | Focus Count · Odd Symbol · Stroop |
+| 🔤 Language | Word Match · Spelling · Analogies · Sentence Fix |
 
 They run through three interaction styles — a number pad, multiple choice, and tap-to-recall tiles — picked by each engine.
 
-## The difficulty ladder
+## Per-exercise level ladders
 
-Four tiers, designed so the very first session feels easy (fast dopamine) and the ceiling stays challenging:
+Each exercise owns an ordered **LevelProgression** — a short list of `LevelSpec` entries. Two halves to each spec:
 
-| Tier | Feel | Notes |
-|---|---|---|
-| 🌱 **Beginner** | Trivial on purpose | New users start here; you graduate after just **2** strong sessions |
-| 🟢 **Easy** | Gentle | |
-| 🟡 **Medium** | The real workout | |
-| 🔴 **Hard** | Pushes your limits | |
+- **`vector: DifficultyVector`** — generation knobs the engine reads (`itemCount`, `distractorCount`, `hintLevel`, `parTimeMs`, `studyMs`, `abstraction`, `ruleCount`, free-form `custom`). Engines pick the knobs they care about.
+- **`unlock: UnlockCriteria`** — what the player must demonstrate to open the *next* level (`minSessions`, `minAccuracy`, `minStreak`, `noHintCompletions`, `bossWinsRequired`, `minSpeedRatio`).
 
-## Adaptive difficulty (the smart part)
+Higher levels add **new mechanics**, not just bigger numbers. Three exercises ship hand-authored progressions today — the rest start on a 4-level scaffold ladder that you can upgrade one engine at a time.
 
-Difficulty adjusts on **two timescales** so the challenge always matches your skill:
+### Times Tables (Speed)
 
-**Between sessions** — after each session, a per-domain *readiness score* is computed:
+The operand range and par time tighten level over level; the boss adds a perfect-streak gate on top of the regular criteria.
 
-> readiness = accuracy × 0.50 + speed × 0.30 + consistency × 0.20
+<MultiplicationLadder />
 
-- **Promote** when accuracy ≥ 85% **and** readiness ≥ 0.72
-- **Demote** when accuracy < 58%
+### Memory Recall (Memory)
 
-**Within a session (real-time CAT)** — a rolling window of your last 3 answers:
+Each level introduces a single new mechanic — distractors, study-time pressure, reverse-order recall, abstraction (shapes replace fruits, breaking subvocalisation), more items, then all of them together in a boss.
 
-- **3 / 3 correct → step up** ("🔼 Leveled up!")
-- **≤ 1 / 3 correct → step down** ("🌱 Eased")
+<MemoryLadder />
 
-The two layers compose: between-session sets where you *start*, within-session keeps you in flow as you play.
+### Spelling (Language)
+
+The bank already carries a one-line meaning hint per word. The progression peels it away: shown by default at L1–L2, hidden behind an on-demand button at L3–L4 (with `noHintCompletions` as the unlock gate), then dropped entirely from L5 up.
+
+<SpellingLadder />
+
+## Mastery-based unlocking
+
+After every session the store calls `assessUnlock(progression, currentLevel, history)`. The result includes per-criterion **blockers** — exactly what's missing to open the next level. The Train tab renders them as chips ("2/4 sessions · 84/85% accuracy · streak 0/2") so the player always knows what to work on. When all criteria pass, `highestUnlocked` bumps and the Results screen surfaces a celebration banner.
+
+A separate **within-session CAT step** still nudges difficulty up/down in real time for non-level-driven sessions (workouts, mistake-replay). Level-driven sessions intentionally hold the chosen bar for the whole 10 questions so you can prove mastery cleanly.
 
 ## Speed, not time limits
 
@@ -69,11 +73,11 @@ Each question:
 
 A correct answer always earns the full base; answering faster than par stacks a speed bonus on top, and consecutive correct answers stack a multiplier. A wrong answer scores 0. **XP** per session is the score rescaled by difficulty (harder = more XP). A letter **grade** (S / A / B / C / D) caps it off — the **S** threshold scales by tier, so it stays a meaningful "excellent" marker everywhere.
 
-## Levels & streaks
+## User levels & streaks
 
-Levels use rising cumulative-XP thresholds — early levels come quick, later ones are a grind. The exact curve, rendered live from the app:
+Distinct from the per-exercise level ladders above, your **user level** tracks overall XP. It uses rising cumulative-XP thresholds — early levels come quick, later ones are a grind. The exact curve, rendered live from the app:
 
-<LevelLadder />
+<XpLadder />
 
 **Streaks** count consecutive active days. Every 7-day streak banks a **recovery shield** (max 2) that auto-saves your streak if you miss a single day.
 

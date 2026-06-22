@@ -15,7 +15,6 @@ const SCAFFOLDED: ExerciseType[] = [
   'odd-symbol',
   'stroop',
   'word-match',
-  'spelling',
   'analogies',
   'sentence-fix',
 ];

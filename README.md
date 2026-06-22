@@ -4,25 +4,29 @@ A brain-training mobile app built with Expo / React Native. Train five cognitive
 
 ## Features
 
-- **11 exercises across 5 cognitive domains** — 2+ games each, all pluggable "exercise engines":
+- **15 exercises across 5 cognitive domains** — pluggable "exercise engines":
   - ⚡ Speed — Times Tables, Quick Add
   - 🧩 Reasoning — Pattern Finder, Odd One Out, Equation Fix
-  - 🧠 Memory — Memory Recall, Number Recall
-  - 🎯 Attention — Focus Count, Odd Symbol
-  - 🔤 Language — Word Match, Spelling (spot the correctly-spelled word)
+  - 🧠 Memory — Memory Recall, Number Recall, Word List
+  - 🎯 Attention — Focus Count, Odd Symbol, Stroop
+  - 🔤 Language — Word Match, Spelling, Analogies, Sentence Fix
+- **Per-exercise level ladders** — every exercise has its own ordered set of **levels**, each a `DifficultyVector` of generation knobs (item count, distractors, hints, time pressure, abstraction, boss flag) plus an `UnlockCriteria` (sessions, accuracy, streak, no-hint completions, boss wins, speed). Higher levels add new *mechanics*, not just bigger numbers — e.g. memory L4 switches to reverse-order recall, spelling L3 hides the meaning hint behind an on-demand button (and L5 drops it entirely)
+- **Mastery-based unlocking** — the next level opens only when you actually demonstrate it. The level row shows live blocker chips ("2/4 sessions · 84/85% accuracy · streak 0/2") so you always know what's missing
+- **Boss rounds** — flagged levels get a gold-tinted intro, a crown chip in the top bar, and `noHintCompletions` / `bossWinsRequired` criteria stand on top of the regular gates
 - **Mixed sessions** — each workout rotates through *all* of a domain's games, so you're never doing one type the whole time
 - **Speed, not time limits** — there's no countdown; a stopwatch counts up and you earn **speed points** for answering faster (slower never penalises, only earns less)
 - **Onboarding baseline + weekly check-in** — a first-run calibration sets your starting point, and a *fixed* weekly benchmark (same tasks, same difficulty) is the clean, comparable measure of whether you're actually getting faster
-- **Two layers of adaptive difficulty** — a **beginner → easy → medium → hard** ladder that adjusts *between* sessions (per domain) and *within* a session in real time (CAT)
+- **Closest-to-unlock prompt** — the Home screen surfaces a single tap-here-next card showing the exercise + level you're closest to unlocking, with progress bar and blockers
 - **Personalized daily planner** — one balanced set (one exercise per domain), weakness-first and rotated
 - **Puzzle of the Day** — a tap-in, timed multi-step reasoning challenge for bonus XP
-- **Gamification** — XP, levels, daily streaks with recovery shields, and achievements across three rarities
+- **Gamification** — XP, user level, daily streaks with recovery shields, and achievements across three rarities (distinct from the per-exercise level ladders)
 - **Brain Coach (on-device)** — weakness detection, per-domain trend forecasts, and a ranked coaching feed
 - **Analytics dashboard** — per-domain scores, 7-day charts, accuracy/score trends, and a **Speed Trend** (recent answer speed vs your first sessions)
 - **Habit features** — a training-streak calendar, share cards, and a smart daily reminder
 - **Cloud sync** — progress backs up to Firestore and restores on reinstall / new device (local-first; works offline; accounts isolated on sign-out)
 - **Research mode (opt-in)** — anonymised per-session data collection to Firestore + in-app CSV/JSON export, feeding the [`/analysis`](./analysis) data-science pipeline
 - **Runs on iOS, Android, and Web** (Expo + react-native-web)
+- **Demo mode** — a *Continue as demo* button on the Welcome screen routes past Firebase and seeds a deterministic progress snapshot (Lv 3, 6-day streak, multiplication at L4, memory at L3) so you can show the system off in one tap
 
 ## Tech Stack
 
@@ -117,31 +121,66 @@ src/
 ├── store/            # Zustand stores (auth, progress, workout, settings, eventLog)
 ├── types/            # Shared TypeScript types
 └── utils/
-    ├── engines/      # One ExerciseEngine per exercise type (+ registry)
-    └── ...           # scoring, difficulty engine, analytics, planner
+    ├── engines/
+    │   ├── *.ts                # One ExerciseEngine per exercise type
+    │   ├── levelSpec.ts        # DifficultyVector / UnlockCriteria / LevelSpec schema
+    │   ├── progressions.ts     # Per-type progression registry
+    │   └── levels/             # Per-exercise level progressions (+ shared scaffold)
+    ├── masteryEngine.ts        # Pure assessUnlock + deriveHighestUnlocked
+    ├── closestToUnlock.ts      # Cross-progression scan for the Home prompt
+    ├── demoData.ts             # Deterministic seeded snapshot for "Continue as demo"
+    └── ...                     # scoring, difficulty engine, analytics, planner
 ```
 
 ## Adding an exercise
 
-Every exercise implements one interface and registers in one place — everything else (scoring, scheduling, analytics, results) picks it up automatically:
+Every exercise implements one interface and registers in two places — engine + progression. Everything else (scoring, scheduling, analytics, results, level ladder) picks it up automatically:
 
 ```ts
+// 1. The engine — generation + correctness.
 // src/utils/engines/myExercise.ts
 export const myEngine: ExerciseEngine = {
   meta: { type, title, icon, domain, category, interaction },
+  // `vector` is optional — read knobs from it when present, else fall back to
+  // legacy Difficulty defaults so non-level callers (workouts, mistake-replay)
+  // keep working.
   generate, generateOne, parTimeMs, isCorrect, correctAnswerLabel, formatUserAnswer,
 };
 // then register it in src/utils/engines/index.ts
+
+// 2. The progression — levels + mastery criteria.
+// src/utils/engines/levels/myExercise.levels.ts
+export const myProgression: LevelProgression = {
+  exerciseType: 'my-exercise',
+  levels: [/* LevelSpec[] — see multiplication / memory / spelling for examples */],
+};
+// then register it in src/utils/engines/progressions.ts (replacing its scaffold)
 ```
 
-## How Adaptive Difficulty Works
+When you don't (yet) need a hand-authored progression, `makeScaffoldProgression(type)` from [`levels/scaffold.ts`](./src/utils/engines/levels/scaffold.ts) produces a 4-level beginner→hard ladder — every registered engine has *something* in the registry, so the level ladder UI renders uniformly.
 
-Difficulty runs on a **beginner → easy → medium → hard** ladder and adapts on two timescales:
+## How Levels & Difficulty Work
 
-- **Between sessions (per domain):** after each session a **readiness score** (accuracy 50% · speed 30% · consistency 20%) is compared against promotion/demotion thresholds (promote ≥ 85% accuracy & ≥ 0.72 readiness; demote < 58% accuracy). Progressing out of *beginner* needs only 2 sessions for fast early momentum.
-- **Within a session (real time):** a computerised-adaptive step watches your last 3 answers — 3/3 correct steps the difficulty up, ≤ 1/3 steps it down — so the challenge tracks your skill mid-workout.
+Each exercise owns an ordered **LevelProgression** of 4–7 levels. Each level is a `LevelSpec` with two halves:
 
-The recommended starting difficulty surfaces on the Train screen (readiness bar + highlighted button), and changes are announced in-game and on the Results screen.
+- **`vector: DifficultyVector`** — generation knobs the engine reads (`itemCount`, `distractorCount`, `hintLevel`, `parTimeMs`, `studyMs`, `abstraction`, `ruleCount`, free-form `custom`).
+- **`unlock: UnlockCriteria`** — what the player must demonstrate to open the *next* level (`minSessions`, `minAccuracy`, `minStreak`, `noHintCompletions`, `bossWinsRequired`, `minSpeedRatio`, with a configurable `windowSize`).
+
+Higher levels add **new mechanics**, not just bigger numbers. Examples:
+
+| Exercise | Level | Mechanics introduced |
+|---|---|---|
+| Multiplication | L3 → L5 | tighter par → wider operand range → boss "Lightning Round" |
+| Memory Recall | L4 | reverse-order recall (the studied sequence is flipped) |
+| Memory Recall | L5 | abstract symbols (shapes instead of fruits — harder to subvocalise) |
+| Spelling | L3 | hint hidden behind on-demand button; `noHintCompletions` gates progress |
+| Spelling | L5–L6 | hint dropped entirely; boss tightens par to 8s |
+
+The store calls `assessUnlock(progression, currentLevel, history)` after every session. When all unlock criteria are met, `highestUnlocked` bumps and the Results screen surfaces a celebration banner. The Train tab shows the full ladder with per-criterion blocker chips so the player always knows what's missing.
+
+For the still-legacy engines (addition, pattern, attention, etc.) the registry installs a **scaffold progression** that mirrors the old beginner→hard ladder. Adding a richer mechanic-driven progression is the per-engine upgrade path — see [`src/utils/engines/levels/multiplication.levels.ts`](./src/utils/engines/levels/multiplication.levels.ts), [`memory.levels.ts`](./src/utils/engines/levels/memory.levels.ts), and [`spelling.levels.ts`](./src/utils/engines/levels/spelling.levels.ts) for the templates.
+
+A separate **within-session CAT step** still nudges difficulty up/down in real time for non-level-driven sessions (workouts, mistake-replay). Level-driven sessions intentionally hold the chosen bar for the whole 10 questions so the player can prove mastery cleanly.
 
 ## Testing
 

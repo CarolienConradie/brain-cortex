@@ -15,6 +15,8 @@ import TrainingCalendar from '../../components/TrainingCalendar';
 import ErrorBoundary from '../../components/ErrorBoundary';
 import ChoiceAnswer from '../exercises/interactions/ChoiceAnswer';
 import SequenceTiles from '../exercises/interactions/SequenceTiles';
+import { humanizeMechanic, Mechanic } from '../../utils/engines/levelSpec';
+import { multiplicationProgression } from '../../utils/engines/levels/multiplication.levels';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -262,10 +264,312 @@ export default function ComponentGalleryScreen() {
         <Section title="ErrorBoundary (interactive)">
           <Card variant="elevated"><ErrorBoundaryDemo /></Card>
         </Section>
+
+        {/* ── Level system ───────────────────────────────────────────────── */}
+        <Section title="Mechanic chips">
+          <Variant label="all mechanics">
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {([
+                'distractors', 'hint', 'timePressure', 'memoryLoad', 'mixedSkills',
+                'abstraction', 'extraRules', 'noUndo', 'boss',
+              ] as Mechanic[]).map((m) => (
+                <View
+                  key={m}
+                  style={[
+                    galleryStyles.mechanicChip,
+                    m === 'boss' && galleryStyles.mechanicChipBoss,
+                  ]}
+                >
+                  <Text style={[
+                    galleryStyles.mechanicChipText,
+                    m === 'boss' && galleryStyles.mechanicChipTextBoss,
+                  ]}>
+                    {humanizeMechanic(m)}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </Variant>
+        </Section>
+
+        <Section title="Level row">
+          <Variant label="current">
+            <LevelRowDemo level={3} label="Veteran" mechanics={['timePressure']} state="current" />
+          </Variant>
+          <Variant label="unlocked, not current">
+            <LevelRowDemo level={2} label="Cadet" mechanics={['extraRules']} state="unlocked" />
+          </Variant>
+          <Variant label="locked">
+            <LevelRowDemo level={5} label="Grandmaster" mechanics={['timePressure', 'extraRules']} state="locked" />
+          </Variant>
+          <Variant label="boss (locked)">
+            <LevelRowDemo level={6} label="Boss: Lightning Round" mechanics={['boss', 'timePressure']} state="locked" isBoss />
+          </Variant>
+        </Section>
+
+        <Section title="Unlock progress block">
+          <Variant label="42% · two blockers">
+            <UnlockProgressDemo
+              title="Next: Reverser"
+              percent={0.42}
+              blockers={['1/3 sessions', '80/85% accuracy']}
+            />
+          </Variant>
+          <Variant label="100% · no blockers">
+            <UnlockProgressDemo title="Next: Boss: Lightning Round" percent={1} blockers={[]} />
+          </Variant>
+        </Section>
+
+        <Section title="Closest-to-unlock card">
+          <ClosestToUnlockDemo />
+        </Section>
+
+        <Section title="Boss banner (countdown)">
+          <BossBannerDemo />
+        </Section>
       </ScrollView>
     </View>
   );
 }
+
+// ─── Level-system demo subcomponents ───────────────────────────────────────────
+
+function LevelRowDemo({
+  level,
+  label,
+  mechanics,
+  state,
+  isBoss,
+}: {
+  level: number;
+  label: string;
+  mechanics: Mechanic[];
+  state: 'current' | 'unlocked' | 'locked';
+  isBoss?: boolean;
+}) {
+  return (
+    <View
+      style={[
+        galleryStyles.levelRow,
+        state === 'current' && galleryStyles.levelRowCurrent,
+        state === 'locked' && galleryStyles.levelRowLocked,
+      ]}
+    >
+      <View style={galleryStyles.levelNumberBadge}>
+        <Text style={galleryStyles.levelNumberText}>{level}</Text>
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[galleryStyles.levelLabel, state === 'locked' && { color: Colors.textMuted }]}>
+          {label}
+          {isBoss ? ' 👑' : ''}
+        </Text>
+        {mechanics.length > 0 && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+            {mechanics.map((m) => (
+              <View
+                key={m}
+                style={[
+                  galleryStyles.mechanicChip,
+                  m === 'boss' && galleryStyles.mechanicChipBoss,
+                ]}
+              >
+                <Text style={[
+                  galleryStyles.mechanicChipText,
+                  m === 'boss' && galleryStyles.mechanicChipTextBoss,
+                ]}>
+                  {humanizeMechanic(m)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+      {state === 'current' && (
+        <View style={galleryStyles.currentBadge}>
+          <Text style={galleryStyles.currentBadgeText}>Current</Text>
+        </View>
+      )}
+      {state === 'locked' && <Text style={{ fontSize: 18 }}>🔒</Text>}
+    </View>
+  );
+}
+
+function UnlockProgressDemo({
+  title,
+  percent,
+  blockers,
+}: {
+  title: string;
+  percent: number;
+  blockers: string[];
+}) {
+  return (
+    <View style={galleryStyles.unlockProgress}>
+      <View style={galleryStyles.unlockHeader}>
+        <Text style={galleryStyles.unlockTitle}>{title}</Text>
+        <Text style={galleryStyles.unlockPct}>{Math.round(percent * 100)}%</Text>
+      </View>
+      <ProgressBar progress={percent} animated={false} color={Colors.primary} height={6} />
+      {blockers.length > 0 && (
+        <Text style={galleryStyles.unlockBlockers}>{blockers.join(' · ')}</Text>
+      )}
+    </View>
+  );
+}
+
+function ClosestToUnlockDemo() {
+  const top = multiplicationProgression.levels[4]; // Grandmaster
+  return (
+    <View style={galleryStyles.closestCard}>
+      <Text style={{ fontSize: 28 }}>🔓</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={galleryStyles.closestEyebrow}>CLOSEST TO UNLOCK</Text>
+        <Text style={galleryStyles.closestTitle}>Times Tables · {top.label}</Text>
+        <View style={galleryStyles.closestProgressTrack}>
+          <View style={[galleryStyles.closestProgressFill, { width: '83%' }]} />
+        </View>
+        <Text style={galleryStyles.closestBlockers}>2/4 sessions · 88/90% accuracy</Text>
+      </View>
+      <Text style={galleryStyles.closestChevron}>›</Text>
+    </View>
+  );
+}
+
+function BossBannerDemo() {
+  return (
+    <View style={galleryStyles.bossSurface}>
+      <View style={galleryStyles.bossBanner}>
+        <Text style={galleryStyles.bossBannerText}>👑 BOSS ROUND</Text>
+      </View>
+      <Text style={galleryStyles.bossCountdownNumber}>2</Text>
+      <Text style={galleryStyles.bossSub}>Times Tables</Text>
+      <View style={galleryStyles.bossPill}>
+        <Text style={galleryStyles.bossPillText}>Boss: Lightning Round</Text>
+      </View>
+    </View>
+  );
+}
+
+const galleryStyles = StyleSheet.create({
+  mechanicChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  mechanicChipBoss: { backgroundColor: '#FFF4E0', borderColor: Colors.warning },
+  mechanicChipText: { fontSize: 10, fontWeight: FontWeight.semibold, color: Colors.textSecondary },
+  mechanicChipTextBoss: { color: Colors.warning },
+
+  levelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    marginBottom: 8,
+  },
+  levelRowCurrent: { borderColor: Colors.primary, backgroundColor: Colors.primaryLight },
+  levelRowLocked: { opacity: 0.5 },
+  levelNumberBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: Colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  levelNumberText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.text },
+  levelLabel: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.text },
+  currentBadge: {
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: Radius.full,
+  },
+  currentBadgeText: { fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white },
+
+  unlockProgress: {
+    padding: Spacing.md,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    gap: 6,
+  },
+  unlockHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  unlockTitle: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.text },
+  unlockPct: { fontSize: FontSize.xs, fontWeight: FontWeight.bold, color: Colors.primary },
+  unlockBlockers: { fontSize: FontSize.xs, color: Colors.textSecondary, marginTop: 4 },
+
+  closestCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    backgroundColor: Colors.successLight,
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    borderWidth: 1.5,
+    borderColor: `${Colors.success}40`,
+  },
+  closestEyebrow: {
+    fontSize: 10,
+    fontWeight: FontWeight.bold,
+    color: Colors.success,
+    letterSpacing: 0.6,
+    marginBottom: 2,
+  },
+  closestTitle: { fontSize: FontSize.md, fontWeight: FontWeight.extrabold, color: Colors.text },
+  closestProgressTrack: {
+    marginTop: 6,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: Colors.surface,
+    overflow: 'hidden',
+  },
+  closestProgressFill: { height: 5, backgroundColor: Colors.success },
+  closestBlockers: { fontSize: FontSize.xs, color: Colors.textSecondary, marginTop: 4 },
+  closestChevron: { fontSize: 28, color: Colors.success, fontWeight: FontWeight.bold },
+
+  bossSurface: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.xl,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.lg,
+    backgroundColor: Colors.warning,
+    gap: 8,
+  },
+  bossBanner: {
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderRadius: Radius.full,
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.5)',
+  },
+  bossBannerText: {
+    fontSize: FontSize.md,
+    fontWeight: FontWeight.extrabold,
+    color: Colors.white,
+    letterSpacing: 1,
+  },
+  bossCountdownNumber: { fontSize: 64, fontWeight: FontWeight.extrabold, color: Colors.white },
+  bossSub: { fontSize: FontSize.md, color: 'rgba(255,255,255,0.85)' },
+  bossPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: Radius.full,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+  },
+  bossPillText: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.white },
+});
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: Colors.background },
