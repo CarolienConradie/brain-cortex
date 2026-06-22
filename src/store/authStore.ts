@@ -18,6 +18,12 @@ interface AuthState {
   isAuthenticated: boolean;
   /** True once the initial Firebase auth state check has resolved */
   isAuthLoaded: boolean;
+  /**
+   * True when the user signed in via the local demo path (no Firebase
+   * account). The app behaves identically except that useCloudSync no-ops
+   * so demo progress is never pushed to a non-existent backend user.
+   */
+  isDemo: boolean;
   /** True during login / signup / logout async operations */
   isLoading: boolean;
   /** Last auth error message, cleared on next operation */
@@ -32,6 +38,9 @@ interface AuthState {
   login: (email: string, password: string) => Promise<void>;
   loginWithGoogle: (idToken: string) => Promise<void>;
   signup: (name: string, email: string, password: string) => Promise<void>;
+  /** Local-only demo sign-in. Seeds an interesting progress state and routes
+   *  past Baseline. Use logout() to exit. */
+  loginAsDemo: () => void;
   logout: () => Promise<void>;
   clearError: () => void;
   /** Call once on app mount — wires onAuthStateChanged and returns unsubscribe */
@@ -51,11 +60,23 @@ function buildUserProfile(firebaseUser: FirebaseUser): User {
   };
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
+const DEMO_USER: User = {
+  id: 'demo-local',
+  name: 'Demo Trainer',
+  email: 'demo@braincortex.local',
+  xp: 0,
+  level: 1,
+  streak: 0,
+  brainScore: 50,
+  joinedAt: new Date().toISOString(),
+};
+
+export const useAuthStore = create<AuthState>((set, get) => ({
   firebaseUser: null,
   user: null,
   isAuthenticated: false,
   isAuthLoaded: false,
+  isDemo: false,
   isLoading: false,
   authError: null,
   cloudSyncResolved: false,
@@ -66,6 +87,12 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   initAuthListener: () => {
     const unsubscribe = subscribeToAuthState((firebaseUser) => {
+      // Don't let a Firebase auth callback (typically null on launch) clobber
+      // an active demo session.
+      if (get().isDemo) {
+        set({ isAuthLoaded: true });
+        return;
+      }
       set({
         firebaseUser,
         user: firebaseUser ? buildUserProfile(firebaseUser) : null,
@@ -114,10 +141,48 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
 
+  loginAsDemo: () => {
+    // Seed an interesting progress state and flip auth on. RootNavigator
+    // re-renders to MainNavigator on the next tick.
+    // Lazy require avoids a circular import at module-load time
+    // (progressStore → utils → ... → authStore would cycle).
+    const { applyDemoSnapshot } = require('../utils/demoData') as {
+      applyDemoSnapshot: () => void;
+    };
+    applyDemoSnapshot();
+    set({
+      firebaseUser: null,
+      user: DEMO_USER,
+      isAuthenticated: true,
+      isAuthLoaded: true,
+      isDemo: true,
+      authError: null,
+      // Cloud sync is gated on isDemo so it never tries to push.
+      cloudSyncResolved: true,
+      cloudSyncError: null,
+    });
+  },
+
   logout: async () => {
     set({ isLoading: true, authError: null });
     try {
-      await signOutUser();
+      if (get().isDemo) {
+        // Pure-local sign-out: never call Firebase.
+        const { useProgressStore } = require('../store/progressStore') as {
+          useProgressStore: { getState: () => { reset: () => void } };
+        };
+        useProgressStore.getState().reset();
+        set({
+          firebaseUser: null,
+          user: null,
+          isAuthenticated: false,
+          isDemo: false,
+          cloudSyncResolved: false,
+          cloudSyncError: null,
+        });
+      } else {
+        await signOutUser();
+      }
     } finally {
       set({ isLoading: false });
     }
