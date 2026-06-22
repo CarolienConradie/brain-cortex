@@ -1,6 +1,7 @@
 import { ExerciseType } from '../../types';
 import { LevelProgression } from './levelSpec';
 import { multiplicationProgression } from './levels/multiplication.levels';
+import { memoryProgression } from './levels/memory.levels';
 
 /**
  * Registry of per-exercise-type level progressions.
@@ -17,6 +18,7 @@ import { multiplicationProgression } from './levels/multiplication.levels';
 
 const REGISTRY: Partial<Record<ExerciseType, LevelProgression>> = {
   multiplication: multiplicationProgression,
+  'memory-sequence': memoryProgression,
 };
 
 /** Returns the registered progression for an exercise type, if any. */
