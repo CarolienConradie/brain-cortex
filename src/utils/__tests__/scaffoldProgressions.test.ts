@@ -12,7 +12,6 @@ const SCAFFOLDED: ExerciseType[] = [
   'word-list-recall',
   'focus-count',
   'odd-symbol',
-  'stroop',
   'word-match',
   'analogies',
   'sentence-fix',
