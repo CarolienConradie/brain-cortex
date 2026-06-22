@@ -34,6 +34,7 @@ function errMessage(e: unknown): string {
  */
 export function useCloudSync() {
   const userId = useAuthStore((s) => s.user?.id ?? null);
+  const isDemo = useAuthStore((s) => s.isDemo);
   const setCloudSyncResolved = useAuthStore((s) => s.setCloudSyncResolved);
   const setCloudSyncError = useAuthStore((s) => s.setCloudSyncError);
   const prevUserIdRef = useRef<string | null>(null);
@@ -41,6 +42,13 @@ export function useCloudSync() {
   useEffect(() => {
     const prevUserId = prevUserIdRef.current;
     prevUserIdRef.current = userId;
+
+    // Demo sessions are entirely local — never touch Firestore, never wipe
+    // the seeded progress (the demo's data IS what we want to show).
+    if (isDemo) {
+      setCloudSyncResolved(true);
+      return;
+    }
 
     if (!userId) {
       // Signed out: wipe local user-scoped data so the next account starts
@@ -123,5 +131,5 @@ export function useCloudSync() {
       if (debounceTimer) clearTimeout(debounceTimer);
       unsubscribe();
     };
-  }, [userId]);
+  }, [userId, isDemo]);
 }

@@ -9,6 +9,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '../types';
 import { Colors, FontSize, FontWeight, Spacing, Radius } from '../constants/theme';
 import PrimaryButton from '../components/PrimaryButton';
+import { useAuthStore } from '../store/authStore';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Welcome'>;
 
@@ -21,6 +22,7 @@ const FEATURES = [
 export default function WelcomeScreen({ navigation }: Props) {
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
+  const loginAsDemo = useAuthStore((s) => s.loginAsDemo);
 
   useEffect(() => {
     Animated.parallel([
@@ -76,6 +78,12 @@ export default function WelcomeScreen({ navigation }: Props) {
             onPress={() => navigation.navigate('Login')}
             variant="ghost"
             style={{ marginTop: Spacing.sm }}
+          />
+          <PrimaryButton
+            label="Continue as demo"
+            onPress={loginAsDemo}
+            variant="ghost"
+            style={{ marginTop: Spacing.xs }}
           />
         </View>
       </Animated.View>
