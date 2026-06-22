@@ -29,6 +29,21 @@ export type Mechanic =
   | 'noUndo'
   | 'boss';
 
+/** Player-facing label for a mechanic — short enough to fit on a chip. */
+export function humanizeMechanic(m: Mechanic): string {
+  switch (m) {
+    case 'distractors':  return 'distractors';
+    case 'hint':         return 'fewer hints';
+    case 'timePressure': return 'tighter par';
+    case 'memoryLoad':   return 'memory load';
+    case 'mixedSkills':  return 'mixed skills';
+    case 'abstraction':  return 'abstraction';
+    case 'extraRules':   return 'new rules';
+    case 'noUndo':       return 'no undo';
+    case 'boss':         return 'boss round';
+  }
+}
+
 /**
  * The configuration vector engines consume to generate questions at a level.
  * Every field is optional — engines read only what they support, and any extra

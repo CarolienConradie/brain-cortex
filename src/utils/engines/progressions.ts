@@ -2,6 +2,28 @@ import { ExerciseType } from '../../types';
 import { LevelProgression } from './levelSpec';
 import { multiplicationProgression } from './levels/multiplication.levels';
 import { memoryProgression } from './levels/memory.levels';
+import { makeScaffoldProgression } from './levels/scaffold';
+
+// Exercise types that don't (yet) have a hand-authored, mechanic-rich
+// progression. They get a generic 4-level scaffold so the player still
+// sees the level ladder and gets mastery-based unlocks. When an engine is
+// upgraded to consume DifficultyVector + custom mechanics, replace its
+// scaffold entry with a dedicated progression.
+const SCAFFOLDED: ExerciseType[] = [
+  'addition',
+  'pattern',
+  'odd-one-out',
+  'equation-fix',
+  'number-memory',
+  'word-list-recall',
+  'focus-count',
+  'odd-symbol',
+  'stroop',
+  'word-match',
+  'spelling',
+  'analogies',
+  'sentence-fix',
+];
 
 /**
  * Registry of per-exercise-type level progressions.
@@ -19,6 +41,9 @@ import { memoryProgression } from './levels/memory.levels';
 const REGISTRY: Partial<Record<ExerciseType, LevelProgression>> = {
   multiplication: multiplicationProgression,
   'memory-sequence': memoryProgression,
+  ...Object.fromEntries(SCAFFOLDED.map((t) => [t, makeScaffoldProgression(t)])) as Partial<
+    Record<ExerciseType, LevelProgression>
+  >,
 };
 
 /** Returns the registered progression for an exercise type, if any. */
