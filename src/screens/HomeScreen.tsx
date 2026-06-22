@@ -28,6 +28,8 @@ import ProgressBar from '../components/ProgressBar';
 import { getTodayDateStr } from '../utils/workoutScheduler';
 import { getEngine, getEnginesForDomain } from '../utils/engines';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
+import { pickClosestToUnlock, summarizeBlockers } from '../utils/closestToUnlock';
+import { levelToLegacyDifficulty } from '../utils/engines/levelSpec';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -36,7 +38,7 @@ export default function HomeScreen() {
   const navigation = useNavigation<Nav>();
   const user = useAuthStore((s) => s.user);
   const getTodaysWorkout = useWorkoutStore((s) => s.getTodaysWorkout);
-  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, baselineScores, sessionHistory, puzzleSolvedDate, lastBenchmarkDate, checkAndUpdateStreak } =
+  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, baselineScores, sessionHistory, exerciseLevels, puzzleSolvedDate, lastBenchmarkDate, checkAndUpdateStreak, setExerciseLevel } =
     useProgressStore();
 
   useEffect(() => {
@@ -71,6 +73,18 @@ export default function HomeScreen() {
     const days = (Date.parse(todayKey) - Date.parse(lastBenchmarkDate)) / 86_400_000;
     return days >= 7;
   })();
+
+  // Closest exercise to unlocking its next level (cross-progression scan).
+  const closest = pickClosestToUnlock(sessionHistory, exerciseLevels);
+  const handleStartClosest = () => {
+    if (!closest) return;
+    setExerciseLevel(closest.exerciseType, closest.currentLevel);
+    navigation.navigate('ExerciseGame', {
+      exerciseType: closest.exerciseType,
+      difficulty: levelToLegacyDifficulty(closest.progression, closest.currentLevel),
+      level: closest.currentLevel,
+    });
+  };
 
   // Last 3 achievements for preview strip
   const recentAchievements = [...unlockedAchievements]
@@ -166,6 +180,28 @@ export default function HomeScreen() {
             if (next) handleStartExercise(next);
           }}
         />
+      )}
+
+      {/* Closest to unlocking the next level — cross-progression scan. */}
+      {closest && (
+        <TouchableOpacity style={styles.closestCard} onPress={handleStartClosest} activeOpacity={0.85}>
+          <Text style={styles.closestEmoji}>{closest.nextLevel.isBoss ? '👑' : '🔓'}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.closestEyebrow}>CLOSEST TO UNLOCK</Text>
+            <Text style={styles.closestTitle} numberOfLines={1}>
+              {getEngine(closest.exerciseType).meta.title} · {closest.nextLevel.label}
+            </Text>
+            <View style={styles.closestProgressTrack}>
+              <View style={[styles.closestProgressFill, { width: `${Math.round(closest.progressToNext * 100)}%` }]} />
+            </View>
+            {closest.blockers.length > 0 && (
+              <Text style={styles.closestBlockers} numberOfLines={1}>
+                {summarizeBlockers(closest.blockers)}
+              </Text>
+            )}
+          </View>
+          <Text style={styles.closestChevron}>›</Text>
+        </TouchableOpacity>
       )}
 
       {/* Weekly check-in (fixed benchmark) */}
@@ -448,6 +484,36 @@ const styles = StyleSheet.create({
   benchmarkTitle: { fontSize: FontSize.md, fontWeight: FontWeight.extrabold, color: Colors.primary },
   benchmarkBody: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 2 },
   benchmarkChevron: { fontSize: 28, color: Colors.primary, fontWeight: FontWeight.bold },
+  closestCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    backgroundColor: Colors.successLight,
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+    borderWidth: 1.5,
+    borderColor: `${Colors.success}40`,
+  },
+  closestEmoji: { fontSize: 28 },
+  closestEyebrow: {
+    fontSize: 10,
+    fontWeight: FontWeight.bold,
+    color: Colors.success,
+    letterSpacing: 0.6,
+    marginBottom: 2,
+  },
+  closestTitle: { fontSize: FontSize.md, fontWeight: FontWeight.extrabold, color: Colors.text },
+  closestProgressTrack: {
+    marginTop: 6,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: Colors.surface,
+    overflow: 'hidden',
+  },
+  closestProgressFill: { height: 5, backgroundColor: Colors.success },
+  closestBlockers: { fontSize: FontSize.xs, color: Colors.textSecondary, marginTop: 4 },
+  closestChevron: { fontSize: 28, color: Colors.success, fontWeight: FontWeight.bold },
   puzzleCard: {
     backgroundColor: '#FFF7ED',
     borderRadius: Radius.lg,

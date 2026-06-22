@@ -454,11 +454,24 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   // ─── Countdown screen ────────────────────────────────────────────────────────
   if (phase === 'loading' || phase === 'countdown') {
     const label = phase === 'loading' ? '' : countdownNum === 0 ? 'GO!' : String(countdownNum);
+    // Boss rounds get their own colour and label so the player knows this
+    // session counts differently from a regular play.
+    const screenBg = isBossRound ? Colors.warning : Colors.primary;
+    const pillCopy = isBossRound
+      ? `${levelSpec?.label ?? 'BOSS ROUND'}`
+      : useVector
+        ? `${levelSpec?.label ?? difficulty.toUpperCase()}`
+        : `${difficulty.toUpperCase()} · adapts as you play`;
     return (
-      <View style={[styles.fullScreen, { backgroundColor: Colors.primary }]}>
+      <View style={[styles.fullScreen, { backgroundColor: screenBg }]}>
         <TouchableOpacity style={[styles.quitBtn, { top: insets.top + 16 }]} onPress={handleQuit}>
           <Text style={styles.quitBtnText}>✕</Text>
         </TouchableOpacity>
+        {isBossRound && (
+          <View style={styles.bossBanner}>
+            <Text style={styles.bossBannerText}>👑 BOSS ROUND</Text>
+          </View>
+        )}
         <Animated.View style={{ transform: [{ scale: countdownScale }], opacity: countdownOpacity }}>
           <Text style={styles.countdownNumber}>{label}</Text>
         </Animated.View>
@@ -466,9 +479,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
           {phase === 'loading' ? 'Get ready…' : mix ? DOMAIN_META[domain].label : engine.meta.title}
         </Text>
         <View style={[styles.difficultyPill, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
-          <Text style={styles.difficultyPillText}>
-            {difficulty.toUpperCase()} · adapts as you play
-          </Text>
+          <Text style={styles.difficultyPillText}>{pillCopy}</Text>
         </View>
       </View>
     );
@@ -512,8 +523,15 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
             ))}
           </View>
 
-          <View style={styles.scoreChip}>
-            <Text style={styles.scoreChipText}>⚡ {runningScore}</Text>
+          <View style={styles.topBarRight}>
+            {isBossRound && (
+              <View style={styles.bossChip}>
+                <Text style={styles.bossChipText}>👑 BOSS</Text>
+              </View>
+            )}
+            <View style={styles.scoreChip}>
+              <Text style={styles.scoreChipText}>⚡ {runningScore}</Text>
+            </View>
           </View>
         </View>
 
@@ -736,6 +754,32 @@ const styles = StyleSheet.create({
   dotWrong: { backgroundColor: Colors.error },
   scoreChip: { backgroundColor: Colors.primaryLight, paddingHorizontal: 10, paddingVertical: 5, borderRadius: Radius.full },
   scoreChipText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.primary },
+  topBarRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  bossChip: {
+    backgroundColor: '#FFF4E0',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: Colors.warning,
+  },
+  bossChipText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.warning },
+  bossBanner: {
+    position: 'absolute',
+    top: 90,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderRadius: Radius.full,
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.5)',
+  },
+  bossBannerText: {
+    fontSize: FontSize.md,
+    fontWeight: FontWeight.extrabold,
+    color: Colors.white,
+    letterSpacing: 1,
+  },
   timerTrack: { height: 5, backgroundColor: Colors.border, overflow: 'hidden' },
   timerFill: { height: 5 },
   flashWrap: { alignItems: 'center', marginTop: Spacing.sm },
