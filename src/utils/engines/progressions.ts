@@ -4,6 +4,7 @@ import { multiplicationProgression } from './levels/multiplication.levels';
 import { memoryProgression } from './levels/memory.levels';
 import { spellingProgression } from './levels/spelling.levels';
 import { patternProgression } from './levels/pattern.levels';
+import { stroopProgression } from './levels/stroop.levels';
 import { makeScaffoldProgression } from './levels/scaffold';
 
 // Exercise types that don't (yet) have a hand-authored, mechanic-rich
@@ -19,7 +20,6 @@ const SCAFFOLDED: ExerciseType[] = [
   'word-list-recall',
   'focus-count',
   'odd-symbol',
-  'stroop',
   'word-match',
   'analogies',
   'sentence-fix',
@@ -50,6 +50,7 @@ function buildDefaultRegistry(): Partial<Record<ExerciseType, LevelProgression>>
     'memory-sequence': memoryProgression,
     spelling: spellingProgression,
     pattern: patternProgression,
+    stroop: stroopProgression,
     ...Object.fromEntries(SCAFFOLDED.map((t) => [t, makeScaffoldProgression(t)])) as Partial<
       Record<ExerciseType, LevelProgression>
     >,
