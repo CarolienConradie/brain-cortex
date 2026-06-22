@@ -42,6 +42,8 @@ import Card from '../components/Card';
 import ProgressBar from '../components/ProgressBar';
 import TrainingCalendar from '../components/TrainingCalendar';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
+import { buildMasterySummary, MasteryRow } from '../utils/masterySummary';
+import { getEngine } from '../utils/engines';
 
 const REMINDER_PRESETS: { label: string; hour: number }[] = [
   { label: 'Morning', hour: 9 },
@@ -85,9 +87,17 @@ export default function ProfileScreen() {
     domains,
     baselineScores,
     sessionHistory,
+    exerciseLevels,
     researchConsent,
     setResearchConsent,
   } = useProgressStore();
+
+  // Aggregate mastery across every registered progression — feeds the
+  // "Mastery" section below.
+  const masterySummary = React.useMemo(
+    () => buildMasterySummary(sessionHistory, exerciseLevels),
+    [sessionHistory, exerciseLevels],
+  );
 
   const { reminderEnabled, reminderHour, setReminderEnabled, setReminderHour } = useSettingsStore();
   const suggestedHour = suggestReminderHour(sessionHistory);
@@ -245,6 +255,49 @@ export default function ProfileScreen() {
           );
         })}
       </View>
+
+      {/* Mastery — per-exercise level climb across every progression */}
+      {masterySummary.totalLevelsAvailable > 0 && (
+        <>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>⛰ Mastery</Text>
+            <Text style={styles.sectionCount}>
+              {masterySummary.totalLevelsUnlocked}/{masterySummary.totalLevelsAvailable}
+            </Text>
+          </View>
+
+          <Card variant="elevated" style={styles.masteryCard} padding="lg">
+            <View style={styles.masteryStatsRow}>
+              <MasteryStat
+                emoji="📈"
+                value={`${masterySummary.totalLevelsUnlocked}/${masterySummary.totalLevelsAvailable}`}
+                label="Levels"
+                color={Colors.primary}
+              />
+              <MasteryStat
+                emoji="👑"
+                value={String(masterySummary.bossSessions)}
+                label="Boss sessions"
+                color={Colors.warning}
+              />
+              <MasteryStat
+                emoji="🚫💡"
+                value={String(masterySummary.noHintSessions)}
+                label="No-hint clears"
+                color={Colors.success}
+              />
+            </View>
+
+            {/* Top 5 exercises ranked by progress — keeps the section scannable
+                even with 15 progressions in the registry. */}
+            <View style={{ marginTop: Spacing.md, gap: Spacing.sm }}>
+              {masterySummary.rows.slice(0, 5).map((row) => (
+                <MasteryRowView key={row.exerciseType} row={row} />
+              ))}
+            </View>
+          </Card>
+        </>
+      )}
 
       {/* Achievements */}
       <View style={styles.sectionHeader}>
@@ -414,6 +467,88 @@ function StatCard({
   );
 }
 
+function MasteryStat({
+  emoji,
+  value,
+  label,
+  color,
+}: {
+  emoji: string;
+  value: string;
+  label: string;
+  color: string;
+}) {
+  return (
+    <View style={masteryStyles.stat}>
+      <Text style={masteryStyles.statEmoji}>{emoji}</Text>
+      <Text style={[masteryStyles.statValue, { color }]}>{value}</Text>
+      <Text style={masteryStyles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function MasteryRowView({ row }: { row: MasteryRow }) {
+  const engine = getEngine(row.exerciseType);
+  const domainMeta = DOMAIN_META[engine.meta.domain];
+  const topLevel = row.progression.levels[row.highestUnlocked - 1];
+  const isTop = row.highestUnlocked >= row.totalLevels;
+  return (
+    <View style={masteryStyles.row}>
+      <View style={[masteryStyles.rowIcon, { backgroundColor: `${domainMeta.color}18` }]}>
+        <Text style={masteryStyles.rowIconText}>{engine.meta.icon}</Text>
+      </View>
+      <View style={{ flex: 1, gap: 4 }}>
+        <View style={masteryStyles.rowTitleRow}>
+          <Text style={masteryStyles.rowTitle} numberOfLines={1}>
+            {engine.meta.title}
+          </Text>
+          <Text style={[masteryStyles.rowLevel, { color: isTop ? Colors.success : Colors.textSecondary }]}>
+            L{row.highestUnlocked}/{row.totalLevels}
+            {topLevel?.isBoss && isTop ? ' 👑' : ''}
+          </Text>
+        </View>
+        <View style={masteryStyles.rowTrack}>
+          <View
+            style={[
+              masteryStyles.rowFill,
+              { width: `${Math.round(row.fractionUnlocked * 100)}%`, backgroundColor: domainMeta.color },
+            ]}
+          />
+        </View>
+        {(row.bossSessions > 0 || row.noHintSessions > 0) && (
+          <Text style={masteryStyles.rowBadges}>
+            {row.bossSessions > 0 ? `👑 ${row.bossSessions}` : ''}
+            {row.bossSessions > 0 && row.noHintSessions > 0 ? '  ·  ' : ''}
+            {row.hasHintMechanic && row.noHintSessions > 0 ? `🚫💡 ${row.noHintSessions}` : ''}
+          </Text>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const masteryStyles = StyleSheet.create({
+  stat: { flex: 1, alignItems: 'center', gap: 2 },
+  statEmoji: { fontSize: 22 },
+  statValue: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold },
+  statLabel: { fontSize: FontSize.xs, color: Colors.textSecondary, textAlign: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  rowIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowIconText: { fontSize: 20 },
+  rowTitleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  rowTitle: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.text, flex: 1, marginRight: Spacing.sm },
+  rowLevel: { fontSize: FontSize.sm, fontWeight: FontWeight.bold },
+  rowTrack: { height: 5, borderRadius: 3, backgroundColor: Colors.surfaceAlt, overflow: 'hidden' },
+  rowFill: { height: 5 },
+  rowBadges: { fontSize: FontSize.xs, color: Colors.textSecondary, marginTop: 2 },
+});
+
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: Colors.background },
   container: { paddingHorizontal: Spacing.md },
@@ -472,6 +607,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: Spacing.sm,
+  },
+  masteryCard: { marginBottom: Spacing.lg },
+  masteryStatsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingBottom: Spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
   },
   sectionTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.semibold, color: Colors.text },
   sectionCount: {

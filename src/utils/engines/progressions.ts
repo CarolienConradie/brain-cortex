@@ -3,6 +3,7 @@ import { LevelProgression } from './levelSpec';
 import { multiplicationProgression } from './levels/multiplication.levels';
 import { memoryProgression } from './levels/memory.levels';
 import { spellingProgression } from './levels/spelling.levels';
+import { patternProgression } from './levels/pattern.levels';
 import { makeScaffoldProgression } from './levels/scaffold';
 
 // Exercise types that don't (yet) have a hand-authored, mechanic-rich
@@ -12,7 +13,6 @@ import { makeScaffoldProgression } from './levels/scaffold';
 // scaffold entry with a dedicated progression.
 const SCAFFOLDED: ExerciseType[] = [
   'addition',
-  'pattern',
   'odd-one-out',
   'equation-fix',
   'number-memory',
@@ -49,6 +49,7 @@ function buildDefaultRegistry(): Partial<Record<ExerciseType, LevelProgression>>
     multiplication: multiplicationProgression,
     'memory-sequence': memoryProgression,
     spelling: spellingProgression,
+    pattern: patternProgression,
     ...Object.fromEntries(SCAFFOLDED.map((t) => [t, makeScaffoldProgression(t)])) as Partial<
       Record<ExerciseType, LevelProgression>
     >,

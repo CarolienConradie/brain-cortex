@@ -6,7 +6,6 @@ import { makeScaffoldProgression } from '../engines/levels/scaffold';
 
 const SCAFFOLDED: ExerciseType[] = [
   'addition',
-  'pattern',
   'odd-one-out',
   'equation-fix',
   'number-memory',
