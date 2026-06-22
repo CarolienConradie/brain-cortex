@@ -21,7 +21,10 @@ import {
   ACHIEVEMENTS,
   RARITY_COLORS,
   AchievementId,
+  PendingExerciseUnlock,
 } from '../../store/progressStore';
+import { getProgression } from '../../utils/engines/progressions';
+import { getLevel } from '../../utils/engines/levelSpec';
 import Card from '../../components/Card';
 import ProgressBar from '../../components/ProgressBar';
 import PrimaryButton from '../../components/PrimaryButton';
@@ -69,6 +72,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
     pendingLevelUps,
     pendingAchievements,
     pendingDifficultyChange,
+    pendingExerciseUnlocks,
     level: currentLevel,
     xp,
     clearPending,
@@ -76,6 +80,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
   const [levelUps] = useState(pendingLevelUps);
   const [newAchievements] = useState<AchievementId[]>([...pendingAchievements]);
   const [difficultyChange] = useState(pendingDifficultyChange);
+  const [exerciseUnlocks] = useState<PendingExerciseUnlock[]>([...pendingExerciseUnlocks]);
   const levelProgress = getLevelProgress(xp);
 
   // Next incomplete exercise in today's workout (for "Next Exercise").
@@ -268,6 +273,29 @@ export default function ResultsScreen({ navigation, route }: Props) {
             </View>
           </View>
         )}
+
+        {/* Per-exercise level unlock(s) — fires when assessUnlock bumped
+            highestUnlocked for this exercise type in recordExercise. */}
+        {exerciseUnlocks.map((unlock) => {
+          const progression = getProgression(unlock.type);
+          const next = progression ? getLevel(progression, unlock.toLevel) : undefined;
+          return (
+            <View key={`${unlock.type}-${unlock.toLevel}`} style={styles.unlockBanner}>
+              <Text style={styles.unlockEmoji}>{next?.isBoss ? '👑' : '🔓'}</Text>
+              <View style={styles.unlockText}>
+                <Text style={styles.unlockTitle}>
+                  {next?.isBoss ? 'Boss Level Unlocked!' : 'New Level Unlocked!'}
+                </Text>
+                <Text style={styles.unlockSub}>
+                  {next ? `Level ${unlock.toLevel} · ${next.label}` : `Level ${unlock.toLevel}`}
+                </Text>
+              </View>
+              <View style={styles.unlockBadge}>
+                <Text style={styles.unlockBadgeText}>Lv.{unlock.toLevel}</Text>
+              </View>
+            </View>
+          );
+        })}
 
         {/* New achievements */}
         {newAchievements.length > 0 && (
@@ -599,6 +627,33 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.bold,
     color: Colors.white,
   },
+  // ── Exercise-level unlock banner (per-exercise progression) ──
+  unlockBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.successLight,
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+    borderWidth: 1.5,
+    borderColor: `${Colors.success}40`,
+    gap: Spacing.sm,
+  },
+  unlockEmoji: { fontSize: 28 },
+  unlockText: { flex: 1 },
+  unlockTitle: {
+    fontSize: FontSize.lg,
+    fontWeight: FontWeight.extrabold,
+    color: Colors.success,
+  },
+  unlockSub: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 2 },
+  unlockBadge: {
+    backgroundColor: Colors.success,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Radius.full,
+  },
+  unlockBadgeText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.white },
   // ── Achievements ──
   achievementsSection: { marginBottom: Spacing.sm },
   achievementsTitle: {

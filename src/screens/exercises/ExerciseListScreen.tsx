@@ -18,7 +18,7 @@ import { assessUnlock, MasterySessionLike } from '../../utils/masteryEngine';
 import { useProgressStore, SessionRecord, DomainStat, ExerciseLevelState } from '../../store/progressStore';
 import { getAvailableEngines, ExerciseEngine } from '../../utils/engines';
 import { getProgression } from '../../utils/engines/progressions';
-import { LevelProgression, levelToLegacyDifficulty } from '../../utils/engines/levelSpec';
+import { LevelProgression, humanizeMechanic, levelToLegacyDifficulty } from '../../utils/engines/levelSpec';
 import { DOMAIN_META, DOMAIN_ORDER } from '../../constants/domains';
 import { CognitiveDomain } from '../../types';
 
@@ -291,9 +291,26 @@ function LevelLadder({
                 {spec.isBoss ? ' 👑' : ''}
               </Text>
               {spec.mechanics.length > 0 && (
-                <Text style={styles.levelMechanics}>
-                  {spec.mechanics.join(' · ')}
-                </Text>
+                <View style={styles.mechanicChipRow}>
+                  {spec.mechanics.map((m) => (
+                    <View
+                      key={m}
+                      style={[
+                        styles.mechanicChip,
+                        m === 'boss' && styles.mechanicChipBoss,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.mechanicChipText,
+                          m === 'boss' && styles.mechanicChipTextBoss,
+                        ]}
+                      >
+                        {humanizeMechanic(m)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
               )}
             </View>
             {isCurrent && (
@@ -516,7 +533,27 @@ const styles = StyleSheet.create({
   levelMeta: { flex: 1, gap: 2 },
   levelLabel: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.text },
   levelLabelLocked: { color: Colors.textMuted },
-  levelMechanics: { fontSize: FontSize.xs, color: Colors.textMuted, textTransform: 'capitalize' },
+  mechanicChipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 },
+  mechanicChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  mechanicChipBoss: {
+    backgroundColor: '#FFF4E0',
+    borderColor: Colors.warning,
+  },
+  mechanicChipText: {
+    fontSize: 10,
+    fontWeight: FontWeight.semibold,
+    color: Colors.textSecondary,
+    textTransform: 'lowercase',
+    letterSpacing: 0.2,
+  },
+  mechanicChipTextBoss: { color: Colors.warning },
   currentBadge: {
     backgroundColor: Colors.primary,
     paddingHorizontal: 10,
