@@ -22,6 +22,13 @@ export interface AssignedExercise {
   category: WorkoutCategory;
   exerciseType: ExerciseType;
   difficulty: Difficulty;
+  /**
+   * The exercise's level at the time this workout was generated, when the
+   * exercise has a registered progression. Drives the engine's vector
+   * (operand range, hint level, etc.) during the session and lets the level
+   * ladder reflect this play. Absent for legacy/scaffold-only exercises.
+   */
+  level?: number;
   durationMinutes: number;
   xpReward: number;
   icon: string;

@@ -1,7 +1,10 @@
-import { CognitiveDomain, Difficulty } from '../types';
+import { CognitiveDomain, Difficulty, ExerciseType } from '../types';
 import { AssignedExercise, WorkoutCategory } from '../types/workout';
 import { getAvailableEngines, ExerciseEngine } from './engines';
+import { getProgression } from './engines/progressions';
+import { levelToLegacyDifficulty } from './engines/levelSpec';
 import type { DomainStat } from '../store/progressStore';
+import type { ExerciseLevelState } from '../store/progressMigration';
 
 const DURATION_BY_DIFFICULTY: Record<Difficulty, number> = { beginner: 1, easy: 2, medium: 3, hard: 4 };
 const XP_BY_DIFFICULTY: Record<Difficulty, number> = { beginner: 20, easy: 30, medium: 50, hard: 80 };
@@ -38,6 +41,14 @@ export interface PlanParams {
   domains: Record<CognitiveDomain, DomainStat>;
   baselineScores: Partial<Record<CognitiveDomain, number>>;
   recentDomains: CognitiveDomain[];   // played recently (e.g. yesterday) → deprioritised
+  /**
+   * Per-exercise-type level state. When an exercise has a registered
+   * progression, the planner picks the player's current level for that
+   * exercise and resolves difficulty from the level spec. Falls back to
+   * the legacy per-domain adaptive difficulty when no progression / no
+   * level state exists. Defaults to `{}` if omitted.
+   */
+  exerciseLevels?: Partial<Record<ExerciseType, ExerciseLevelState>>;
 }
 
 /**
@@ -50,6 +61,7 @@ export interface PlanParams {
  */
 export function planWorkout(params: PlanParams): AssignedExercise[] {
   const { dateStr, count, domains, baselineScores, recentDomains } = params;
+  const exerciseLevels = params.exerciseLevels ?? {};
   const rng = seededRng(dateToSeed(dateStr));
 
   // All engines, grouped by the domain they train (so we can mix games up).
@@ -115,16 +127,35 @@ export function planWorkout(params: PlanParams): AssignedExercise[] {
     // Pick one of the domain's games (seeded → varied but stable for the day).
     const engine = pick(enginesByDomain.get(domain)!, rng);
     const meta = engine.meta;
-    let diff: Difficulty = domains[domain]?.adaptiveDifficulty ?? 'beginner';
-    if (i === 0) diff = stepDown(diff); // warm-up
+    const progression = getProgression(meta.type);
+
+    // Level-driven path: when the exercise has a registered progression,
+    // honour the player's current level instead of the domain's legacy
+    // adaptive difficulty. Warm-up drops the first exercise by one level
+    // (min 1). Difficulty is resolved through levelToLegacyDifficulty so
+    // engines that haven't migrated to consume the vector still work.
+    let diff: Difficulty;
+    let level: number | undefined;
+    if (progression) {
+      const currentLevel = exerciseLevels[meta.type]?.currentLevel ?? 1;
+      level = i === 0 ? Math.max(1, currentLevel - 1) : currentLevel;
+      diff = levelToLegacyDifficulty(progression, level);
+    } else {
+      diff = domains[domain]?.adaptiveDifficulty ?? 'beginner';
+      if (i === 0) diff = stepDown(diff);
+    }
+
     return {
       id: `${dateStr}-${i}`,
-      templateId: `${meta.type}-${diff}`,
+      templateId: progression
+        ? `${meta.type}-L${level}`
+        : `${meta.type}-${diff}`,
       title: meta.title,
       description: meta.description,
       category: meta.category,
       exerciseType: meta.type,
       difficulty: diff,
+      level,
       durationMinutes: DURATION_BY_DIFFICULTY[diff],
       xpReward: XP_BY_DIFFICULTY[diff],
       icon: meta.icon,

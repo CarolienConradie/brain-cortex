@@ -1,7 +1,18 @@
 import { planWorkout } from '../workoutScheduler';
 import { DOMAIN_ORDER } from '../../constants/domains';
+import { getAvailableEngines } from '../../utils/engines';
 import type { DomainStat } from '../../store/progressStore';
-import type { CognitiveDomain, Difficulty } from '../../types';
+import type { CognitiveDomain, ExerciseType } from '../../types';
+import type { ExerciseLevelState } from '../../store/progressMigration';
+
+function allAtLevel(level: number): Partial<Record<ExerciseType, ExerciseLevelState>> {
+  return Object.fromEntries(
+    getAvailableEngines().map((e) => [
+      e.meta.type,
+      { highestUnlocked: level, currentLevel: level },
+    ]),
+  ) as Partial<Record<ExerciseType, ExerciseLevelState>>;
+}
 
 function mkDomains(
   overrides: Partial<Record<CognitiveDomain, Partial<DomainStat>>> = {}
@@ -72,12 +83,51 @@ describe('planWorkout', () => {
     expect(ex[0].exerciseType).toBe('multiplication'); // speed
   });
 
-  it('starts with an easier warm-up and uses per-domain difficulty otherwise', () => {
-    const domains = mkDomains();
-    DOMAIN_ORDER.forEach((d) => (domains[d].adaptiveDifficulty = 'hard' as Difficulty));
-    const ex = planWorkout({ ...baseParams, count: 3, domains });
-    expect(ex[0].difficulty).toBe('medium'); // warm-up: one notch below hard
-    expect(ex.slice(1).every((e) => e.difficulty === 'hard')).toBe(true);
+  it('warm-up drops one level (level-driven path)', () => {
+    const levels = allAtLevel(3);
+    const ex = planWorkout({ ...baseParams, count: 3, domains: mkDomains(), exerciseLevels: levels });
+    // First exercise should be at level 2 (warm-up: currentLevel 3 − 1)
+    expect(ex[0].level).toBe(2);
+    // Remaining exercises stay at the player's current level
+    expect(ex.slice(1).every((e) => e.level === 3)).toBe(true);
+  });
+
+  it('warm-up does not drop below level 1', () => {
+    const levels = allAtLevel(1);
+    const ex = planWorkout({ ...baseParams, count: 2, domains: mkDomains(), exerciseLevels: levels });
+    expect(ex[0].level).toBe(1);
+  });
+
+  it('defaults to level 1 when exerciseLevels omitted', () => {
+    const ex = planWorkout({ ...baseParams, count: 3, domains: mkDomains() });
+    // Every engine now has a progression, so level is always set
+    expect(ex.every((e) => e.level === 1)).toBe(true);
+  });
+
+  it('sets the level field on AssignedExercise from exerciseLevels', () => {
+    const levels: Partial<Record<ExerciseType, ExerciseLevelState>> = {
+      multiplication: { highestUnlocked: 5, currentLevel: 4 },
+    };
+    const ex = planWorkout({ ...baseParams, count: 5, domains: mkDomains(), exerciseLevels: levels });
+    const mult = ex.find((e) => e.exerciseType === 'multiplication');
+    if (mult) {
+      // Non-warm-up multiplication should be at level 4
+      const multIdx = ex.indexOf(mult);
+      if (multIdx === 0) {
+        expect(mult.level).toBe(3); // warm-up: 4-1
+      } else {
+        expect(mult.level).toBe(4);
+      }
+    }
+  });
+
+  it('templateId uses L{level} format for level-driven exercises', () => {
+    const levels = allAtLevel(2);
+    const ex = planWorkout({ ...baseParams, count: 3, domains: mkDomains(), exerciseLevels: levels });
+    // All exercises have progressions, so templateId should use L{n} format
+    ex.forEach((e) => {
+      expect(e.templateId).toMatch(/-L\d+$/);
+    });
   });
 
   it('is deterministic for a given date and inputs', () => {

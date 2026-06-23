@@ -55,7 +55,7 @@ export default function HomeScreen() {
     new Set(sessionHistory.filter((r) => r.date === yesterdayStr).map((r) => r.domain))
   );
 
-  const workout = getTodaysWorkout({ count: DAILY_WORKOUT_COUNT, domains, baselineScores, recentDomains });
+  const workout = getTodaysWorkout({ count: DAILY_WORKOUT_COUNT, domains, baselineScores, recentDomains, exerciseLevels });
   const playedDomains = DOMAIN_ORDER.filter((d) => domains[d].sessions > 0 || baselineScores[d] != null);
 
   const completedCount = workout.exercises.filter((e) => e.completed).length;
@@ -112,6 +112,10 @@ export default function HomeScreen() {
       workoutDate: workout.date,
       workoutExerciseId: ex.id,
       mix: true,
+      // When the scheduler assigned a level (exercise has a registered
+      // progression), pass it through so the engine reads its vector and the
+      // session counts toward that level's mastery criteria.
+      level: ex.level,
     });
   };
 
