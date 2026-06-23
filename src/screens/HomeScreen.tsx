@@ -30,6 +30,9 @@ import { getEngine, getEnginesForDomain } from '../utils/engines';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
 import { pickClosestToUnlock, summarizeBlockers } from '../utils/closestToUnlock';
 import { levelToLegacyDifficulty } from '../utils/engines/levelSpec';
+import { getProgression } from '../utils/engines/progressions';
+import { findRustySkills, RustySkill } from '../utils/rustySkills';
+import { hapticSelection } from '../utils/haptics';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -83,6 +86,18 @@ export default function HomeScreen() {
       exerciseType: closest.exerciseType,
       difficulty: levelToLegacyDifficulty(closest.progression, closest.currentLevel),
       level: closest.currentLevel,
+    });
+  };
+
+  const rustySkills = findRustySkills(sessionHistory, exerciseLevels, todayKey);
+  const handleStartRusty = (skill: RustySkill) => {
+    hapticSelection();
+    setExerciseLevel(skill.exerciseType, skill.currentLevel);
+    const prog = getProgression(skill.exerciseType);
+    navigation.navigate('ExerciseGame', {
+      exerciseType: skill.exerciseType,
+      difficulty: prog ? levelToLegacyDifficulty(prog, skill.currentLevel) : 'medium',
+      level: skill.currentLevel,
     });
   };
 
@@ -206,6 +221,27 @@ export default function HomeScreen() {
           </View>
           <Text style={styles.closestChevron}>›</Text>
         </TouchableOpacity>
+      )}
+
+      {/* Rusty skills — haven't been practised in 5+ days */}
+      {rustySkills.length > 0 && (
+        <View style={styles.rustySection}>
+          <Text style={styles.rustyTitle}>🧹 Getting Rusty</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.rustyScroll}>
+            {rustySkills.map((skill) => (
+              <TouchableOpacity
+                key={skill.exerciseType}
+                style={styles.rustyChip}
+                onPress={() => handleStartRusty(skill)}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.rustyIcon}>{skill.icon}</Text>
+                <Text style={styles.rustyName} numberOfLines={1}>{skill.title}</Text>
+                <Text style={styles.rustyDays}>{skill.daysSinceLastPlay}d ago</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
       )}
 
       {/* Weekly check-in (fixed benchmark) */}
@@ -675,6 +711,24 @@ const styles = StyleSheet.create({
   domainTrack: { height: 5, backgroundColor: Colors.surfaceAlt, borderRadius: 3, overflow: 'hidden' },
   domainFill: { height: 5, borderRadius: 3 },
 
+  rustySection: { marginBottom: Spacing.md },
+  rustyTitle: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.warning, letterSpacing: 0.3, marginBottom: Spacing.sm },
+  rustyScroll: { flexDirection: 'row' },
+  rustyChip: {
+    backgroundColor: '#FFF4E0',
+    borderRadius: Radius.lg,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    marginRight: Spacing.sm,
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderColor: '#FED7AA',
+    minWidth: 90,
+  },
+  rustyIcon: { fontSize: 22 },
+  rustyName: { fontSize: FontSize.xs, fontWeight: FontWeight.semibold, color: Colors.text, maxWidth: 80 },
+  rustyDays: { fontSize: FontSize.xs, color: Colors.warning, fontWeight: FontWeight.bold },
   achievementStrip: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.md },
   achievementChip: {
     flexDirection: 'row',

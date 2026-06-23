@@ -1,5 +1,6 @@
 import { Difficulty, ExerciseQuestion } from '../../types';
 import { ExerciseEngine } from './types';
+import { DifficultyVector } from './levelSpec';
 
 interface Analogy {
   a: string;
@@ -8,7 +9,7 @@ interface Analogy {
   d: string;
 }
 
-const BANK: Record<Difficulty, Analogy[]> = {
+const BANK: Record<string, Analogy[]> = {
   beginner: [
     { a: 'hot', b: 'cold', c: 'big', d: 'small' },
     { a: 'day', b: 'night', c: 'light', d: 'dark' },
@@ -139,7 +140,7 @@ const BANK: Record<Difficulty, Analogy[]> = {
   ],
 };
 
-const DISTRACTORS = [
+const GENERIC_DISTRACTORS = [
   'chair', 'river', 'metal', 'cloud', 'stone', 'paper', 'green', 'dance',
   'music', 'sleep', 'bread', 'glass', 'wheel', 'floor', 'light', 'storm',
   'bridge', 'crown', 'flame', 'frost', 'grain', 'marsh', 'pearl', 'shade',
@@ -147,6 +148,13 @@ const DISTRACTORS = [
   'ivory', 'jewel', 'kneel', 'lodge', 'orbit', 'prism', 'quill', 'ridge',
   'spine', 'torch', 'unity', 'vault', 'wrath', 'yield', 'cargo', 'mirth',
 ];
+
+const CLOSE_DISTRACTORS: Record<string, string[]> = {
+  beginner: ['warm', 'cool', 'tiny', 'large', 'tall', 'short', 'long', 'wide', 'wet', 'dry', 'deep', 'young', 'old'],
+  easy: ['tool', 'craft', 'build', 'shape', 'work', 'grow', 'pull', 'bend', 'lift', 'turn', 'soft', 'firm'],
+  medium: ['guide', 'lead', 'form', 'plan', 'cause', 'shift', 'phase', 'trait', 'scope', 'rank', 'mode', 'core'],
+  hard: ['resolve', 'insight', 'tension', 'balance', 'theory', 'method', 'concept', 'symbol', 'notion', 'virtue', 'aspect'],
+};
 
 const recentlyShown: string[] = [];
 const RECENT_WINDOW = 25;
@@ -160,21 +168,45 @@ function shuffle<T>(arr: T[]): T[] {
   return r;
 }
 
-function makeAnalogyQuestion(difficulty: Difficulty): ExerciseQuestion {
-  const list = BANK[difficulty];
+function resolveParams(difficulty: Difficulty, vector?: DifficultyVector) {
+  const custom = vector?.custom ?? {};
+  const pool: string = (custom.pool as string) ?? difficulty;
+  const distractorCount: number = vector?.distractorCount ?? 3;
+  const useClose: boolean = (custom.closeDistractors as boolean) ?? false;
+  const hintLevel: number = vector?.hintLevel ?? 0;
+  return { pool, distractorCount, useClose, hintLevel };
+}
+
+function makeAnalogyQuestion(difficulty: Difficulty, vector?: DifficultyVector): ExerciseQuestion {
+  const { pool, distractorCount, useClose, hintLevel } = resolveParams(difficulty, vector);
+  const list = BANK[pool] ?? BANK.beginner;
   const fresh = list.filter((e) => !recentlyShown.includes(e.a));
-  const pool = fresh.length > 0 ? fresh : list;
-  const entry = pool[Math.floor(Math.random() * pool.length)];
+  const candidates = fresh.length > 0 ? fresh : list;
+  const entry = candidates[Math.floor(Math.random() * candidates.length)];
   recentlyShown.push(entry.a);
   if (recentlyShown.length > RECENT_WINDOW) recentlyShown.shift();
 
-  const distractors = shuffle(DISTRACTORS.filter((w) => w !== entry.d)).slice(0, 3);
+  const distractorSource = useClose
+    ? shuffle(
+        (CLOSE_DISTRACTORS[pool] ?? CLOSE_DISTRACTORS.beginner).filter((w) => w !== entry.d)
+      )
+    : shuffle(GENERIC_DISTRACTORS.filter((w) => w !== entry.d));
+  const distractors = distractorSource.slice(0, distractorCount);
+
+  const displayText = hintLevel >= 2
+    ? `${entry.a} is to ${entry.b} as ${entry.c} is to …`
+    : `${entry.a} is to ${entry.b} as ${entry.c} is to …`;
+
+  const hint = hintLevel === 1
+    ? `The relationship is: ${entry.a} → ${entry.b}`
+    : undefined;
+
   return {
-    id: `analogy_${Date.now()}_${Math.floor(Math.random() * 100000)}`,
+    id: `analogy_${Date.now()}_${Math.floor(Math.random() * candidates.length)}`,
     prompt: `${entry.a} → ${entry.b},  ${entry.c} → ?`,
-    displayText: `${entry.a} is to ${entry.b} as ${entry.c} is to …`,
+    displayText,
     choices: shuffle([entry.d, ...distractors]),
-    payload: { answer: entry.d },
+    payload: { answer: entry.d, hintLevel, hint },
   };
 }
 
@@ -190,9 +222,9 @@ export const analogiesEngine: ExerciseEngine = {
     category: 'learning',
     interaction: 'multiple-choice',
   },
-  generate: (d, count) => Array.from({ length: count }, () => makeAnalogyQuestion(d)),
-  generateOne: (d) => makeAnalogyQuestion(d),
-  parTimeMs: (d) => PAR_TIMES[d],
+  generate: (d, count, vector) => Array.from({ length: count }, () => makeAnalogyQuestion(d, vector)),
+  generateOne: (d, vector) => makeAnalogyQuestion(d, vector),
+  parTimeMs: (d, vector) => vector?.parTimeMs ?? PAR_TIMES[d],
   isCorrect: (q, raw) => raw === String(q.payload?.answer ?? ''),
   correctAnswerLabel: (q) => String(q.payload?.answer ?? ''),
   formatUserAnswer: (raw) => raw,
