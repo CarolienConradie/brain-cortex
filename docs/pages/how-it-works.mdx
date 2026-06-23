@@ -1,5 +1,5 @@
 import { DomainTable } from '../components/DomainTable'
-import { XpLadder, MultiplicationLadder, MemoryLadder, SpellingLadder } from '../components/Levels'
+import { XpLadder, MultiplicationLadder, MemoryLadder, SpellingLadder, PatternLadder, StroopLadder, OddOneOutLadder, EquationFixLadder, AnalogiesLadder } from '../components/Levels'
 import { AchievementGrid } from '../components/Achievements'
 
 # How It Works
@@ -33,7 +33,7 @@ Each exercise owns an ordered **LevelProgression** — a short list of `LevelSpe
 - **`vector: DifficultyVector`** — generation knobs the engine reads (`itemCount`, `distractorCount`, `hintLevel`, `parTimeMs`, `studyMs`, `abstraction`, `ruleCount`, free-form `custom`). Engines pick the knobs they care about.
 - **`unlock: UnlockCriteria`** — what the player must demonstrate to open the *next* level (`minSessions`, `minAccuracy`, `minStreak`, `noHintCompletions`, `bossWinsRequired`, `minSpeedRatio`).
 
-Higher levels add **new mechanics**, not just bigger numbers. Three exercises ship hand-authored progressions today — the rest start on a 4-level scaffold ladder that you can upgrade one engine at a time.
+Higher levels add **new mechanics**, not just bigger numbers. Eight exercises ship hand-authored progressions today — the remaining seven start on a 4-level scaffold ladder that you can upgrade one engine at a time.
 
 ### Times Tables (Speed)
 
@@ -52,6 +52,36 @@ Each level introduces a single new mechanic — distractors, study-time pressure
 The bank already carries a one-line meaning hint per word. The progression peels it away: shown by default at L1–L2, hidden behind an on-demand button at L3–L4 (with `noHintCompletions` as the unlock gate), then dropped entirely from L5 up.
 
 <SpellingLadder />
+
+### Pattern Finder (Reasoning)
+
+Rule count, abstraction, and time pressure increase through the ladder.
+
+<PatternLadder />
+
+### Stroop (Attention)
+
+Starts with basic color-word identification and flips the mode (name the ink vs read the word) at higher levels with tighter time pressure.
+
+<StroopLadder />
+
+### Odd One Out (Reasoning)
+
+More distractors and higher abstraction as levels progress.
+
+<OddOneOutLadder />
+
+### Equation Fix (Reasoning)
+
+Operator complexity and equation length ramp through the levels.
+
+<EquationFixLadder />
+
+### Analogies (Language)
+
+Distractor quality and abstraction increase, making the wrong answers harder to distinguish from the right one.
+
+<AnalogiesLadder />
 
 ## Mastery-based unlocking
 
