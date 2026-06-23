@@ -20,7 +20,10 @@ A brain-training mobile app built with Expo / React Native. Train five cognitive
 - **Personalized daily planner** — one balanced set (one exercise per domain), weakness-first and rotated
 - **Puzzle of the Day** — a tap-in, timed multi-step reasoning challenge for bonus XP
 - **Gamification** — XP, user level, daily streaks with recovery shields, and achievements across three rarities (distinct from the per-exercise level ladders)
-- **Brain Coach (on-device)** — weakness detection, per-domain trend forecasts, and a ranked coaching feed
+- **Progress chart** — weekly sessions, accuracy, and levels-gained plotted over the last 8 weeks
+- **Rusty skill nudges** — Home surfaces exercises you haven't played in 5+ days (only if you've already levelled past L1) so hard-won skills don't decay
+- **Celebrations & haptics** — level-up confetti on the Results screen, plus haptic feedback on correct/incorrect answers and key interactions (iOS/Android)
+- **Mastery summary** — Profile shows an aggregate view of every progression: fraction unlocked, boss sessions, no-hint clears
 - **Analytics dashboard** — per-domain scores, 7-day charts, accuracy/score trends, and a **Speed Trend** (recent answer speed vs your first sessions)
 - **Habit features** — a training-streak calendar, share cards, and a smart daily reminder
 - **Cloud sync** — progress backs up to Firestore and restores on reinstall / new device (local-first; works offline; accounts isolated on sign-out)
@@ -127,7 +130,11 @@ src/
     │   ├── progressions.ts     # Per-type progression registry
     │   └── levels/             # Per-exercise level progressions (+ shared scaffold)
     ├── masteryEngine.ts        # Pure assessUnlock + deriveHighestUnlocked
+    ├── masterySummary.ts       # Aggregate mastery view across all progressions
     ├── closestToUnlock.ts      # Cross-progression scan for the Home prompt
+    ├── progressChart.ts        # Weekly sessions/accuracy/levels-gained chart data
+    ├── rustySkills.ts          # Finds exercises not played in 5+ days
+    ├── haptics.ts              # Haptic feedback wrappers (success, error, selection)
     ├── demoData.ts             # Deterministic seeded snapshot for "Continue as demo"
     └── ...                     # scoring, difficulty engine, analytics, planner
 ```
@@ -175,10 +182,15 @@ Higher levels add **new mechanics**, not just bigger numbers. Examples:
 | Memory Recall | L5 | abstract symbols (shapes instead of fruits — harder to subvocalise) |
 | Spelling | L3 | hint hidden behind on-demand button; `noHintCompletions` gates progress |
 | Spelling | L5–L6 | hint dropped entirely; boss tightens par to 8s |
+| Pattern Finder | L3 → L5 | multi-rule patterns → abstract shapes → boss with tight par |
+| Stroop | L4 | mode flip — name the ink color instead of reading the word |
+| Odd One Out | L3 → L5 | more distractors → abstract category reasoning → boss round |
+| Equation Fix | L3 → L5 | multi-operator equations → larger numbers → boss with speed gate |
+| Analogies | L3 → L5 | abstract relationships → near-miss distractors → boss round |
 
 The store calls `assessUnlock(progression, currentLevel, history)` after every session. When all unlock criteria are met, `highestUnlocked` bumps and the Results screen surfaces a celebration banner. The Train tab shows the full ladder with per-criterion blocker chips so the player always knows what's missing.
 
-For the still-legacy engines (addition, pattern, attention, etc.) the registry installs a **scaffold progression** that mirrors the old beginner→hard ladder. Adding a richer mechanic-driven progression is the per-engine upgrade path — see [`src/utils/engines/levels/multiplication.levels.ts`](./src/utils/engines/levels/multiplication.levels.ts), [`memory.levels.ts`](./src/utils/engines/levels/memory.levels.ts), and [`spelling.levels.ts`](./src/utils/engines/levels/spelling.levels.ts) for the templates.
+Eight exercises now ship hand-authored, mechanic-rich progressions: **Multiplication**, **Memory**, **Spelling**, **Pattern Finder**, **Stroop**, **Odd One Out**, **Equation Fix**, and **Analogies**. The remaining seven (addition, number memory, word list, focus count, odd symbol, word match, sentence fix) use a **scaffold progression** that mirrors the old beginner→hard ladder. Adding a richer progression is the per-engine upgrade path — see the files in [`src/utils/engines/levels/`](./src/utils/engines/levels/) for templates.
 
 A separate **within-session CAT step** still nudges difficulty up/down in real time for non-level-driven sessions (workouts, mistake-replay). Level-driven sessions intentionally hold the chosen bar for the whole 10 questions so the player can prove mastery cleanly.
 

@@ -17,6 +17,9 @@ import ChoiceAnswer from '../exercises/interactions/ChoiceAnswer';
 import SequenceTiles from '../exercises/interactions/SequenceTiles';
 import { humanizeMechanic, Mechanic } from '../../utils/engines/levelSpec';
 import { multiplicationProgression } from '../../utils/engines/levels/multiplication.levels';
+import { buildWeeklyProgress, WeekPoint } from '../../utils/progressChart';
+import { findRustySkills, RustySkill } from '../../utils/rustySkills';
+import { buildMasterySummary } from '../../utils/masterySummary';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -46,6 +49,27 @@ function makeMockHistory(): SessionRecord[] {
     }
   }
   return out;
+}
+
+function makeMockProgressChart(): WeekPoint[] {
+  const sessions: Array<{ date: string; accuracy: number; exerciseType: any; level?: number }> = [];
+  const today = new Date();
+  for (let i = 0; i < 56; i++) {
+    if (Math.random() < 0.35) continue;
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    sessions.push({ date, accuracy: 0.7 + Math.random() * 0.25, exerciseType: 'multiplication', level: Math.min(6, 1 + Math.floor(i / 10)) });
+  }
+  return buildWeeklyProgress(sessions);
+}
+
+function makeMockRustySkills(): RustySkill[] {
+  return [
+    { exerciseType: 'pattern', daysSinceLastPlay: 12, currentLevel: 3, icon: '🧩', title: 'Pattern Finder' },
+    { exerciseType: 'stroop', daysSinceLastPlay: 8, currentLevel: 2, icon: '🎯', title: 'Stroop' },
+    { exerciseType: 'spelling', daysSinceLastPlay: 6, currentLevel: 4, icon: '🔤', title: 'Spelling' },
+  ] as any;
 }
 
 // ─── Layout helpers ───────────────────────────────────────────────────────────
@@ -327,6 +351,19 @@ export default function ComponentGalleryScreen() {
         <Section title="Boss banner (countdown)">
           <BossBannerDemo />
         </Section>
+
+        {/* ── New utilities ─────────────────────────────────────────────── */}
+        <Section title="Progress chart data">
+          <ProgressChartDemo />
+        </Section>
+
+        <Section title="Rusty skill nudges">
+          <RustySkillsDemo />
+        </Section>
+
+        <Section title="Mastery summary">
+          <MasterySummaryDemo />
+        </Section>
       </ScrollView>
     </View>
   );
@@ -447,6 +484,98 @@ function BossBannerDemo() {
         <Text style={galleryStyles.bossPillText}>Boss: Lightning Round</Text>
       </View>
     </View>
+  );
+}
+
+function ProgressChartDemo() {
+  const data = useMemo(makeMockProgressChart, []);
+  return (
+    <Card variant="elevated">
+      <View style={{ gap: 6, padding: Spacing.sm }}>
+        <Text style={{ fontSize: FontSize.xs, fontWeight: FontWeight.bold, color: Colors.textMuted, letterSpacing: 0.5 }}>
+          WEEKLY PROGRESS (8 WEEKS)
+        </Text>
+        {data.map((w) => (
+          <View key={w.weekStart} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text style={{ fontSize: 11, color: Colors.textSecondary, width: 48 }}>{w.weekLabel}</Text>
+            <View style={{ flex: 1, height: 10, backgroundColor: Colors.surfaceAlt, borderRadius: 5, overflow: 'hidden' }}>
+              <View style={{ height: 10, width: `${Math.min(100, w.sessionsPlayed * 10)}%`, backgroundColor: Colors.primary, borderRadius: 5 }} />
+            </View>
+            <Text style={{ fontSize: 10, color: Colors.textMuted, width: 52, textAlign: 'right' }}>
+              {w.sessionsPlayed}s · {Math.round(w.avgAccuracy * 100)}%
+            </Text>
+          </View>
+        ))}
+      </View>
+    </Card>
+  );
+}
+
+function RustySkillsDemo() {
+  const skills = useMemo(makeMockRustySkills, []);
+  return (
+    <View style={{ gap: 8 }}>
+      {skills.map((s) => (
+        <View key={s.exerciseType} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, padding: 10, borderRadius: Radius.md, backgroundColor: Colors.surfaceAlt, borderWidth: 1, borderColor: Colors.border }}>
+          <Text style={{ fontSize: 22 }}>{s.icon}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.text }}>{s.title}</Text>
+            <Text style={{ fontSize: FontSize.xs, color: Colors.textSecondary }}>
+              Level {s.currentLevel} · {s.daysSinceLastPlay} days idle
+            </Text>
+          </View>
+          <Text style={{ fontSize: FontSize.xs, color: Colors.warning, fontWeight: FontWeight.bold }}>Rusty</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function MasterySummaryDemo() {
+  const summary = useMemo(() => {
+    const mockSessions = Array.from({ length: 40 }, (_, i) => ({
+      exerciseType: (['multiplication', 'memory-sequence', 'spelling', 'pattern', 'stroop'] as const)[i % 5],
+      isBossRound: i % 10 === 0,
+      hintsUsed: i % 3 === 0 ? 0 : 1,
+      accuracy: 0.75 + Math.random() * 0.2,
+    }));
+    const mockLevels = {
+      multiplication: { highestUnlocked: 4, currentLevel: 4 },
+      'memory-sequence': { highestUnlocked: 3, currentLevel: 3 },
+      spelling: { highestUnlocked: 5, currentLevel: 5 },
+      pattern: { highestUnlocked: 2, currentLevel: 2 },
+      stroop: { highestUnlocked: 3, currentLevel: 3 },
+    } as any;
+    return buildMasterySummary(mockSessions, mockLevels);
+  }, []);
+  return (
+    <Card variant="elevated">
+      <View style={{ gap: 8, padding: Spacing.sm }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Text style={{ fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.text }}>
+            Levels: {summary.totalLevelsUnlocked}/{summary.totalLevelsAvailable}
+          </Text>
+          <Text style={{ fontSize: FontSize.xs, color: Colors.textSecondary }}>
+            Boss: {summary.bossSessions} · No-hint: {summary.noHintSessions}
+          </Text>
+        </View>
+        <ProgressBar
+          progress={summary.totalLevelsAvailable > 0 ? summary.totalLevelsUnlocked / summary.totalLevelsAvailable : 0}
+          showPercent
+          animated={false}
+          color={Colors.success}
+          height={8}
+        />
+        {summary.rows.slice(0, 4).map((r) => (
+          <View key={r.exerciseType} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ fontSize: FontSize.xs, color: Colors.text }}>{r.exerciseType}</Text>
+            <Text style={{ fontSize: FontSize.xs, color: Colors.textSecondary }}>
+              L{r.highestUnlocked}/{r.totalLevels} · {Math.round(r.fractionUnlocked * 100)}%
+            </Text>
+          </View>
+        ))}
+      </View>
+    </Card>
   );
 }
 

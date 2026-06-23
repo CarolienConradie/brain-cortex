@@ -4,6 +4,11 @@ import { humanizeMechanic, LevelProgression } from '../../src/utils/engines/leve
 import { multiplicationProgression } from '../../src/utils/engines/levels/multiplication.levels';
 import { memoryProgression } from '../../src/utils/engines/levels/memory.levels';
 import { spellingProgression } from '../../src/utils/engines/levels/spelling.levels';
+import { patternProgression } from '../../src/utils/engines/levels/pattern.levels';
+import { stroopProgression } from '../../src/utils/engines/levels/stroop.levels';
+import { oddOneOutProgression } from '../../src/utils/engines/levels/oddOneOut.levels';
+import { equationFixProgression } from '../../src/utils/engines/levels/equationFix.levels';
+import { analogiesProgression } from '../../src/utils/engines/levels/analogies.levels';
 
 /**
  * The cumulative XP → user-level curve. Different concept from the
@@ -134,4 +139,29 @@ export function MemoryLadder() {
 /** Spelling's 6-level progression — the hint mechanic peels away across the ladder. */
 export function SpellingLadder() {
   return <ProgressionLadder progression={spellingProgression} />;
+}
+
+/** Pattern Finder's 6-level progression — rule count and abstraction ramp. */
+export function PatternLadder() {
+  return <ProgressionLadder progression={patternProgression} />;
+}
+
+/** Stroop's 6-level progression — mode flip and time pressure. */
+export function StroopLadder() {
+  return <ProgressionLadder progression={stroopProgression} />;
+}
+
+/** Odd One Out's progression — distractor count and abstraction. */
+export function OddOneOutLadder() {
+  return <ProgressionLadder progression={oddOneOutProgression} />;
+}
+
+/** Equation Fix's progression — operator complexity ramps. */
+export function EquationFixLadder() {
+  return <ProgressionLadder progression={equationFixProgression} />;
+}
+
+/** Analogies progression — abstraction and distractor difficulty. */
+export function AnalogiesLadder() {
+  return <ProgressionLadder progression={analogiesProgression} />;
 }
