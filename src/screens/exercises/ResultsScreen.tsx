@@ -7,6 +7,7 @@ import {
   Animated,
   Share,
   TouchableOpacity,
+  Dimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -25,11 +26,72 @@ import {
 } from '../../store/progressStore';
 import { getProgression } from '../../utils/engines/progressions';
 import { getLevel } from '../../utils/engines/levelSpec';
+import { hapticSuccess, hapticHeavy } from '../../utils/haptics';
 import Card from '../../components/Card';
 import ProgressBar from '../../components/ProgressBar';
 import PrimaryButton from '../../components/PrimaryButton';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Results'>;
+
+const { width: SCREEN_W } = Dimensions.get('window');
+const CONFETTI_COLORS = ['#FFD700', '#7C3AED', '#0A84FF', '#FF6B6B', '#34C759', '#FF9500'];
+const CONFETTI_COUNT = 24;
+
+function ConfettiBurst({ active }: { active: boolean }) {
+  const particles = useRef(
+    Array.from({ length: CONFETTI_COUNT }, () => ({
+      x: new Animated.Value(SCREEN_W / 2),
+      y: new Animated.Value(-20),
+      rotate: new Animated.Value(0),
+      opacity: new Animated.Value(1),
+      color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+      size: 6 + Math.random() * 6,
+    }))
+  ).current;
+
+  useEffect(() => {
+    if (!active) return;
+    const anims = particles.map((p) => {
+      const targetX = Math.random() * SCREEN_W;
+      const targetY = 200 + Math.random() * 400;
+      const dur = 800 + Math.random() * 600;
+      return Animated.parallel([
+        Animated.timing(p.x, { toValue: targetX, duration: dur, useNativeDriver: true }),
+        Animated.timing(p.y, { toValue: targetY, duration: dur, useNativeDriver: true }),
+        Animated.timing(p.rotate, { toValue: 4 + Math.random() * 4, duration: dur, useNativeDriver: true }),
+        Animated.sequence([
+          Animated.delay(dur * 0.6),
+          Animated.timing(p.opacity, { toValue: 0, duration: dur * 0.4, useNativeDriver: true }),
+        ]),
+      ]);
+    });
+    Animated.stagger(30, anims).start();
+  }, [active]);
+
+  if (!active) return null;
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      {particles.map((p, i) => (
+        <Animated.View
+          key={i}
+          style={{
+            position: 'absolute',
+            width: p.size,
+            height: p.size * 1.4,
+            borderRadius: 2,
+            backgroundColor: p.color,
+            opacity: p.opacity,
+            transform: [
+              { translateX: p.x },
+              { translateY: p.y },
+              { rotate: p.rotate.interpolate({ inputRange: [0, 8], outputRange: ['0deg', '720deg'] }) },
+            ],
+          }}
+        />
+      ))}
+    </View>
+  );
+}
 
 const GRADE_META: Record<string, { color: string; bg: string; label: string }> = {
   S: { color: '#7C3AED', bg: '#F3E8FF', label: 'Perfect!' },
@@ -87,9 +149,14 @@ export default function ResultsScreen({ navigation, route }: Props) {
   const workout = useWorkoutStore((s) => (workoutDate ? s.workouts[workoutDate] : undefined));
   const nextExercise = workout?.exercises.find((e) => !e.completed);
 
+  const hasCelebration = levelUps > 0 || exerciseUnlocks.length > 0;
+
   useEffect(() => {
-    // Clear after we've captured them into local state
     clearPending();
+    if (hasCelebration) {
+      hapticHeavy();
+      setTimeout(() => hapticSuccess(), 300);
+    }
   }, []);
 
   const grade = gradeSession(accuracy, totalScore, difficulty);
@@ -422,6 +489,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
         </View>
       </Animated.View>
       </ScrollView>
+      <ConfettiBurst active={hasCelebration} />
     </View>
   );
 }

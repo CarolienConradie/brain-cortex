@@ -32,6 +32,7 @@ import { useWorkoutStore } from '../../store/workoutStore';
 import { useProgressStore } from '../../store/progressStore';
 import { useEventLogStore } from '../../store/eventLogStore';
 import { useMistakeStore } from '../../store/mistakeStore';
+import { hapticLight, hapticSuccess, hapticError, hapticHeavy, hapticSelection } from '../../utils/haptics';
 import ChoiceAnswer from './interactions/ChoiceAnswer';
 import SequenceTiles from './interactions/SequenceTiles';
 
@@ -320,6 +321,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     // accidental "walked away" answer from skewing the speed data).
     const responseTime = Math.min(timer.getQuestionElapsed(), RESPONSE_TIME_CAP_MS);
     const isCorrect = rawAnswer !== null && qEngine.isCorrect(question, rawAnswer);
+    if (isCorrect) hapticLight(); else if (rawAnswer !== null) hapticError();
 
     const newStreak = isCorrect ? streakRef.current + 1 : 0;
     streakRef.current = newStreak;

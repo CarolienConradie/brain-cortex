@@ -43,6 +43,7 @@ import ProgressBar from '../components/ProgressBar';
 import TrainingCalendar from '../components/TrainingCalendar';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
 import { buildMasterySummary, MasteryRow } from '../utils/masterySummary';
+import { buildWeeklyProgress, WeekPoint } from '../utils/progressChart';
 import { getEngine } from '../utils/engines';
 
 const REMINDER_PRESETS: { label: string; hour: number }[] = [
@@ -98,6 +99,12 @@ export default function ProfileScreen() {
     () => buildMasterySummary(sessionHistory, exerciseLevels),
     [sessionHistory, exerciseLevels],
   );
+
+  const weeklyProgress = React.useMemo(
+    () => buildWeeklyProgress(sessionHistory, 8),
+    [sessionHistory],
+  );
+  const maxSessions = Math.max(1, ...weeklyProgress.map((w) => w.sessionsPlayed));
 
   const { reminderEnabled, reminderHour, setReminderEnabled, setReminderHour } = useSettingsStore();
   const suggestedHour = suggestReminderHour(sessionHistory);
@@ -222,6 +229,46 @@ export default function ProfileScreen() {
       <Card variant="elevated" style={styles.calendarCard}>
         <TrainingCalendar history={sessionHistory} />
       </Card>
+
+      {/* Weekly activity chart */}
+      {weeklyProgress.some((w) => w.sessionsPlayed > 0) && (
+        <>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>📈 Weekly Activity</Text>
+          </View>
+          <Card variant="elevated" style={styles.chartCard} padding="lg">
+            <View style={chartStyles.barRow}>
+              {weeklyProgress.map((w, i) => {
+                const height = Math.max(4, (w.sessionsPlayed / maxSessions) * 80);
+                const accent = w.sessionsPlayed > 0
+                  ? (w.avgAccuracy >= 0.85 ? Colors.success : w.avgAccuracy >= 0.7 ? Colors.primary : Colors.warning)
+                  : Colors.surfaceAlt;
+                return (
+                  <View key={i} style={chartStyles.barCol}>
+                    <Text style={chartStyles.barCount}>{w.sessionsPlayed || ''}</Text>
+                    <View style={[chartStyles.bar, { height, backgroundColor: accent }]} />
+                    <Text style={chartStyles.barLabel}>{w.weekLabel}</Text>
+                  </View>
+                );
+              })}
+            </View>
+            <View style={chartStyles.legend}>
+              <View style={chartStyles.legendItem}>
+                <View style={[chartStyles.legendDot, { backgroundColor: Colors.success }]} />
+                <Text style={chartStyles.legendText}>85%+</Text>
+              </View>
+              <View style={chartStyles.legendItem}>
+                <View style={[chartStyles.legendDot, { backgroundColor: Colors.primary }]} />
+                <Text style={chartStyles.legendText}>70-84%</Text>
+              </View>
+              <View style={chartStyles.legendItem}>
+                <View style={[chartStyles.legendDot, { backgroundColor: Colors.warning }]} />
+                <Text style={chartStyles.legendText}>&lt;70%</Text>
+              </View>
+            </View>
+          </Card>
+        </>
+      )}
 
       {/* Cognitive profile */}
       <View style={styles.sectionHeader}>
@@ -697,6 +744,7 @@ const styles = StyleSheet.create({
   },
   rarityText: { fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 0.4 },
 
+  chartCard: { marginBottom: Spacing.md },
   calendarCard: { marginBottom: Spacing.md },
   reminderCard: { marginBottom: Spacing.md },
   reminderRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
@@ -748,6 +796,18 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   logoutText: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.error },
+});
+
+const chartStyles = StyleSheet.create({
+  barRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', height: 110, gap: 2 },
+  barCol: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
+  bar: { width: '70%', borderRadius: 4, minHeight: 4 },
+  barCount: { fontSize: 10, fontWeight: FontWeight.bold, color: Colors.textSecondary },
+  barLabel: { fontSize: 9, color: Colors.textMuted, textAlign: 'center' },
+  legend: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.md, marginTop: Spacing.md },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  legendDot: { width: 8, height: 8, borderRadius: 4 },
+  legendText: { fontSize: FontSize.xs, color: Colors.textSecondary },
 });
 
 const statStyles = StyleSheet.create({

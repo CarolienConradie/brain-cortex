@@ -6,15 +6,18 @@ import { makeScaffoldProgression } from '../engines/levels/scaffold';
 
 const SCAFFOLDED: ExerciseType[] = [
   'addition',
-  'odd-one-out',
-  'equation-fix',
   'number-memory',
   'word-list-recall',
   'focus-count',
   'odd-symbol',
   'word-match',
-  'analogies',
   'sentence-fix',
+];
+
+const RICH_6_LEVEL: ExerciseType[] = [
+  'odd-one-out',
+  'equation-fix',
+  'analogies',
 ];
 
 describe('scaffold progressions', () => {
@@ -39,6 +42,15 @@ describe('scaffold progressions', () => {
     engineTypes.forEach((t) => {
       expect(progressedTypes.has(t)).toBe(true);
     });
+  });
+
+  it.each(RICH_6_LEVEL)('%s has a valid 6-level rich progression', (type) => {
+    const p = getProgression(type);
+    expect(p).toBeDefined();
+    expect(p!.exerciseType).toBe(type);
+    expect(p!.levels).toHaveLength(6);
+    expect(p!.levels[5].isBoss).toBe(true);
+    expect(validateProgression(p!)).toEqual([]);
   });
 
   it('makeScaffoldProgression produces a valid 4-level progression for any type', () => {
