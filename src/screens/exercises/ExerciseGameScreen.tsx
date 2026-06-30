@@ -38,10 +38,24 @@ import SequenceTiles from './interactions/SequenceTiles';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ExerciseGame'>;
 
-const TOTAL_QUESTIONS = 10;
 const FEEDBACK_MS = 900;
 const COUNTDOWN_START = 3;
 const RESPONSE_TIME_CAP_MS = 60_000; // data hygiene: ignore "walked away" outliers
+
+/**
+ * How many questions a session should contain, given the player's level and
+ * whether it's a boss round. Level 1 is intentionally shorter so the very first
+ * exercise feels like a low-friction win; higher levels get longer for more
+ * signal, and boss rounds get the longest session for a real challenge.
+ */
+function getQuestionCount(level: number | undefined, isBoss: boolean): number {
+  if (isBoss) return 15;
+  if (level == null) return 10; // legacy difficulty-only sessions
+  if (level <= 1) return 5;
+  if (level <= 3) return 7;
+  if (level <= 6) return 10;
+  return 12;
+}
 
 const DIFF_ORDER: Difficulty[] = ['beginner', 'easy', 'medium', 'hard'];
 const DIFF_COLOR: Record<Difficulty, string> = {
@@ -113,6 +127,14 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const startParTime = useMemo(
     () => engine.parTimeMs(difficulty, levelVector),
     [engine, difficulty, levelVector]
+  );
+
+  // Question count scales with the player's level. Level 1 is short and gentle;
+  // higher levels and boss rounds are longer. Memoised so it never changes
+  // mid-session.
+  const totalQuestions = useMemo(
+    () => getQuestionCount(level, isBossRound),
+    [level, isBossRound]
   );
 
   // ─── Game state ─────────────────────────────────────────────────────────────
@@ -387,13 +409,13 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
 
     setTimeout(() => {
       if (!isMounted.current) return;
-      if (index + 1 >= TOTAL_QUESTIONS) {
+      if (index + 1 >= totalQuestions) {
         finishGame(newResults);
       } else {
         beginQuestion(index + 1);
       }
     }, FEEDBACK_MS);
-  }, [engine, useVector]);
+  }, [engine, useVector, totalQuestions]);
 
   const triggerFlash = useCallback((dir: 'up' | 'down', to: Difficulty) => {
     setDifficultyFlash({ dir, to });
@@ -431,20 +453,36 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   }, [exerciseType, difficulty, level, isBossRound, navigation, workoutDate, workoutExerciseId, source, markExerciseComplete, recordExercise, logSession]);
 
   // ─── Quit ─────────────────────────────────────────────────────────────────────
-  const handleQuit = () => {
+  // The X button has to be reliable on every platform we ship to. `Alert.alert`
+  // is a no-op in React Native Web, so the button used to silently do nothing
+  // when the app was opened in a browser (the Expo web build is real). We use
+  // window.confirm there and fall back to a direct goBack if neither is
+  // available, so the button can never be "stuck".
+  const handleQuit = useCallback(() => {
+    const proceed = () => {
+      studyAnimRef.current?.stop();
+      if (studyTimeoutRef.current) clearTimeout(studyTimeoutRef.current);
+      if (flashTimeoutRef.current) clearTimeout(flashTimeoutRef.current);
+      if (navigation.canGoBack()) {
+        navigation.goBack();
+      } else {
+        navigation.navigate('Main');
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      const w = typeof window !== 'undefined' ? window : undefined;
+      if (!w || w.confirm('Quit exercise? Your progress will be lost.')) {
+        proceed();
+      }
+      return;
+    }
+
     Alert.alert('Quit Exercise?', 'Your progress will be lost.', [
       { text: 'Keep Going', style: 'cancel' },
-      {
-        text: 'Quit',
-        style: 'destructive',
-        onPress: () => {
-          studyAnimRef.current?.stop();
-          if (studyTimeoutRef.current) clearTimeout(studyTimeoutRef.current);
-          navigation.goBack();
-        },
-      },
+      { text: 'Quit', style: 'destructive', onPress: proceed },
     ]);
-  };
+  }, [navigation]);
 
   // ─── Derived display values ───────────────────────────────────────────────
   const question = currentQuestion;
@@ -465,8 +503,18 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     : liveInteraction === 'multiple-choice' ? 'What comes next?'
     : 'Recall the sequence';
   const promptText = question?.prompt ?? defaultPrompt;
+  // Smoother size ramp keyed to text length. The old 3-step ramp (54/38/24)
+  // couldn't fit longer prompts like "embargo is to trade as curfew is to …"
+  // on narrow screens, so words ran into each other. Combined with
+  // `adjustsFontSizeToFit` below, this keeps every question on at most 3 lines
+  // with no horizontal clipping.
   const dtLen = question?.displayText?.length ?? 0;
-  const qFontSize = dtLen > 24 ? 24 : dtLen > 12 ? 38 : 54;
+  const qFontSize =
+    dtLen > 60 ? 18 :
+    dtLen > 40 ? 22 :
+    dtLen > 24 ? 28 :
+    dtLen > 12 ? 38 :
+    54;
 
   // ─── Countdown screen ────────────────────────────────────────────────────────
   if (phase === 'loading' || phase === 'countdown') {
@@ -523,7 +571,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
           </TouchableOpacity>
 
           <View style={styles.progressDots}>
-            {Array.from({ length: TOTAL_QUESTIONS }).map((_, i) => (
+            {Array.from({ length: totalQuestions }).map((_, i) => (
               <View
                 key={i}
                 style={[
@@ -600,7 +648,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
             <View style={styles.questionArea}>
               <View style={styles.metaRow}>
                 <Text style={styles.questionCounter}>
-                  {currentIndex + 1} / {TOTAL_QUESTIONS}
+                  {currentIndex + 1} / {totalQuestions}
                 </Text>
                 {streak >= 2 && (
                   <View style={styles.streakBadge}>
@@ -620,7 +668,9 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
                 resetKey={currentIndex}
               />
 
-              <Text style={styles.prompt}>{promptText}</Text>
+              <Text style={styles.prompt} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>
+                {promptText}
+              </Text>
 
               {liveInteraction === 'sequence-recall' ? (
                 <View style={styles.slotsRow}>
@@ -634,9 +684,20 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
                 </View>
               ) : (
                 <Animated.Text
+                  // adjustsFontSizeToFit + numberOfLines is the React Native
+                  // way to guarantee text won't run off the side or land on
+                  // top of the answer area. minimumFontScale lets it shrink
+                  // ~50% for unusually long display text.
+                  adjustsFontSizeToFit
+                  numberOfLines={3}
+                  minimumFontScale={0.5}
                   style={[
                     styles.questionText,
                     { fontSize: isStroop ? 64 : qFontSize },
+                    // Letter spacing only tightens nicely on large numerals.
+                    // For long word-based prompts we drop it back to 0 so
+                    // characters don't visually overlap.
+                    dtLen > 12 ? { letterSpacing: 0 } : undefined,
                     stroopInkColor ? { color: stroopInkColor, fontWeight: '900' } : undefined,
                     { opacity: questionOpacity, transform: [{ translateY: questionSlide }] },
                   ]}
@@ -825,7 +886,10 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: Spacing.xl,
+    // The previous `xl` horizontal padding left only ~280px for the question
+    // text on narrow phones, which caused multi-word prompts to overlap. `md`
+    // gives the autoshrinker enough room to keep words on a single line.
+    paddingHorizontal: Spacing.md,
     gap: Spacing.sm,
   },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.md },
@@ -852,6 +916,9 @@ const styles = StyleSheet.create({
     color: Colors.text,
     letterSpacing: -1,
     textAlign: 'center',
+    // Fill the available width so the autoshrinker has the full container
+    // to work with rather than collapsing around the longest word.
+    alignSelf: 'stretch',
   },
   correctCount: { fontSize: FontSize.sm, color: Colors.textMuted, marginTop: Spacing.sm },
   hintButton: {
