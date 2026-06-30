@@ -3,39 +3,47 @@ import { DifficultyVector } from './levelSpec';
 import { ExerciseEngine } from './types';
 
 /**
- * Mental Math — the unified arithmetic engine. Covers +, −, ×, ÷ at every
- * level, scaling from single-op short-form sums at L1 up to two-op expressions
- * that require order-of-operations awareness at higher levels.
+ * Mental Math — the unified arithmetic engine. Inspired by Duolingo Math's
+ * approach of mixing several question *formats* inside a single session so
+ * the same drill never feels like the same drill twice. Four formats live
+ * side-by-side here:
  *
- * Design choices:
- *  - Division always produces an integer result. We pick `b` and the quotient
- *    `q` first, then ask `b * q ÷ b`. No fractions, no rounding.
- *  - Subtraction never produces a negative result by default — small kids /
- *    new players see `7 − 3`, not `3 − 7`. The vector can flip this on for
- *    higher levels via `allowNegative`.
- *  - Two-op expressions are generated as `a op1 b op2 c` and evaluated under
- *    real precedence (× and ÷ before + and −). The engine guarantees the
- *    final answer lands in a sensible integer range so the player isn't
- *    asked for "147 ÷ 7 − 4 × 12".
- *  - The display uses real glyphs (× and ÷) rather than `*` and `/` so the
- *    question reads like a maths textbook.
+ *   - `solve`    — classic `5 + 4 = ?`. Numeric input.
+ *   - `missingOp`— `5 ? 4 = 9` — player picks the operator. Multiple choice.
+ *   - `compare`  — `5 + 4 ___ 6 + 2` — pick <, >, or =. Multiple choice.
+ *   - `word`     — "You had 8 cookies, ate 3. How many left?" (L1 friendly).
+ *                  Numeric input with conversational framing.
+ *
+ * Each level's `formats` list controls which formats can be picked for a given
+ * question. The engine spins the wheel per question so a 10-question session
+ * sees 3–4 of them — much more like a Duolingo lesson than a flash-card grind.
+ *
+ * Other invariants kept from the original engine:
+ *   - Division always produces an integer (no fractions).
+ *   - Subtraction never goes negative unless `allowNegative` is set.
+ *   - Two-op expressions are evaluated under real PEMDAS precedence.
  */
 
 type Op = '+' | '-' | '×' | '÷';
+type Format = 'solve' | 'missingOp' | 'compare' | 'word';
 
 interface MathVector {
-  /** Which operations may be used. Default = all four. */
+  /** Which arithmetic operations may appear. */
   ops: Op[];
-  /** How many operators (1 = single, 2 = compound expression). */
+  /** How many operators in a "solve" expression (1 = single, 2 = compound). */
   opCount: 1 | 2;
-  /** Range used for "small" operands (always the multiplier in ×, the divisor in ÷). */
+  /** "Small" operand range (multipliers, divisors). */
   smallMin: number;
   smallMax: number;
-  /** Range used for "large" operands (sums, multiplicands, etc.). */
+  /** "Large" operand range (addition/subtraction). */
   largeMin: number;
   largeMax: number;
   /** Allow `a − b` where b > a. */
   allowNegative: boolean;
+  /** Which question formats this level draws from. */
+  formats: Format[];
+  /** Optional bias weights — same length as `formats`. */
+  formatWeights?: number[];
 }
 
 const ri = (min: number, max: number) =>
@@ -43,77 +51,87 @@ const ri = (min: number, max: number) =>
 
 const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
-/** Default knobs by legacy Difficulty — fallback when no vector is supplied. */
+/** Weighted pick — falls back to uniform if weights are missing/mismatched. */
+function pickFormat(formats: Format[], weights?: number[]): Format {
+  if (!weights || weights.length !== formats.length) return pick(formats);
+  const total = weights.reduce((s, w) => s + w, 0);
+  let r = Math.random() * total;
+  for (let i = 0; i < formats.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return formats[i];
+  }
+  return formats[formats.length - 1];
+}
+
+/** Default knobs by legacy Difficulty — used when no vector is supplied. */
 function defaultVector(d: Difficulty): MathVector {
   switch (d) {
     case 'beginner':
-      return { ops: ['+', '-'], opCount: 1, smallMin: 1, smallMax: 5, largeMin: 1, largeMax: 10, allowNegative: false };
+      return {
+        ops: ['+', '-'], opCount: 1,
+        smallMin: 1, smallMax: 5, largeMin: 1, largeMax: 10,
+        allowNegative: false,
+        formats: ['solve', 'word'],
+      };
     case 'easy':
-      return { ops: ['+', '-', '×'], opCount: 1, smallMin: 2, smallMax: 6, largeMin: 2, largeMax: 12, allowNegative: false };
+      return {
+        ops: ['+', '-', '×'], opCount: 1,
+        smallMin: 2, smallMax: 6, largeMin: 2, largeMax: 12,
+        allowNegative: false,
+        formats: ['solve', 'missingOp'],
+      };
     case 'medium':
-      return { ops: ['+', '-', '×', '÷'], opCount: 1, smallMin: 2, smallMax: 9, largeMin: 5, largeMax: 30, allowNegative: false };
+      return {
+        ops: ['+', '-', '×', '÷'], opCount: 1,
+        smallMin: 2, smallMax: 9, largeMin: 5, largeMax: 30,
+        allowNegative: false,
+        formats: ['solve', 'missingOp', 'compare'],
+      };
     case 'hard':
-      return { ops: ['+', '-', '×', '÷'], opCount: 2, smallMin: 2, smallMax: 9, largeMin: 5, largeMax: 30, allowNegative: false };
+      return {
+        ops: ['+', '-', '×', '÷'], opCount: 2,
+        smallMin: 2, smallMax: 9, largeMin: 5, largeMax: 30,
+        allowNegative: false,
+        formats: ['solve', 'missingOp', 'compare'],
+      };
   }
 }
 
-/** Read knobs from the level vector, falling back to Difficulty defaults. */
 function resolveVector(d: Difficulty, vector?: DifficultyVector): MathVector {
   const base = defaultVector(d);
   const custom = (vector?.custom ?? {}) as Partial<MathVector>;
   return { ...base, ...custom };
 }
 
-/** Generate a single-op problem and return [displayText, answer]. */
-function singleOp(v: MathVector): { display: string; answer: number } {
+// ─── Expression building ─────────────────────────────────────────────────────
+
+function singleOp(v: MathVector): { display: string; answer: number; aOp: { a: number; op: Op; b: number } } {
   const op = pick(v.ops);
   switch (op) {
     case '+': {
       const a = ri(v.largeMin, v.largeMax);
       const b = ri(v.smallMin, v.largeMax);
-      return { display: `${a} + ${b}`, answer: a + b };
+      return { display: `${a} + ${b}`, answer: a + b, aOp: { a, op, b } };
     }
     case '-': {
       const a = ri(v.largeMin, v.largeMax);
       const b = v.allowNegative
         ? ri(v.smallMin, v.largeMax)
         : ri(v.smallMin, Math.min(a, v.largeMax));
-      return { display: `${a} − ${b}`, answer: a - b };
+      return { display: `${a} − ${b}`, answer: a - b, aOp: { a, op, b } };
     }
     case '×': {
       const a = ri(v.smallMin, v.smallMax);
       const b = ri(v.smallMin, v.smallMax);
-      return { display: `${a} × ${b}`, answer: a * b };
+      return { display: `${a} × ${b}`, answer: a * b, aOp: { a, op, b } };
     }
     case '÷': {
-      // Build from the quotient up so the result is always a clean integer.
       const divisor = ri(Math.max(2, v.smallMin), v.smallMax);
       const quotient = ri(v.smallMin, v.smallMax);
       const dividend = divisor * quotient;
-      return { display: `${dividend} ÷ ${divisor}`, answer: quotient };
+      return { display: `${dividend} ÷ ${divisor}`, answer: quotient, aOp: { a: dividend, op, b: divisor } };
     }
   }
-}
-
-/**
- * Evaluate `a op1 b op2 c` under real precedence. Returns null when the
- * combination would require fractional intermediate results we don't want to
- * surface — caller should re-roll in that case.
- */
-function evalTwoOp(a: number, op1: Op, b: number, op2: Op, c: number): number | null {
-  // Precedence: × and ÷ bind tighter than + and −.
-  const high = (op: Op) => op === '×' || op === '÷';
-
-  if (high(op2) && !high(op1)) {
-    // a op1 (b op2 c)
-    const rhs = applyOp(b, op2, c);
-    if (rhs === null) return null;
-    return applyOp(a, op1, rhs);
-  }
-  // Otherwise evaluate left-to-right (covers same-precedence and all-high cases).
-  const left = applyOp(a, op1, b);
-  if (left === null) return null;
-  return applyOp(left, op2, c);
 }
 
 function applyOp(x: number, op: Op, y: number): number | null {
@@ -125,16 +143,22 @@ function applyOp(x: number, op: Op, y: number): number | null {
   }
 }
 
-/**
- * Generate a two-op problem. Up to 30 attempts to find a combination that
- * yields a non-negative integer answer in [-50, 200] — well within mental-math
- * range. Falls back to a single-op problem if no valid combination is found.
- */
+function evalTwoOp(a: number, op1: Op, b: number, op2: Op, c: number): number | null {
+  const high = (op: Op) => op === '×' || op === '÷';
+  if (high(op2) && !high(op1)) {
+    const rhs = applyOp(b, op2, c);
+    if (rhs === null) return null;
+    return applyOp(a, op1, rhs);
+  }
+  const left = applyOp(a, op1, b);
+  if (left === null) return null;
+  return applyOp(left, op2, c);
+}
+
 function twoOp(v: MathVector): { display: string; answer: number } {
   for (let i = 0; i < 30; i++) {
     const op1 = pick(v.ops);
     const op2 = pick(v.ops);
-    // For division we need clean integer roots — bias operand choice.
     const a = op1 === '×' || op1 === '÷' ? ri(v.smallMin, v.smallMax) : ri(v.largeMin, v.largeMax);
     const b = op1 === '÷' || op2 === '×' ? ri(v.smallMin, v.smallMax) : ri(v.smallMin, v.largeMax);
     const c = op2 === '×' || op2 === '÷' ? ri(v.smallMin, v.smallMax) : ri(v.smallMin, v.largeMax);
@@ -145,20 +169,135 @@ function twoOp(v: MathVector): { display: string; answer: number } {
     if (answer < -50 || answer > 200) continue;
     return { display: `${a} ${op1} ${b} ${op2} ${c}`, answer };
   }
-  return singleOp(v);
+  const { display, answer } = singleOp(v);
+  return { display, answer };
 }
 
-function makeMathQuestion(d: Difficulty, vector?: DifficultyVector): ExerciseQuestion {
-  const v = resolveVector(d, vector);
-  const { display, answer } = v.opCount === 2 ? twoOp(v) : singleOp(v);
+// ─── Format builders — each returns an ExerciseQuestion ──────────────────────
+
+function buildSolve(v: MathVector): ExerciseQuestion {
+  const r = v.opCount === 2 ? twoOp(v) : singleOp(v);
   return {
-    id: `math_${Date.now()}_${Math.floor(Math.random() * 100000)}`,
-    displayText: display,
-    payload: { answer },
+    id: `math_solve_${Date.now()}_${Math.floor(Math.random() * 1e5)}`,
+    displayText: r.display,
+    payload: { answer: r.answer, format: 'solve' },
+    interaction: 'numeric-input',
   };
 }
 
-/** Reference par time per question (ms) keyed to legacy Difficulty. */
+function buildMissingOp(v: MathVector): ExerciseQuestion {
+  // Always single-op here — guessing the operator on a two-op expression is
+  // ambiguous (multiple correct ops can produce the same value once chained).
+  // Up to 20 attempts to find a triple where exactly *one* operator from the
+  // vector reproduces the answer. e.g. `4 ? 1 = 4` is rejected because both
+  // × and ÷ would satisfy it.
+  let r = singleOp(v);
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const ambiguous = v.ops.some(
+      (o) => o !== r.aOp.op && applyOp(r.aOp.a, o, r.aOp.b) === r.answer,
+    );
+    if (!ambiguous) break;
+    r = singleOp(v);
+  }
+  const others = v.ops.filter((o) => o !== r.aOp.op);
+  const distractors: Op[] = others
+    .slice()
+    .sort(() => Math.random() - 0.5)
+    .slice(0, 3);
+  const choices = [r.aOp.op, ...distractors].sort(() => Math.random() - 0.5);
+  return {
+    id: `math_op_${Date.now()}_${Math.floor(Math.random() * 1e5)}`,
+    prompt: 'Pick the missing operator',
+    displayText: `${r.aOp.a}  ?  ${r.aOp.b}  =  ${r.answer}`,
+    choices: choices.map(String),
+    payload: { answer: r.aOp.op, format: 'missingOp' },
+    interaction: 'multiple-choice',
+  };
+}
+
+function buildCompare(v: MathVector): ExerciseQuestion {
+  // Build two independent expressions (single-op each) and ask which is bigger.
+  // Re-roll if both sides come out identical too often — a "=" answer is rarer
+  // than </> so we want it to genuinely happen but not dominate.
+  const left = singleOp(v);
+  let right = singleOp(v);
+  // ~1 in 4 chance to force an equal pair (rare but it should be possible).
+  if (Math.random() < 0.25) {
+    right = { display: left.display.replace(/\s+/g, ' '), answer: left.answer, aOp: left.aOp };
+  }
+  const cmp = left.answer < right.answer ? '<' : left.answer > right.answer ? '>' : '=';
+  const choices = ['<', '=', '>'];
+  return {
+    id: `math_cmp_${Date.now()}_${Math.floor(Math.random() * 1e5)}`,
+    prompt: 'Which is bigger?',
+    displayText: `${left.display}    ?    ${right.display}`,
+    choices,
+    payload: { answer: cmp, format: 'compare' },
+    interaction: 'multiple-choice',
+  };
+}
+
+// Friendly word-problem templates keyed to operation. Each noun comes in a
+// (singular, plural) pair so we render "1 coin" instead of "1 coins" — a small
+// detail but the kind of thing that makes the app feel less robotic.
+const NOUNS: Array<[string, string]> = [
+  ['cookie', 'cookies'],
+  ['apple', 'apples'],
+  ['sticker', 'stickers'],
+  ['marble', 'marbles'],
+  ['coin', 'coins'],
+  ['pencil', 'pencils'],
+  ['card', 'cards'],
+  ['grape', 'grapes'],
+];
+const nounFor = (n: number, [s, p]: [string, string]) => `${n} ${n === 1 ? s : p}`;
+
+function buildWord(v: MathVector): ExerciseQuestion {
+  // Word problems use only + and − for now — multiplication and division
+  // word problems need different sentence structures we haven't authored yet.
+  const wordOps: Op[] = (v.ops.filter((o) => o === '+' || o === '-') as Op[]);
+  const op: Op = wordOps.length > 0 ? pick(wordOps) : '+';
+  const noun = pick(NOUNS);
+  if (op === '+') {
+    const a = ri(v.largeMin, v.largeMax);
+    const b = ri(v.smallMin, v.largeMax);
+    return {
+      id: `math_word_${Date.now()}_${Math.floor(Math.random() * 1e5)}`,
+      prompt: 'How many in total?',
+      displayText: `You have ${nounFor(a, noun)} and find ${b} more.`,
+      payload: { answer: a + b, format: 'word' },
+      interaction: 'numeric-input',
+    };
+  }
+  // Subtraction — ensure non-negative when allowNegative is off.
+  const a = ri(Math.max(v.largeMin, 3), v.largeMax);
+  const b = v.allowNegative ? ri(v.smallMin, v.largeMax) : ri(1, Math.min(a, v.largeMax));
+  return {
+    id: `math_word_${Date.now()}_${Math.floor(Math.random() * 1e5)}`,
+    prompt: 'How many are left?',
+    displayText: `You had ${nounFor(a, noun)}, gave away ${b}.`,
+    payload: { answer: a - b, format: 'word' },
+    interaction: 'numeric-input',
+  };
+}
+
+// ─── Top-level question generation ───────────────────────────────────────────
+
+function makeMathQuestion(d: Difficulty, vector?: DifficultyVector): ExerciseQuestion {
+  const v = resolveVector(d, vector);
+  // For 2-op levels, force `solve` — missingOp/compare don't apply cleanly to
+  // chained expressions. The other formats still appear at lower levels.
+  const allowed: Format[] = v.opCount === 2 ? ['solve'] : v.formats;
+  const format = pickFormat(allowed, v.formatWeights);
+  switch (format) {
+    case 'missingOp': return buildMissingOp(v);
+    case 'compare':   return buildCompare(v);
+    case 'word':      return buildWord(v);
+    case 'solve':
+    default:          return buildSolve(v);
+  }
+}
+
 const PAR_TIMES: Record<Difficulty, number> = {
   beginner: 12_000,
   easy: 10_000,
@@ -170,10 +309,11 @@ export const mentalMathEngine: ExerciseEngine = {
   meta: {
     type: 'mental-math',
     title: 'Mental Math',
-    description: 'Mix of +, −, ×, ÷ — single steps at first, two-step expressions later.',
+    description: 'Mix of +, −, ×, ÷ — solve, find the missing operator, compare expressions.',
     icon: '🧮',
     domain: 'speed',
     category: 'arithmetic',
+    // Default interaction is numeric-input; questions may override per-format.
     interaction: 'numeric-input',
   },
   generate: (d, count, vector) =>
@@ -181,6 +321,10 @@ export const mentalMathEngine: ExerciseEngine = {
   generateOne: (d, vector) => makeMathQuestion(d, vector),
   parTimeMs: (d, vector) => vector?.parTimeMs ?? PAR_TIMES[d],
   isCorrect: (q, raw) => {
+    const format = String(q.payload?.format ?? 'solve');
+    if (format === 'missingOp' || format === 'compare') {
+      return raw === String(q.payload?.answer ?? '');
+    }
     const parsed = parseInt(raw, 10);
     return !isNaN(parsed) && parsed === Number(q.payload?.answer);
   },

@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   Animated,
+  ScrollView,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '../types';
@@ -37,7 +38,17 @@ export default function WelcomeScreen({ navigation }: Props) {
   }, []);
 
   return (
-    <View style={styles.container}>
+    // The whole screen is now scrollable. On taller phones it lays out exactly
+    // like before (hero up top, sticky-feeling actions at the bottom thanks to
+    // `marginTop: auto`). On short viewports (web preview, smaller devices,
+    // landscape) the user can now actually reach the "Continue as demo" button
+    // by scrolling — which previously fell off the bottom with no scroll.
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+      bounces
+    >
       <View style={styles.heroSection}>
         <View style={styles.heroVisual}>
           <Text style={styles.heroEmoji}>🧠</Text>
@@ -87,14 +98,21 @@ export default function WelcomeScreen({ navigation }: Props) {
           />
         </View>
       </Animated.View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
+  // `flexGrow: 1` lets the page fill the screen when there's room, but allow
+  // overflow scroll when there isn't — that's what was missing.
+  scrollContent: { flexGrow: 1 },
   heroSection: {
-    flex: 1,
+    // Keep the hero generous on tall phones but cap it on short screens so
+    // the buttons stay reachable above the fold most of the time.
+    minHeight: 320,
+    flexGrow: 1,
+    flexShrink: 1,
     backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
@@ -137,7 +155,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.3)',
   },
   content: {
-    flex: 1,
+    // No longer `flex: 1` — inside a ScrollView that fights with `flexGrow`
+    // on the contentContainer. Instead we let content size to itself and
+    // grow vertically with its padding.
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.xl,
     paddingBottom: Spacing.xl,
@@ -179,5 +199,7 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.medium,
     color: Colors.textSecondary,
   },
-  actions: { marginTop: 'auto' as any },
+  // `marginTop: auto` no longer applies inside a ScrollView (the parent isn't
+  // flex). A top margin instead gives visual breathing room above the actions.
+  actions: { marginTop: Spacing.md },
 });

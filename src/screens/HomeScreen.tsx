@@ -244,17 +244,8 @@ export default function HomeScreen() {
         </View>
       )}
 
-      {/* Weekly check-in (fixed benchmark) */}
-      {benchmarkDue && (
-        <TouchableOpacity style={styles.benchmarkCard} onPress={() => navigation.navigate('Benchmark')} activeOpacity={0.85}>
-          <Text style={styles.benchmarkEmoji}>📋</Text>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.benchmarkTitle}>Weekly check-in</Text>
-            <Text style={styles.benchmarkBody}>A 3-min fixed test — see how much faster you've really gotten.</Text>
-          </View>
-          <Text style={styles.benchmarkChevron}>›</Text>
-        </TouchableOpacity>
-      )}
+      {/* Weekly check-in intentionally omitted from Home — too cluttered.
+          The benchmark screen is still navigable from Profile / Analytics. */}
 
       {/* Puzzle of the Day */}
       <PuzzleCard solved={puzzleSolved} onOpen={() => navigation.navigate('Puzzle')} />

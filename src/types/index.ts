@@ -99,6 +99,13 @@ export interface ExerciseQuestion {
   choices?: string[];
   /** Exercise-specific payload (e.g. the sequence to recall). */
   payload?: Record<string, unknown>;
+  /**
+   * Optional per-question override of the engine's default interaction. Lets
+   * an engine mix question formats inside a single session — e.g. Mental Math
+   * alternates between numeric-input ("5 + 4 = ?") and multiple-choice
+   * ("5 ? 4 = 9"). When unset, the screen falls back to engine.meta.interaction.
+   */
+  interaction?: InteractionKind;
 }
 
 export interface MultiplicationQuestion extends ExerciseQuestion {

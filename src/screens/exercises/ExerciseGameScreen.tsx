@@ -244,15 +244,19 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     currentQuestionRef.current = q;
     currentParTimeRef.current = qEngine.parTimeMs(diff, vectorForCall);
 
+    // Per-question interaction wins over the engine's default — lets a single
+    // engine emit different question formats (Mental Math mixes solve,
+    // missing-operator, and compare formats per session).
+    const questionInteraction = q.interaction ?? qEngine.meta.interaction;
     setCurrentQuestion(q);
-    setLiveInteraction(qEngine.meta.interaction);
+    setLiveInteraction(questionInteraction);
     setCurrentIndex(index);
     setUserInput('');
     setSeqAnswer([]);
     setHintRevealed(false);
 
     const studyMs = qEngine.studyDurationMs?.(diff, vectorForCall);
-    if (qEngine.meta.interaction === 'sequence-recall' && studyMs) {
+    if (questionInteraction === 'sequence-recall' && studyMs) {
       beginStudy(index, studyMs, q);
     } else {
       beginRecall(index);
@@ -282,7 +286,12 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       Animated.timing(questionOpacity, { toValue: 1, duration: 200, useNativeDriver: true }),
     ]).start();
 
-    if (currentEngineRef.current.meta.interaction === 'numeric-input') {
+    // Focus the input only when *this question* uses numeric-input. Engines
+    // that mix formats per question (Mental Math) override on each question.
+    const activeInteraction =
+      currentQuestionRef.current?.interaction ??
+      currentEngineRef.current.meta.interaction;
+    if (activeInteraction === 'numeric-input') {
       setTimeout(() => inputRef.current?.focus(), 150);
     }
   }, []);
@@ -681,7 +690,15 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
                     { opacity: questionOpacity, transform: [{ translateY: questionSlide }] },
                   ]}
                 >
-                  {liveInteraction === 'numeric-input' ? `${question?.displayText} = ?` : question?.displayText}
+                  {/* For numeric-input questions the screen historically tacks
+                      " = ?" onto the expression (e.g. "5 + 4 = ?"). Word
+                      problems already end with a question or full stop, so
+                      the suffix would read like "…find 6 more. = ?". We skip
+                      the suffix when the prompt is a sentence (ends with
+                      .!?). */}
+                  {liveInteraction === 'numeric-input' && !/[.!?]$/.test((question?.displayText ?? '').trim())
+                    ? `${question?.displayText} = ?`
+                    : question?.displayText}
                 </Animated.Text>
               )}
 
