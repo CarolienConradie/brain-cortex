@@ -126,14 +126,25 @@ export default function ResultsScreen({ navigation, route }: Props) {
     difficulty,
     questions,
     exerciseType,
+    level,
+    isBossRound,
   } = sessionResult;
   const engine = getEngine(exerciseType);
+  // The session's level label (e.g. "Apprentice") is the user-facing tier.
+  // The legacy `difficulty` enum stays available for the internal scoring/grade
+  // helpers but is never shown in the UI.
+  const progression = getProgression(exerciseType);
+  const levelSpec = progression && level != null ? getLevel(progression, level) : undefined;
+  const tierLabel = isBossRound
+    ? 'Boss Round'
+    : levelSpec
+      ? `Lv ${level} · ${levelSpec.label}`
+      : engine.meta.title;
 
   // Read gamification outcomes that were set by recordExercise in finishGame
   const {
     pendingLevelUps,
     pendingAchievements,
-    pendingDifficultyChange,
     pendingExerciseUnlocks,
     level: currentLevel,
     xp,
@@ -141,7 +152,6 @@ export default function ResultsScreen({ navigation, route }: Props) {
   } = useProgressStore();
   const [levelUps] = useState(pendingLevelUps);
   const [newAchievements] = useState<AchievementId[]>([...pendingAchievements]);
-  const [difficultyChange] = useState(pendingDifficultyChange);
   const [exerciseUnlocks] = useState<PendingExerciseUnlock[]>([...pendingExerciseUnlocks]);
   const levelProgress = getLevelProgress(xp);
 
@@ -251,9 +261,9 @@ export default function ResultsScreen({ navigation, route }: Props) {
         <View style={styles.xpBadge}>
           <Text style={styles.xpText}>⚡ +{xpEarned} XP earned</Text>
         </View>
-        <View style={[styles.difficultyBadge, { backgroundColor: getDifficultyBg(difficulty) }]}>
-          <Text style={[styles.difficultyText, { color: getDifficultyColor(difficulty) }]}>
-            {difficulty.toUpperCase()} · {engine.meta.title}
+        <View style={[styles.difficultyBadge, { backgroundColor: isBossRound ? '#FFF4E0' : Colors.primaryLight }]}>
+          <Text style={[styles.difficultyText, { color: isBossRound ? Colors.warning : Colors.primary }]}>
+            {isBossRound ? `👑 ${tierLabel} · ${engine.meta.title}` : `${tierLabel} · ${engine.meta.title}`}
           </Text>
         </View>
       </Animated.View>
@@ -287,9 +297,9 @@ export default function ResultsScreen({ navigation, route }: Props) {
           <StatCard icon="⏳" label="Total time" value={formatDuration(totalDurationMs)} />
           <StatCard icon="🔥" label="Best streak" value={`${bestStreak(questions)}x`} />
           <StatCard
-            icon="💡"
-            label="Difficulty"
-            value={difficulty.charAt(0).toUpperCase() + difficulty.slice(1)}
+            icon={isBossRound ? '👑' : '🎯'}
+            label={levelSpec ? 'Level' : 'Mode'}
+            value={levelSpec ? `${level} · ${levelSpec.label}` : engine.meta.title}
           />
         </View>
 
@@ -388,31 +398,6 @@ export default function ResultsScreen({ navigation, route }: Props) {
             })}
           </View>
         )}
-
-        {/* Difficulty change notification */}
-        {difficultyChange && (() => {
-          const ORDER = ['easy', 'medium', 'hard'];
-          const isPromotion = ORDER.indexOf(difficultyChange.to) > ORDER.indexOf(difficultyChange.from);
-          const toLabel = difficultyChange.to.charAt(0).toUpperCase() + difficultyChange.to.slice(1);
-          return (
-            <View style={[
-              styles.difficultyChangeCard,
-              isPromotion ? styles.difficultyChangeUp : styles.difficultyChangeDown,
-            ]}>
-              <Text style={styles.difficultyChangeEmoji}>{isPromotion ? '🔥' : '🌱'}</Text>
-              <View style={styles.difficultyChangeText}>
-                <Text style={styles.difficultyChangeTitle}>
-                  {isPromotion ? `Ready for ${toLabel}!` : `Building confidence at ${toLabel}`}
-                </Text>
-                <Text style={styles.difficultyChangeSub}>
-                  {isPromotion
-                    ? `Your daily workout will level up to ${toLabel}`
-                    : `Easing to ${toLabel} to rebuild momentum`}
-                </Text>
-              </View>
-            </View>
-          );
-        })()}
 
         {/* Mistakes to review */}
         {wrongQuestions.length > 0 && (

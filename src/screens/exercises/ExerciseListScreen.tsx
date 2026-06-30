@@ -9,13 +9,12 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Difficulty, ExerciseType, RootStackParamList } from '../../types';
+import { ExerciseType, RootStackParamList } from '../../types';
 import { Colors, FontSize, FontWeight, Spacing, Radius } from '../../constants/theme';
 import Card from '../../components/Card';
 import ProgressBar from '../../components/ProgressBar';
-import { assessDifficulty } from '../../utils/difficultyEngine';
 import { assessUnlock, MasterySessionLike } from '../../utils/masteryEngine';
-import { useProgressStore, SessionRecord, DomainStat, ExerciseLevelState } from '../../store/progressStore';
+import { useProgressStore, SessionRecord, ExerciseLevelState } from '../../store/progressStore';
 import { getAvailableEngines, ExerciseEngine } from '../../utils/engines';
 import { getProgression } from '../../utils/engines/progressions';
 import { LevelProgression, humanizeMechanic, levelToLegacyDifficulty } from '../../utils/engines/levelSpec';
@@ -24,25 +23,14 @@ import { CognitiveDomain } from '../../types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-const DIFFICULTY_META: Record<Difficulty, { label: string; color: string; bg: string; icon: string }> = {
-  beginner: { label: 'Beginner', color: Colors.accent,  bg: Colors.accentLight,  icon: '🌱' },
-  easy:     { label: 'Easy',     color: Colors.success, bg: Colors.successLight, icon: '🟢' },
-  medium:   { label: 'Medium',   color: Colors.warning, bg: Colors.warningLight, icon: '🟡' },
-  hard:     { label: 'Hard',     color: Colors.error,   bg: Colors.errorLight,   icon: '🔴' },
-};
-
 export default function ExerciseListScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
-  const { sessionHistory, domains, exerciseLevels, setExerciseLevel } = useProgressStore();
+  const { sessionHistory, exerciseLevels, setExerciseLevel } = useProgressStore();
 
   const engines = getAvailableEngines();
   const coveredDomains = new Set(engines.map((e) => e.meta.domain));
   const lockedDomains = DOMAIN_ORDER.filter((d) => !coveredDomains.has(d));
-
-  const handleStart = (difficulty: Difficulty, exerciseType: ExerciseType) => {
-    navigation.navigate('ExerciseGame', { difficulty, exerciseType });
-  };
 
   const handleStartLevel = (
     exerciseType: ExerciseType,
@@ -50,8 +38,11 @@ export default function ExerciseListScreen() {
     progression: LevelProgression,
   ) => {
     setExerciseLevel(exerciseType, level);
-    // Map the level back to a legacy Difficulty so engines that haven't
-    // migrated to read DifficultyVector directly keep generating correctly.
+    // Engines still receive a legacy Difficulty as a fallback generation knob —
+    // the *display* never shows it, but the engines' default ranges (operand
+    // bounds etc.) are still keyed off this enum until each engine consumes
+    // the full DifficultyVector. Resolving it here keeps the migration
+    // incremental.
     const difficulty = levelToLegacyDifficulty(progression, level);
     navigation.navigate('ExerciseGame', { exerciseType, difficulty, level });
   };
@@ -67,7 +58,9 @@ export default function ExerciseListScreen() {
     >
       <View style={styles.header}>
         <Text style={styles.title}>Train</Text>
-        <Text style={styles.subtitle}>{engines.length} exercises · 4 difficulty levels</Text>
+        <Text style={styles.subtitle}>
+          {engines.length} exercise{engines.length === 1 ? '' : 's'} · climb the level ladder
+        </Text>
       </View>
 
       {engines.map((engine) => (
@@ -75,10 +68,8 @@ export default function ExerciseListScreen() {
           key={engine.meta.type}
           engine={engine}
           sessionHistory={sessionHistory}
-          domainStat={domains[engine.meta.domain]}
           progression={getProgression(engine.meta.type)}
           levelState={exerciseLevels[engine.meta.type]}
-          onStart={handleStart}
           onStartLevel={handleStartLevel}
         />
       ))}
@@ -110,18 +101,14 @@ export default function ExerciseListScreen() {
 function EngineCard({
   engine,
   sessionHistory,
-  domainStat,
   progression,
   levelState,
-  onStart,
   onStartLevel,
 }: {
   engine: ExerciseEngine;
   sessionHistory: SessionRecord[];
-  domainStat: DomainStat;
   progression: LevelProgression | undefined;
   levelState: ExerciseLevelState | undefined;
-  onStart: (difficulty: Difficulty, exerciseType: ExerciseType) => void;
   onStartLevel: (
     exerciseType: ExerciseType,
     level: number,
@@ -130,10 +117,6 @@ function EngineCard({
 }) {
   const domain = engine.meta.domain as CognitiveDomain;
   const domainMeta = DOMAIN_META[domain];
-  const domainHistory = sessionHistory.filter((r) => r.domain === domain);
-  const assessment = assessDifficulty(domainHistory, domainStat.adaptiveDifficulty);
-  const hasData = assessment.metrics.sessionCount >= 2;
-  const usesProgression = progression != null;
 
   return (
     <Card variant="elevated" style={styles.exerciseCard} padding="lg">
@@ -153,7 +136,7 @@ function EngineCard({
 
       <Text style={styles.exerciseDesc}>{engine.meta.description}</Text>
 
-      {usesProgression && progression && (
+      {progression && (
         <LevelLadder
           progression={progression}
           levelState={levelState}
@@ -162,68 +145,6 @@ function EngineCard({
         />
       )}
 
-      {/* Adaptive recommendation — only when no level progression is registered. */}
-      {!usesProgression && hasData && (
-        <View style={styles.recommendCard}>
-          <View style={styles.recommendHeader}>
-            <Text style={styles.recommendTitle}>AI Recommendation</Text>
-            <View style={[styles.adaptiveBadge, { backgroundColor: DIFFICULTY_META[assessment.recommendedDifficulty].bg }]}>
-              <Text style={[styles.adaptiveBadgeText, { color: DIFFICULTY_META[assessment.recommendedDifficulty].color }]}>
-                {DIFFICULTY_META[assessment.recommendedDifficulty].label}
-              </Text>
-            </View>
-          </View>
-          <Text style={styles.encouragement}>{assessment.encouragement}</Text>
-          <View style={styles.readinessRow}>
-            <Text style={styles.readinessLabel}>Readiness</Text>
-            <Text style={styles.readinessPct}>{Math.round(assessment.readinessScore * 100)}%</Text>
-          </View>
-          <ProgressBar
-            progress={assessment.readinessScore}
-            color={Colors.primary}
-            trackColor={Colors.primaryLight}
-            height={6}
-          />
-          <Text style={styles.recommendFootnote}>
-            Based on your last {assessment.metrics.sessionCount} session{assessment.metrics.sessionCount !== 1 ? 's' : ''}
-          </Text>
-        </View>
-      )}
-
-      {!usesProgression && (
-        <>
-          <Text style={styles.difficultyLabel}>Choose difficulty</Text>
-          <View style={styles.difficultyRow}>
-            {(['beginner', 'easy', 'medium', 'hard'] as Difficulty[]).map((d) => {
-              const meta = DIFFICULTY_META[d];
-              const isRecommended = hasData && assessment.recommendedDifficulty === d;
-              return (
-                <TouchableOpacity
-                  key={d}
-                  style={[
-                    styles.difficultyBtn,
-                    { backgroundColor: meta.bg },
-                    isRecommended && styles.difficultyBtnRecommended,
-                  ]}
-                  onPress={() => onStart(d, engine.meta.type)}
-                  activeOpacity={0.75}
-                >
-                  {isRecommended && (
-                    <View style={styles.recommendedBadge}>
-                      <Text style={styles.recommendedBadgeText}>⭐ Best</Text>
-                    </View>
-                  )}
-                  <Text style={styles.difficultyIcon}>{meta.icon}</Text>
-                  <Text style={[styles.difficultyBtnLabel, { color: meta.color }]}>{meta.label}</Text>
-                  <Text style={[styles.difficultyTime, { color: meta.color }]}>
-                    ⚡ ~{Math.round(engine.parTimeMs(d) / 1000)}s
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </>
-      )}
     </Card>
   );
 }
@@ -407,73 +328,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: Spacing.md,
   },
-  recommendCard: {
-    backgroundColor: Colors.surfaceAlt,
-    borderRadius: Radius.md,
-    padding: Spacing.md,
-    marginBottom: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  recommendHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: Spacing.sm,
-  },
-  recommendTitle: {
-    fontSize: FontSize.sm,
-    fontWeight: FontWeight.semibold,
-    color: Colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  adaptiveBadge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: Radius.full },
-  adaptiveBadgeText: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
-  encouragement: {
-    fontSize: FontSize.md,
-    fontWeight: FontWeight.semibold,
-    color: Colors.text,
-    marginBottom: Spacing.sm,
-  },
-  readinessRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  readinessLabel: { fontSize: FontSize.xs, color: Colors.textSecondary, fontWeight: FontWeight.medium },
-  readinessPct: { fontSize: FontSize.xs, color: Colors.primary, fontWeight: FontWeight.bold },
-  recommendFootnote: { fontSize: FontSize.xs, color: Colors.textMuted, marginTop: 8 },
-  difficultyLabel: {
-    fontSize: FontSize.sm,
-    fontWeight: FontWeight.semibold,
-    color: Colors.textSecondary,
-    marginBottom: Spacing.sm,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  difficultyRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  difficultyBtn: {
-    width: '48%',
-    flexGrow: 1,
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderRadius: Radius.md,
-    gap: 4,
-  },
-  difficultyBtnRecommended: { borderWidth: 2, borderColor: Colors.primary },
-  recommendedBadge: {
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: Radius.full,
-    marginBottom: 2,
-  },
-  recommendedBadgeText: { fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white },
-  difficultyIcon: { fontSize: 18 },
-  difficultyBtnLabel: { fontSize: FontSize.sm, fontWeight: FontWeight.bold },
-  difficultyTime: { fontSize: 10, fontWeight: FontWeight.medium },
   sectionTitle: {
     fontSize: FontSize.lg,
     fontWeight: FontWeight.semibold,

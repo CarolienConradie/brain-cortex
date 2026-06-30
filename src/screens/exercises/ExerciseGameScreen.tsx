@@ -57,14 +57,6 @@ function getQuestionCount(level: number | undefined, isBoss: boolean): number {
   return 12;
 }
 
-const DIFF_ORDER: Difficulty[] = ['beginner', 'easy', 'medium', 'hard'];
-const DIFF_COLOR: Record<Difficulty, string> = {
-  beginner: Colors.accent,
-  easy: Colors.success,
-  medium: Colors.warning,
-  hard: Colors.error,
-};
-
 /**
  * A subtle count-up stopwatch shown during a question. There is no limit and no
  * failure state — it just reflects how long you're taking, reinforcing the goal
@@ -143,8 +135,6 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [currentQuestion, setCurrentQuestion] = useState<ExerciseQuestion | null>(null);
   const [liveInteraction, setLiveInteraction] = useState<InteractionKind>(engine.meta.interaction);
-  const [liveDifficulty, setLiveDifficulty] = useState<Difficulty>(difficulty);
-  const [difficultyFlash, setDifficultyFlash] = useState<{ dir: 'up' | 'down'; to: Difficulty } | null>(null);
   const [userInput, setUserInput] = useState('');
   const [seqAnswer, setSeqAnswer] = useState<number[]>([]);
   const [results, setResults] = useState<QuestionResult[]>([]);
@@ -165,7 +155,6 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const inputRef = useRef<TextInput>(null);
   const isMounted = useRef(true);
   const studyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flashTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Adaptive (CAT) refs
   const liveDiffRef = useRef<Difficulty>(difficulty);
@@ -190,7 +179,6 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       isMounted.current = false;
       studyAnimRef.current?.stop();
       if (studyTimeoutRef.current) clearTimeout(studyTimeoutRef.current);
-      if (flashTimeoutRef.current) clearTimeout(flashTimeoutRef.current);
     };
   }, []);
 
@@ -258,7 +246,6 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
 
     setCurrentQuestion(q);
     setLiveInteraction(qEngine.meta.interaction);
-    setLiveDifficulty(diff);
     setCurrentIndex(index);
     setUserInput('');
     setSeqAnswer([]);
@@ -380,17 +367,17 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     resultsRef.current = newResults;
 
     // ── Real-time adaptive difficulty (CAT) ──
-    // Disabled for level-driven sessions: the player picked a specific level
-    // and the session should hold that bar for the whole 10 questions.
+    // Level-driven sessions hold the chosen tier all the way through. For
+    // legacy (workout) sessions we still adapt the *internal* difficulty so
+    // generation tracks the player, but we no longer show a "leveled up /
+    // eased to easy" banner — surfacing demotions mid-session was the exact
+    // thing that made people feel like they were going backwards.
     if (!useVector) {
       recentRef.current = [...recentRef.current, isCorrect];
       const nextDiff = stepWithinSession(liveDiffRef.current, recentRef.current);
       if (nextDiff !== liveDiffRef.current) {
-        const dir: 'up' | 'down' =
-          DIFF_ORDER.indexOf(nextDiff) > DIFF_ORDER.indexOf(liveDiffRef.current) ? 'up' : 'down';
         liveDiffRef.current = nextDiff;
         recentRef.current = [];
-        if (isMounted.current) triggerFlash(dir, nextDiff);
       }
     }
 
@@ -416,14 +403,6 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       }
     }, FEEDBACK_MS);
   }, [engine, useVector, totalQuestions]);
-
-  const triggerFlash = useCallback((dir: 'up' | 'down', to: Difficulty) => {
-    setDifficultyFlash({ dir, to });
-    if (flashTimeoutRef.current) clearTimeout(flashTimeoutRef.current);
-    flashTimeoutRef.current = setTimeout(() => {
-      if (isMounted.current) setDifficultyFlash(null);
-    }, 1400);
-  }, []);
 
   // ─── Finish ──────────────────────────────────────────────────────────────────
   const finishGame = useCallback((finalResults: QuestionResult[]) => {
@@ -462,7 +441,6 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     const proceed = () => {
       studyAnimRef.current?.stop();
       if (studyTimeoutRef.current) clearTimeout(studyTimeoutRef.current);
-      if (flashTimeoutRef.current) clearTimeout(flashTimeoutRef.current);
       if (navigation.canGoBack()) {
         navigation.goBack();
       } else {
@@ -488,8 +466,20 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const question = currentQuestion;
   const sequence = (question?.payload?.sequence as string[] | undefined) ?? [];
   const tiles = question?.choices ?? [];
-  const difficultyColor = DIFF_COLOR[liveDifficulty];
   const studyBarWidth = studyBarAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
+
+  // Player-facing tier label and accent. We unified around the level system,
+  // so the small badge inside the question screen now always shows the chosen
+  // level (or a domain-mix label) instead of the legacy difficulty word. Boss
+  // rounds get the warning accent to reinforce the higher-stakes framing.
+  const tierBadgeLabel = isBossRound
+    ? '👑 Boss'
+    : levelSpec
+      ? `Lv ${level} · ${levelSpec.label}`
+      : mix
+        ? `${DOMAIN_META[domain].label} mix`
+        : engine.meta.title;
+  const tierBadgeColor = isBossRound ? Colors.warning : Colors.primary;
 
   const STROOP_COLORS: Record<string, string> = {
     RED: '#E53E3E', BLUE: '#3182CE', GREEN: '#38A169',
@@ -522,11 +512,17 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     // Boss rounds get their own colour and label so the player knows this
     // session counts differently from a regular play.
     const screenBg = isBossRound ? Colors.warning : Colors.primary;
+    // Countdown pill copy is keyed off the level system — the legacy
+    // beginner/easy/medium/hard word never appears here. Sessions launched
+    // outside the level ladder (workouts, "domain mix") show their context
+    // instead of a fake difficulty.
     const pillCopy = isBossRound
-      ? `${levelSpec?.label ?? 'BOSS ROUND'}`
-      : useVector
-        ? `${levelSpec?.label ?? difficulty.toUpperCase()}`
-        : `${difficulty.toUpperCase()} · adapts as you play`;
+      ? `👑 ${levelSpec?.label ?? 'Boss Round'}`
+      : levelSpec
+        ? `Lv ${level} · ${levelSpec.label}`
+        : mix
+          ? `${DOMAIN_META[domain].label} mix · adapts as you play`
+          : `${engine.meta.title} · adapts as you play`;
     return (
       <View style={[styles.fullScreen, { backgroundColor: screenBg }]}>
         <TouchableOpacity style={[styles.quitBtn, { top: insets.top + 16 }]} onPress={handleQuit}>
@@ -609,28 +605,6 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
           </View>
         )}
 
-        {/* Adaptive difficulty flash */}
-        {difficultyFlash && (
-          <View style={styles.flashWrap} pointerEvents="none">
-            <View
-              style={[
-                styles.flashPill,
-                { backgroundColor: difficultyFlash.dir === 'up' ? Colors.primaryLight : Colors.warningLight },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.flashText,
-                  { color: difficultyFlash.dir === 'up' ? Colors.primary : Colors.warning },
-                ]}
-              >
-                {difficultyFlash.dir === 'up' ? '🔼 Leveled up to ' : '🔽 Eased to '}
-                {difficultyFlash.to.charAt(0).toUpperCase() + difficultyFlash.to.slice(1)}
-              </Text>
-            </View>
-          </View>
-        )}
-
         {isStudy ? (
           <View style={styles.questionArea}>
             <Text style={styles.studyLabel}>🧠 Memorize the sequence</Text>
@@ -655,9 +629,14 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
                     <Text style={styles.streakText}>🔥 {streak} streak</Text>
                   </View>
                 )}
-                <View style={[styles.difficultyBadgeSmall, { backgroundColor: `${difficultyColor}20` }]}>
-                  <Text style={[styles.difficultyBadgeText, { color: difficultyColor }]}>
-                    {liveDifficulty}
+                {/* Tier label: prefer the player-chosen level (e.g.
+                    "Lv 1 · Apprentice"). Falls back to the engine title when a
+                    legacy session has no level. We never surface the internal
+                    beginner/easy/medium/hard enum here — that would just
+                    contradict the level the player already picked. */}
+                <View style={[styles.difficultyBadgeSmall, { backgroundColor: `${tierBadgeColor}20` }]}>
+                  <Text style={[styles.difficultyBadgeText, { color: tierBadgeColor }]}>
+                    {tierBadgeLabel}
                   </Text>
                 </View>
               </View>
@@ -879,9 +858,6 @@ const styles = StyleSheet.create({
   },
   timerTrack: { height: 5, backgroundColor: Colors.border, overflow: 'hidden' },
   timerFill: { height: 5 },
-  flashWrap: { alignItems: 'center', marginTop: Spacing.sm },
-  flashPill: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: Radius.full },
-  flashText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold },
   questionArea: {
     flex: 1,
     alignItems: 'center',
