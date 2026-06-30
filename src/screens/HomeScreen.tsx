@@ -432,15 +432,15 @@ function ExerciseItem({
   );
 }
 
-function DifficultyPill({ difficulty }: { difficulty: string }) {
-  const color =
-    difficulty === 'beginner' ? Colors.accent
-    : difficulty === 'easy' ? Colors.success
-    : difficulty === 'medium' ? Colors.warning
-    : Colors.error;
+// Workout exercises don't have a player-picked level (they're scheduled by
+// the coach with whatever target the player can handle next). Rather than
+// exposing the internal beginner/easy/medium/hard knob — which would compete
+// with the Train-tab level system — we just label these as "Adaptive" so the
+// player knows the workout will calibrate itself.
+function DifficultyPill(_props: { difficulty: string }) {
   return (
-    <View style={[styles.difficultyPill, { backgroundColor: `${color}18` }]}>
-      <Text style={[styles.difficultyPillText, { color }]}>{difficulty.toUpperCase()}</Text>
+    <View style={[styles.difficultyPill, { backgroundColor: `${Colors.primary}18` }]}>
+      <Text style={[styles.difficultyPillText, { color: Colors.primary }]}>ADAPTIVE</Text>
     </View>
   );
 }
