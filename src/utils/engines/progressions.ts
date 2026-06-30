@@ -1,6 +1,7 @@
 import { ExerciseType } from '../../types';
 import { LevelProgression } from './levelSpec';
 import { multiplicationProgression } from './levels/multiplication.levels';
+import { mentalMathProgression } from './levels/mentalMath.levels';
 import { memoryProgression } from './levels/memory.levels';
 import { spellingProgression } from './levels/spelling.levels';
 import { patternProgression } from './levels/pattern.levels';
@@ -46,6 +47,7 @@ const SCAFFOLDED: ExerciseType[] = [
  */
 function buildDefaultRegistry(): Partial<Record<ExerciseType, LevelProgression>> {
   return {
+    'mental-math': mentalMathProgression,
     multiplication: multiplicationProgression,
     'memory-sequence': memoryProgression,
     spelling: spellingProgression,

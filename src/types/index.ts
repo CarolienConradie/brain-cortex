@@ -62,6 +62,7 @@ export type Difficulty = 'beginner' | 'easy' | 'medium' | 'hard';
 export type ExerciseType =
   | 'multiplication'
   | 'addition'
+  | 'mental-math'
   | 'memory-sequence'
   | 'number-memory'
   | 'word-list-recall'

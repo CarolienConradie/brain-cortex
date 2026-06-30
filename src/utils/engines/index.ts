@@ -2,6 +2,7 @@ import { ExerciseType } from '../../types';
 import { ExerciseEngine } from './types';
 import { multiplicationEngine } from './multiplication';
 import { additionEngine } from './addition';
+import { mentalMathEngine } from './mentalMath';
 import { patternEngine } from './pattern';
 import { oddOneOutEngine } from './oddOneOut';
 import { equationFixEngine } from './equationFix';
@@ -26,6 +27,7 @@ export * from './types';
  */
 const ENGINES: Partial<Record<ExerciseType, ExerciseEngine>> = {
   // speed
+  'mental-math': mentalMathEngine,
   multiplication: multiplicationEngine,
   addition: additionEngine,
   // reasoning
