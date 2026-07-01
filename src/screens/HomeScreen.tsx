@@ -461,9 +461,13 @@ const PUZZLE_EMOJIS: Record<string, string> = { 'number-cross': '🔢', anagram:
  * together and grows the streak.
  */
 function MarathonCard({ navigation }: { navigation: Nav }) {
-  const { lastMarathonDate, exerciseLevels } = useProgressStore();
+  const { lastMarathonDate, marathonStreak, exerciseLevels } = useProgressStore();
   const today = getTodayDateStr();
   const doneToday = lastMarathonDate === today;
+  // A streak is "live" as long as the last marathon was today or yesterday.
+  // Once you miss a day the store resets to 0 on the next completion, so
+  // we simply gate the display on the streak value itself.
+  const streakBadge = marathonStreak > 1 ? `🔥 ${marathonStreak}-day streak` : null;
 
   // Build a per-engine level lookup so the game screen knows what level to
   // launch each anchor at. When the player hasn't touched an anchor yet, we
@@ -496,9 +500,12 @@ function MarathonCard({ navigation }: { navigation: Nav }) {
       <View style={styles.marathonCardDone}>
         <Text style={styles.marathonEmoji}>🏁</Text>
         <View style={{ flex: 1 }}>
-          <Text style={styles.marathonEyebrow}>DAILY MARATHON</Text>
+          <View style={styles.marathonHeaderRow}>
+            <Text style={styles.marathonEyebrow}>DAILY MARATHON</Text>
+            {streakBadge && <Text style={styles.marathonStreakBadge}>{streakBadge}</Text>}
+          </View>
           <Text style={styles.marathonDoneText}>
-            Completed today — come back tomorrow for a fresh climb 🔥
+            Completed today — come back tomorrow to keep the streak alive.
           </Text>
         </View>
       </View>
@@ -509,10 +516,15 @@ function MarathonCard({ navigation }: { navigation: Nav }) {
     <TouchableOpacity style={styles.marathonCard} onPress={handleStart} activeOpacity={0.9}>
       <Text style={styles.marathonEmoji}>🏁</Text>
       <View style={{ flex: 1 }}>
-        <Text style={styles.marathonEyebrow}>DAILY MARATHON</Text>
+        <View style={styles.marathonHeaderRow}>
+          <Text style={styles.marathonEyebrow}>DAILY MARATHON</Text>
+          {streakBadge && <Text style={styles.marathonStreakBadge}>{streakBadge}</Text>}
+        </View>
         <Text style={styles.marathonTitle}>All 5 anchors · your current level</Text>
         <Text style={styles.marathonSub}>
-          One round each of Math, Memory, Attention, Reasoning, Language.
+          {marathonStreak > 0
+            ? `Keep the ${marathonStreak}-day streak going · Math, Memory, Attention, Reasoning, Language.`
+            : 'One round each of Math, Memory, Attention, Reasoning, Language.'}
         </Text>
       </View>
       <Text style={styles.marathonChevron}>▶</Text>
@@ -613,6 +625,19 @@ const styles = StyleSheet.create({
     color: Colors.warning,
     letterSpacing: 0.6,
     marginBottom: 2,
+  },
+  marathonHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+    marginBottom: 2,
+  },
+  marathonStreakBadge: {
+    fontSize: 10,
+    fontWeight: FontWeight.bold,
+    color: Colors.warning,
+    letterSpacing: 0.2,
   },
   marathonTitle: {
     fontSize: FontSize.md,

@@ -82,6 +82,19 @@ export function starsForAccuracy(bestAccuracy: number): 0 | 1 | 2 | 3 {
   return 0;
 }
 
+/**
+ * Total stars earned across every level of a single exercise. Uses the
+ * per-level star tier (0–3) merged in via `mergeLevelBest`.
+ */
+export function totalStarsForExercise(
+  bestPerLevel: Partial<Record<ExerciseType, Record<number, LevelBest>>>,
+  type: ExerciseType,
+): number {
+  const bucket = bestPerLevel[type];
+  if (!bucket) return 0;
+  return Object.values(bucket).reduce((sum, b) => sum + b.stars, 0);
+}
+
 /** Merge one session's outcome into a level's best-ever record. */
 export function mergeLevelBest(prev: LevelBest | undefined, result: SessionResult): LevelBest {
   const bestScore = Math.max(prev?.bestScore ?? 0, result.totalScore);
@@ -195,6 +208,13 @@ export interface ProgressSnapshot {
   puzzleSolvedDate: string | null;  // YYYY-MM-DD the daily puzzle was solved
   lastBenchmarkDate: string | null; // YYYY-MM-DD of the last weekly check-in
   lastMarathonDate: string | null;  // YYYY-MM-DD of the last Daily Marathon completed
+  /**
+   * Consecutive-day count for the Daily Marathon. Increments when the player
+   * finishes a marathon *the day after* the last one. Resets to 1 on a gap
+   * (missed day). Separate from the general daily play streak — this is
+   * specifically for the cross-anchor daily challenge.
+   */
+  marathonStreak: number;
   researchConsent: boolean;     // opted in to contribute anonymised session data
   updatedAt: number;            // ms epoch of last change — used to resolve sync conflicts
 }
@@ -237,6 +257,25 @@ interface ProgressState {
   pendingAchievements: AchievementId[];
   pendingDifficultyChange: { from: Difficulty; to: Difficulty } | null;
   pendingExerciseUnlocks: PendingExerciseUnlock[];
+  /**
+   * The just-played session's before/after comparison against the player's
+   * previous best on this (exercise, level). Powers the "🎉 New best!" or
+   * "10 short of your best" line on Results, plus the confetti trigger.
+   * Absent for sessions with no `level` (legacy workouts).
+   */
+  pendingBestDelta: {
+    exerciseType: ExerciseType;
+    level: number;
+    previousBestScore: number;
+    newBestScore: number;
+    sessionScore: number;
+    isNewBest: boolean;
+    previousStars: 0 | 1 | 2 | 3;
+    newStars: 0 | 1 | 2 | 3;
+    isNewStarTier: boolean;
+    /** First time this level was ever cleared (previous plays === 0). */
+    isFirstClear: boolean;
+  } | null;
 
   recordExercise: (result: SessionResult) => void;
   checkAndUpdateStreak: () => void;
@@ -278,12 +317,14 @@ function freshProgressState() {
     puzzleSolvedDate: null as string | null,
     lastBenchmarkDate: null as string | null,
     lastMarathonDate: null as string | null,
+    marathonStreak: 0,
     researchConsent: false,
     updatedAt: 0,
     pendingLevelUps: 0,
     pendingAchievements: [] as AchievementId[],
     pendingDifficultyChange: null as { from: Difficulty; to: Difficulty } | null,
     pendingExerciseUnlocks: [] as PendingExerciseUnlock[],
+    pendingBestDelta: null as ProgressState['pendingBestDelta'],
   };
 }
 
@@ -311,6 +352,7 @@ export function getProgressSnapshot(s: ProgressState): ProgressSnapshot {
     puzzleSolvedDate: s.puzzleSolvedDate,
     lastBenchmarkDate: s.lastBenchmarkDate,
     lastMarathonDate: s.lastMarathonDate,
+    marathonStreak: s.marathonStreak,
     researchConsent: s.researchConsent,
     updatedAt: s.updatedAt,
   };
@@ -453,6 +495,7 @@ export const useProgressStore = create<ProgressState>()(
         // Train ladder can render stars and personal bests. Skipped only for
         // legacy sessions with no explicit `level` field.
         let newBestPerLevel = state.bestPerLevel;
+        let newBestDelta: ProgressState['pendingBestDelta'] = null;
         if (result.level != null) {
           const typeBucket = state.bestPerLevel[result.exerciseType] ?? {};
           const prevBest = typeBucket[result.level];
@@ -463,6 +506,25 @@ export const useProgressStore = create<ProgressState>()(
               ...typeBucket,
               [result.level]: merged,
             },
+          };
+          // Snapshot the before/after for the Results screen. `previousBestScore`
+          // is 0 on first clear — Results uses `isFirstClear` to word its copy
+          // ("First clear!" vs "New best!"). Star-tier change is computed off
+          // the merged (post-session) star value so it fires exactly when the
+          // player crosses 80% or 95% accuracy for the first time.
+          const previousStars = prevBest?.stars ?? 0;
+          newBestDelta = {
+            exerciseType: result.exerciseType,
+            level: result.level,
+            previousBestScore: prevBest?.bestScore ?? 0,
+            newBestScore: merged.bestScore,
+            sessionScore: result.totalScore,
+            isNewBest: result.totalScore >= merged.bestScore
+              && result.totalScore > (prevBest?.bestScore ?? 0),
+            previousStars,
+            newStars: merged.stars,
+            isNewStarTier: merged.stars > previousStars,
+            isFirstClear: (prevBest?.plays ?? 0) === 0,
           };
         }
 
@@ -506,6 +568,7 @@ export const useProgressStore = create<ProgressState>()(
           domains: newDomains,
           exerciseLevels: newExerciseLevels,
           bestPerLevel: newBestPerLevel,
+          pendingBestDelta: newBestDelta,
           updatedAt: Date.now(),
           unlockedAchievements: [
             ...state.unlockedAchievements,
@@ -539,6 +602,7 @@ export const useProgressStore = create<ProgressState>()(
         pendingAchievements: [],
         pendingDifficultyChange: null,
         pendingExerciseUnlocks: [],
+        pendingBestDelta: null,
       }),
 
       hydrateFromCloud: (snapshot) => set({
@@ -564,6 +628,7 @@ export const useProgressStore = create<ProgressState>()(
         puzzleSolvedDate: snapshot.puzzleSolvedDate ?? null,
         lastBenchmarkDate: snapshot.lastBenchmarkDate ?? null,
         lastMarathonDate: snapshot.lastMarathonDate ?? null,
+        marathonStreak: snapshot.marathonStreak ?? 0,
         researchConsent: snapshot.researchConsent ?? false,
         updatedAt: snapshot.updatedAt ?? Date.now(),
       }),
@@ -572,7 +637,23 @@ export const useProgressStore = create<ProgressState>()(
 
       markBenchmarkDone: () => set({ lastBenchmarkDate: todayStr(), updatedAt: Date.now() }),
 
-      markMarathonDone: () => set({ lastMarathonDate: todayStr(), updatedAt: Date.now() }),
+      markMarathonDone: () => set((state) => {
+        const today = todayStr();
+        // Streak logic:
+        //   - already done today: no change
+        //   - done yesterday: +1
+        //   - never done or gap: reset to 1
+        if (state.lastMarathonDate === today) return state;
+        const yesterday = yesterdayStr();
+        const nextStreak = state.lastMarathonDate === yesterday
+          ? state.marathonStreak + 1
+          : 1;
+        return {
+          lastMarathonDate: today,
+          marathonStreak: nextStreak,
+          updatedAt: Date.now(),
+        };
+      }),
 
       setExerciseLevel: (type, level) => set((state) => {
         const prev = state.exerciseLevels[type] ?? { highestUnlocked: 1, currentLevel: 1 };

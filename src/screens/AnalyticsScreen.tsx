@@ -15,7 +15,8 @@ import {
   VictoryAxis,
   VictoryScatter,
 } from 'victory-native';
-import { useProgressStore } from '../store/progressStore';
+import { useProgressStore, totalStarsForExercise } from '../store/progressStore';
+import { getEngineForDomain } from '../utils/engines';
 import { useWorkoutStore } from '../store/workoutStore';
 import {
   getLast7DayStats,
@@ -85,6 +86,7 @@ export default function AnalyticsScreen() {
     streak,
     domains,
     baselineScores,
+    bestPerLevel,
   } = useProgressStore();
 
   const { workouts } = useWorkoutStore();
@@ -251,16 +253,28 @@ export default function AnalyticsScreen() {
               // domain's progress track. Used to render a small vertical
               // notch the player's score is compared against.
               const avgMarkerPct = `${benchmark.avgScore}%`;
+              // Star totals: sum stars across every level of this domain's
+              // anchor exercise. Shows nothing when the player hasn't earned
+              // any yet — no discouraging "0 stars" pill.
+              const anchor = getEngineForDomain(d);
+              const starTotal = anchor ? totalStarsForExercise(bestPerLevel, anchor.meta.type) : 0;
               return (
                 <View key={d} style={styles.domainRow}>
                   <Text style={styles.domainRowIcon}>{meta.icon}</Text>
                   <View style={styles.domainRowInfo}>
                     <View style={styles.domainRowTop}>
                       <Text style={styles.domainRowLabel}>{meta.label}</Text>
-                      <Text style={[styles.domainRowScore, { color: meta.color }]}>
-                        {stat.score}
-                        <Text style={styles.domainRowScoreMax}>/100</Text>
-                      </Text>
+                      <View style={styles.domainRowRight}>
+                        {starTotal > 0 && (
+                          <View style={styles.starTotalPill}>
+                            <Text style={styles.starTotalText}>★ {starTotal}</Text>
+                          </View>
+                        )}
+                        <Text style={[styles.domainRowScore, { color: meta.color }]}>
+                          {stat.score}
+                          <Text style={styles.domainRowScoreMax}>/100</Text>
+                        </Text>
+                      </View>
                     </View>
                     <View style={styles.domainRowTrack}>
                       <View style={[styles.domainRowFill, { width: `${stat.score}%`, backgroundColor: meta.color }]} />
@@ -762,6 +776,20 @@ const styles = StyleSheet.create({
   domainRowInfo: { flex: 1 },
   domainRowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 },
   domainRowLabel: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.text },
+  domainRowRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  starTotalPill: {
+    backgroundColor: '#FFF4E0',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: '#F5A62340',
+  },
+  starTotalText: {
+    fontSize: FontSize.xs,
+    fontWeight: FontWeight.bold,
+    color: '#B8860B',
+  },
   domainRowScore: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold },
   domainRowScoreMax: { fontSize: FontSize.xs, fontWeight: FontWeight.medium, color: Colors.textMuted },
   domainRowTrack: { height: 6, backgroundColor: Colors.surfaceAlt, borderRadius: 3, overflow: 'visible' },

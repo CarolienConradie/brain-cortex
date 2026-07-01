@@ -37,9 +37,15 @@ const { width: SCREEN_W } = Dimensions.get('window');
 const CONFETTI_COLORS = ['#FFD700', '#7C3AED', '#0A84FF', '#FF6B6B', '#34C759', '#FF9500'];
 const CONFETTI_COUNT = 24;
 
-function ConfettiBurst({ active }: { active: boolean }) {
+/**
+ * Confetti burst. `count` scales with milestone rarity so the visual matches
+ * the emotional stakes — a first clear should feel bigger than a routine
+ * level-up. Value is baked at first render via `useRef`, so pass a stable
+ * count for the mount lifetime.
+ */
+function ConfettiBurst({ active, count = CONFETTI_COUNT }: { active: boolean; count?: number }) {
   const particles = useRef(
-    Array.from({ length: CONFETTI_COUNT }, () => ({
+    Array.from({ length: count }, () => ({
       x: new Animated.Value(SCREEN_W / 2),
       y: new Animated.Value(-20),
       rotate: new Animated.Value(0),
@@ -146,6 +152,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
     pendingLevelUps,
     pendingAchievements,
     pendingExerciseUnlocks,
+    pendingBestDelta,
     level: currentLevel,
     xp,
     clearPending,
@@ -153,13 +160,35 @@ export default function ResultsScreen({ navigation, route }: Props) {
   const [levelUps] = useState(pendingLevelUps);
   const [newAchievements] = useState<AchievementId[]>([...pendingAchievements]);
   const [exerciseUnlocks] = useState<PendingExerciseUnlock[]>([...pendingExerciseUnlocks]);
+  const [bestDelta] = useState(pendingBestDelta);
   const levelProgress = getLevelProgress(xp);
 
   // Next incomplete exercise in today's workout (for "Next Exercise").
   const workout = useWorkoutStore((s) => (workoutDate ? s.workouts[workoutDate] : undefined));
   const nextExercise = workout?.exercises.find((e) => !e.completed);
 
-  const hasCelebration = levelUps > 0 || exerciseUnlocks.length > 0;
+  // Confetti fires on any milestone worth celebrating: a real XP level-up,
+  // an exercise-level unlock, a *new* personal best, or the moment the player
+  // crosses into a higher star tier on this level.
+  const hasCelebration = levelUps > 0
+    || exerciseUnlocks.length > 0
+    || !!bestDelta?.isNewBest
+    || !!bestDelta?.isNewStarTier
+    || !!bestDelta?.isFirstClear;
+
+  // Scale the burst with the rarity of the milestone. A 3-star tier crossing
+  // or boss round pass is the biggest moment — pump the particle count so
+  // the visual pop matches. A plain "you cleared it" gets a normal burst.
+  const confettiCount = (() => {
+    if (!hasCelebration) return 0;
+    const bigMilestone = bestDelta?.isNewStarTier
+      || (bestDelta?.newStars === 3)
+      || sessionResult.isBossRound;
+    const mediumMilestone = bestDelta?.isNewBest || bestDelta?.isFirstClear;
+    if (bigMilestone) return 60;
+    if (mediumMilestone) return 40;
+    return 24;
+  })();
 
   useEffect(() => {
     clearPending();
@@ -267,6 +296,56 @@ export default function ResultsScreen({ navigation, route }: Props) {
           </Text>
         </View>
       </Animated.View>
+
+      {/* Personal-best delta banner — the biggest emotional payoff of a
+          session. Fires on new best, first clear, or new star tier. On a
+          non-best session we still surface a "you're X short of your best"
+          line so the player has something concrete to chase. */}
+      {bestDelta && (() => {
+        // On first-ever clear of this level, celebrate that specifically.
+        if (bestDelta.isFirstClear) {
+          return (
+            <View style={[styles.bestBanner, styles.bestBannerNew]}>
+              <Text style={styles.bestBannerEmoji}>🚀</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.bestBannerTitle}>First clear!</Text>
+                <Text style={styles.bestBannerBody}>
+                  You just set the baseline: {bestDelta.newBestScore.toLocaleString()} pts.
+                </Text>
+              </View>
+            </View>
+          );
+        }
+        // New personal best beating a prior score.
+        if (bestDelta.isNewBest) {
+          const delta = bestDelta.newBestScore - bestDelta.previousBestScore;
+          return (
+            <View style={[styles.bestBanner, styles.bestBannerNew]}>
+              <Text style={styles.bestBannerEmoji}>🎉</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.bestBannerTitle}>New personal best!</Text>
+                <Text style={styles.bestBannerBody}>
+                  +{delta.toLocaleString()} over your previous {bestDelta.previousBestScore.toLocaleString()}
+                  {bestDelta.isNewStarTier ? ` · ${'★'.repeat(bestDelta.newStars)} unlocked` : ''}
+                </Text>
+              </View>
+            </View>
+          );
+        }
+        // Didn't beat the best — show the gap to chase next time.
+        const gap = bestDelta.previousBestScore - bestDelta.sessionScore;
+        return (
+          <View style={[styles.bestBanner, styles.bestBannerNormal]}>
+            <Text style={styles.bestBannerEmoji}>🎯</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.bestBannerTitleMuted}>Best {bestDelta.previousBestScore.toLocaleString()}</Text>
+              <Text style={styles.bestBannerBody}>
+                {gap > 0 ? `You were ${gap.toLocaleString()} short — one more run?` : 'You matched your best. Beat it next time?'}
+              </Text>
+            </View>
+          </View>
+        );
+      })()}
 
       {/* Stats */}
       <Animated.View
@@ -474,7 +553,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
         </View>
       </Animated.View>
       </ScrollView>
-      <ConfettiBurst active={hasCelebration} />
+      <ConfettiBurst active={hasCelebration} count={confettiCount} />
     </View>
   );
 }
@@ -577,6 +656,39 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     fontWeight: FontWeight.bold,
     letterSpacing: 0.5,
+  },
+  bestBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+    borderWidth: 1.5,
+  },
+  bestBannerNew: {
+    backgroundColor: Colors.successLight,
+    borderColor: `${Colors.success}60`,
+  },
+  bestBannerNormal: {
+    backgroundColor: Colors.surfaceAlt,
+    borderColor: Colors.border,
+  },
+  bestBannerEmoji: { fontSize: 30 },
+  bestBannerTitle: {
+    fontSize: FontSize.lg,
+    fontWeight: FontWeight.extrabold,
+    color: Colors.success,
+  },
+  bestBannerTitleMuted: {
+    fontSize: FontSize.md,
+    fontWeight: FontWeight.bold,
+    color: Colors.text,
+  },
+  bestBannerBody: {
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+    marginTop: 2,
   },
   card: { marginBottom: Spacing.md },
   cardHeader: {
