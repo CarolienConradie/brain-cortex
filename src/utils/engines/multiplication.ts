@@ -35,6 +35,10 @@ export const multiplicationEngine: ExerciseEngine = {
     domain: 'speed',
     category: 'arithmetic',
     interaction: 'numeric-input',
+    // Superseded by Mental Math (which covers ×, ÷ at every level plus mixed
+    // formats). Kept registered so historical sessions still render in
+    // Analytics.
+    hidden: true,
   },
 
   generate(difficulty, count, vector) {

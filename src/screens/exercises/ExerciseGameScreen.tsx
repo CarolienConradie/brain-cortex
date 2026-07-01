@@ -23,7 +23,7 @@ import {
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../constants/theme';
 import { scoreQuestion, buildSessionResult } from '../../utils/scoringEngine';
 import { stepWithinSession } from '../../utils/difficultyEngine';
-import { getEngine, getEnginesForDomain, ExerciseEngine } from '../../utils/engines';
+import { getEngine, getEnginesForDomain, getAvailableEngines, ExerciseEngine } from '../../utils/engines';
 import { getProgression } from '../../utils/engines/progressions';
 import { DifficultyVector, LevelSpec, getLevel } from '../../utils/engines/levelSpec';
 import { DOMAIN_META } from '../../constants/domains';
@@ -46,7 +46,9 @@ const RESPONSE_TIME_CAP_MS = 60_000; // data hygiene: ignore "walked away" outli
  * How many questions a session should contain, given the player's level and
  * whether it's a boss round. Level 1 is intentionally shorter so the very first
  * exercise feels like a low-friction win; higher levels get longer for more
- * signal, and boss rounds get the longest session for a real challenge.
+ * signal, and boss rounds get the longest session for a real challenge. The
+ * ramp keeps going past L9 so the top of the ladder feels like a real test of
+ * sustained focus rather than just "L1 with tighter par."
  */
 function getQuestionCount(level: number | undefined, isBoss: boolean): number {
   if (isBoss) return 15;
@@ -54,7 +56,8 @@ function getQuestionCount(level: number | undefined, isBoss: boolean): number {
   if (level <= 1) return 5;
   if (level <= 3) return 7;
   if (level <= 6) return 10;
-  return 12;
+  if (level <= 9) return 12;
+  return 14;
 }
 
 /**
@@ -83,7 +86,7 @@ function Stopwatch({
 }
 
 export default function ExerciseGameScreen({ navigation, route }: Props) {
-  const { difficulty, exerciseType, workoutDate, workoutExerciseId, source, mix, level } = route.params;
+  const { difficulty, exerciseType, workoutDate, workoutExerciseId, source, mix, level, marathon, marathonLevels } = route.params;
   const markExerciseComplete = useWorkoutStore((s) => s.markExerciseComplete);
   const recordExercise = useProgressStore((s) => s.recordExercise);
   const logSession = useEventLogStore((s) => s.logSession);
@@ -94,12 +97,18 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   // ─── Engine(s) ────────────────────────────────────────────────────────────────
   const engine = useMemo(() => getEngine(exerciseType), [exerciseType]);
   const domain = engine.meta.domain;
-  // When `mix` is set, a session rotates through ALL of the domain's games
-  // (led by the chosen one) so it never feels like the same exercise the whole
-  // time. Otherwise it stays a single-exercise drill.
+  // Engine pool for this session:
+  //   - marathon: every non-hidden anchor (5 games across 5 domains) — the
+  //     Daily Skill Marathon workout, each pulling from its own current level.
+  //   - mix: the domain's games (led by the chosen one).
+  //   - default: single-engine drill.
   const enginePool = useMemo<ExerciseEngine[]>(
-    () => (mix ? [engine, ...getEnginesForDomain(domain).filter((e) => e !== engine)] : [engine]),
-    [mix, engine, domain]
+    () => {
+      if (marathon) return getAvailableEngines();
+      if (mix) return [engine, ...getEnginesForDomain(domain).filter((e) => e !== engine)];
+      return [engine];
+    },
+    [marathon, mix, engine, domain]
   );
 
   // Level-driven session: resolve the level spec once. The engine reads the
@@ -231,9 +240,20 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       const seq = x.payload?.sequence;
       return Array.isArray(seq) ? (seq as string[]).join(',') : x.displayText;
     };
-    // Only pass the vector to the *primary* engine — mix-mode rotation
-    // through sibling engines uses their default Difficulty-keyed knobs.
-    const vectorForCall = qEngine === engine ? levelVector : undefined;
+    // Resolve which vector this engine should use for this question.
+    //   - marathon: each engine pulls from its OWN current level so every
+    //     question feels like part of the player's real climb.
+    //   - primary engine in mix/single mode: use the shared levelVector.
+    //   - sibling engines in mix mode: no vector; engine falls back to the
+    //     Difficulty-keyed defaults.
+    let vectorForCall = qEngine === engine ? levelVector : undefined;
+    if (marathon) {
+      const perEngineLevel = marathonLevels?.[qEngine.meta.type] ?? 1;
+      const perEngineProg = getProgression(qEngine.meta.type);
+      if (perEngineProg) {
+        vectorForCall = getLevel(perEngineProg, perEngineLevel)?.vector;
+      }
+    }
     let q = qEngine.generateOne(diff, vectorForCall);
     let attempts = 0;
     while (attempts < 4 && keyOf(q) === lastKeyRef.current) {
@@ -433,6 +453,11 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     if (workoutDate && workoutExerciseId) {
       markExerciseComplete(workoutDate, workoutExerciseId, sessionResult);
     }
+    if (marathon) {
+      // Stamp today's date so the Home screen switches the Marathon card
+      // from "Take on today's marathon" to "Completed · come back tomorrow".
+      useProgressStore.getState().markMarathonDone();
+    }
     setTimeout(() => {
       if (isMounted.current) {
         navigation.replace('Results', { sessionResult, workoutDate, workoutExerciseId });
@@ -483,11 +508,13 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   // rounds get the warning accent to reinforce the higher-stakes framing.
   const tierBadgeLabel = isBossRound
     ? '👑 Boss'
-    : levelSpec
-      ? `Lv ${level} · ${levelSpec.label}`
-      : mix
-        ? `${DOMAIN_META[domain].label} mix`
-        : engine.meta.title;
+    : marathon
+      ? '🏁 Daily Marathon'
+      : levelSpec
+        ? `Lv ${level} · ${levelSpec.label}`
+        : mix
+          ? `${DOMAIN_META[domain].label} mix`
+          : engine.meta.title;
   const tierBadgeColor = isBossRound ? Colors.warning : Colors.primary;
 
   const STROOP_COLORS: Record<string, string> = {
@@ -527,11 +554,13 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     // instead of a fake difficulty.
     const pillCopy = isBossRound
       ? `👑 ${levelSpec?.label ?? 'Boss Round'}`
-      : levelSpec
-        ? `Lv ${level} · ${levelSpec.label}`
-        : mix
-          ? `${DOMAIN_META[domain].label} mix · adapts as you play`
-          : `${engine.meta.title} · adapts as you play`;
+      : marathon
+        ? '🏁 Daily Marathon · all 5 anchors'
+        : levelSpec
+          ? `Lv ${level} · ${levelSpec.label}`
+          : mix
+            ? `${DOMAIN_META[domain].label} mix · adapts as you play`
+            : `${engine.meta.title} · adapts as you play`;
     return (
       <View style={[styles.fullScreen, { backgroundColor: screenBg }]}>
         <TouchableOpacity style={[styles.quitBtn, { top: insets.top + 16 }]} onPress={handleQuit}>
@@ -546,7 +575,13 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
           <Text style={styles.countdownNumber}>{label}</Text>
         </Animated.View>
         <Text style={styles.countdownSub}>
-          {phase === 'loading' ? 'Get ready…' : mix ? DOMAIN_META[domain].label : engine.meta.title}
+          {phase === 'loading'
+            ? 'Get ready…'
+            : marathon
+              ? 'Daily Marathon'
+              : mix
+                ? DOMAIN_META[domain].label
+                : engine.meta.title}
         </Text>
         <View style={[styles.difficultyPill, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
           <Text style={styles.difficultyPillText}>{pillCopy}</Text>

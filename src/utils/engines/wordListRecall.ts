@@ -56,6 +56,8 @@ export const wordListRecallEngine: ExerciseEngine = {
     domain: 'memory',
     category: 'memory',
     interaction: 'sequence-recall',
+    // Retired in favour of Memory Sequence as the single memory anchor.
+    hidden: true,
   },
 
   generate(difficulty, count) {

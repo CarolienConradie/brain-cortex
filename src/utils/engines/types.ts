@@ -17,6 +17,14 @@ export interface ExerciseMeta {
   domain: CognitiveDomain;
   category: WorkoutCategory;
   interaction: InteractionKind;
+  /**
+   * When true, this engine is excluded from the Train list and the workout
+   * scheduler — but it remains registered so historical session records that
+   * reference this type still render in Analytics and Results. Used to retire
+   * an exercise when a successor lands (e.g. Mental Math superseded the
+   * separate Addition and Multiplication drills).
+   */
+  hidden?: boolean;
 }
 
 /**

@@ -118,6 +118,8 @@ export const oddOneOutEngine: ExerciseEngine = {
     domain: 'reasoning',
     category: 'logic',
     interaction: 'multiple-choice',
+    // Retired in favour of Pattern as the single reasoning anchor.
+    hidden: true,
   },
   generate: (d, count, vector) => Array.from({ length: count }, () => makeOddOneOut(d, vector)),
   generateOne: (d, vector) => makeOddOneOut(d, vector),

@@ -15,6 +15,15 @@ import { LevelProgression } from '../levelSpec';
  */
 export const patternProgression: LevelProgression = {
   exerciseType: 'pattern',
+  // Endless-mode extension: par time tightens 250ms per tier (floors at 3s),
+  // one extra distractor every 4 tiers up to 9. Boss every 6 tiers.
+  extension: {
+    parTimeStepMs: 250,
+    minParTimeMs: 3_000,
+    distractorEvery: 4,
+    maxDistractorCount: 9,
+    bossEveryTiers: 6,
+  },
   levels: [
     {
       level: 1,
@@ -99,7 +108,93 @@ export const patternProgression: LevelProgression = {
           rules: ['arith-small', 'arith-large', 'increasing-diff', 'geometric'],
         },
       },
-      // Top level — no further unlock criteria.
+      // Boss gates the next tier.
+      unlock: { bossWinsRequired: 1 },
+    },
+    {
+      level: 7,
+      label: 'Sage',
+      mechanics: ['extraRules', 'distractors', 'timePressure'],
+      vector: {
+        parTimeMs: 6_500,
+        distractorCount: 5,
+        custom: {
+          legacyDifficulty: 'hard',
+          rules: ['arith-small', 'arith-large', 'increasing-diff', 'geometric'],
+        },
+      },
+      unlock: { minSessions: 3, minAccuracy: 0.85 },
+    },
+    {
+      level: 8,
+      label: 'Virtuoso',
+      mechanics: ['distractors', 'timePressure'],
+      vector: {
+        parTimeMs: 6_500,
+        // Extra distractor — now 7 tiles to scan instead of 6.
+        distractorCount: 6,
+        custom: {
+          legacyDifficulty: 'hard',
+          rules: ['arith-large', 'increasing-diff', 'geometric'],
+        },
+      },
+      unlock: { minSessions: 3, minAccuracy: 0.85, minStreak: 2 },
+    },
+    {
+      level: 9,
+      label: 'Prodigy',
+      mechanics: ['distractors', 'timePressure'],
+      vector: {
+        parTimeMs: 6_000,
+        distractorCount: 6,
+        custom: {
+          legacyDifficulty: 'hard',
+          rules: ['arith-large', 'increasing-diff', 'geometric'],
+        },
+      },
+      unlock: { minSessions: 4, minAccuracy: 0.85, minStreak: 2 },
+    },
+    {
+      level: 10,
+      label: 'Mythic',
+      mechanics: ['distractors', 'timePressure'],
+      vector: {
+        parTimeMs: 5_500,
+        distractorCount: 6,
+        custom: {
+          legacyDifficulty: 'hard',
+          rules: ['arith-large', 'increasing-diff', 'geometric'],
+        },
+      },
+      unlock: { minSessions: 4, minAccuracy: 0.88, minStreak: 3 },
+    },
+    {
+      level: 11,
+      label: 'Champion',
+      mechanics: ['distractors', 'timePressure'],
+      vector: {
+        parTimeMs: 5_000,
+        distractorCount: 7,
+        custom: {
+          legacyDifficulty: 'hard',
+          rules: ['arith-large', 'increasing-diff', 'geometric'],
+        },
+      },
+      unlock: { minSessions: 4, minAccuracy: 0.9, minStreak: 3 },
+    },
+    {
+      level: 12,
+      label: 'Boss: Inversion Run',
+      mechanics: ['distractors', 'timePressure', 'boss'],
+      isBoss: true,
+      vector: {
+        parTimeMs: 4_500,
+        distractorCount: 7,
+        custom: {
+          legacyDifficulty: 'hard',
+          rules: ['arith-large', 'increasing-diff', 'geometric'],
+        },
+      },
       unlock: {},
     },
   ],

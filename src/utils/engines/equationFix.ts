@@ -97,6 +97,9 @@ export const equationFixEngine: ExerciseEngine = {
     domain: 'reasoning',
     category: 'logic',
     interaction: 'multiple-choice',
+    // Retired — overlaps with Mental Math's missing-operator format, and
+    // Pattern is now the single reasoning anchor.
+    hidden: true,
   },
   generate: (d, count, vector) => Array.from({ length: count }, () => makeEquationFix(d, vector)),
   generateOne: (d, vector) => makeEquationFix(d, vector),

@@ -38,6 +38,8 @@ export const numberMemoryEngine: ExerciseEngine = {
     domain: 'memory',
     category: 'memory',
     interaction: 'sequence-recall',
+    // Retired in favour of Memory Sequence as the single memory anchor.
+    hidden: true,
   },
   generate: (d, count) => Array.from({ length: count }, () => makeNumberMemory(d)),
   generateOne: (d) => makeNumberMemory(d),

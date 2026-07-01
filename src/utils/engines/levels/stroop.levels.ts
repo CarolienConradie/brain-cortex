@@ -16,6 +16,13 @@ import { LevelProgression } from '../levelSpec';
  */
 export const stroopProgression: LevelProgression = {
   exerciseType: 'stroop',
+  // Endless-mode extension past L12. Par tightens 150ms per tier, floors at
+  // 2000ms (near-superhuman reaction time). Boss every 6 tiers.
+  extension: {
+    parTimeStepMs: 150,
+    minParTimeMs: 2_000,
+    bossEveryTiers: 6,
+  },
   levels: [
     {
       level: 1,
@@ -106,7 +113,99 @@ export const stroopProgression: LevelProgression = {
           mode: 'mixed',
         },
       },
-      // Top level — no further unlock criteria.
+      // Boss gates the next tier (sustained mixed-mode under tighter par).
+      unlock: { bossWinsRequired: 1 },
+    },
+    {
+      level: 7,
+      label: 'Sage',
+      mechanics: ['extraRules', 'timePressure'],
+      vector: {
+        parTimeMs: 5_500,
+        custom: {
+          legacyDifficulty: 'hard',
+          colorCount: 6,
+          congruentRatio: 0,
+          // Pure anti-Stroop — name the *word*, not the ink. Hard reflex flip.
+          mode: 'word',
+        },
+      },
+      unlock: { minSessions: 3, minAccuracy: 0.85 },
+    },
+    {
+      level: 8,
+      label: 'Virtuoso',
+      mechanics: ['mixedSkills', 'timePressure'],
+      vector: {
+        parTimeMs: 4_500,
+        custom: {
+          legacyDifficulty: 'hard',
+          colorCount: 6,
+          congruentRatio: 0,
+          mode: 'mixed',
+        },
+      },
+      unlock: { minSessions: 3, minAccuracy: 0.85, minStreak: 2 },
+    },
+    {
+      level: 9,
+      label: 'Prodigy',
+      mechanics: ['mixedSkills', 'timePressure'],
+      vector: {
+        parTimeMs: 4_000,
+        custom: {
+          legacyDifficulty: 'hard',
+          colorCount: 6,
+          congruentRatio: 0,
+          mode: 'mixed',
+        },
+      },
+      unlock: { minSessions: 4, minAccuracy: 0.85, minStreak: 2 },
+    },
+    {
+      level: 10,
+      label: 'Mythic',
+      mechanics: ['mixedSkills', 'timePressure'],
+      vector: {
+        parTimeMs: 3_500,
+        custom: {
+          legacyDifficulty: 'hard',
+          colorCount: 6,
+          congruentRatio: 0,
+          mode: 'mixed',
+        },
+      },
+      unlock: { minSessions: 4, minAccuracy: 0.88, minStreak: 3 },
+    },
+    {
+      level: 11,
+      label: 'Champion',
+      mechanics: ['mixedSkills', 'timePressure'],
+      vector: {
+        parTimeMs: 3_200,
+        custom: {
+          legacyDifficulty: 'hard',
+          colorCount: 6,
+          congruentRatio: 0,
+          mode: 'mixed',
+        },
+      },
+      unlock: { minSessions: 4, minAccuracy: 0.9, minStreak: 3 },
+    },
+    {
+      level: 12,
+      label: 'Boss: Echo Chamber',
+      mechanics: ['mixedSkills', 'timePressure', 'boss'],
+      isBoss: true,
+      vector: {
+        parTimeMs: 2_800,
+        custom: {
+          legacyDifficulty: 'hard',
+          colorCount: 6,
+          congruentRatio: 0,
+          mode: 'mixed',
+        },
+      },
       unlock: {},
     },
   ],

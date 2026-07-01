@@ -50,6 +50,8 @@ export const oddSymbolEngine: ExerciseEngine = {
     domain: 'attention',
     category: 'focus',
     interaction: 'multiple-choice',
+    // Retired in favour of Stroop as the single attention anchor.
+    hidden: true,
   },
   generate: (d, count) => Array.from({ length: count }, () => makeOddSymbol(d)),
   generateOne: (d) => makeOddSymbol(d),

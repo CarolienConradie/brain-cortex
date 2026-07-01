@@ -17,6 +17,17 @@ export type RootStackParamList = {
     mix?: boolean;
     /** Level the player picked, when the exercise has a registered progression. */
     level?: number;
+    /**
+     * Daily Skill Marathon mode — rotates through ALL five anchor exercises
+     * (one from each domain), each at *its own* current level. Overrides `mix`.
+     * Player-facing title becomes "Daily Marathon".
+     */
+    marathon?: boolean;
+    /**
+     * Per-engine current level, used only in marathon mode. When missing,
+     * each engine falls back to level 1.
+     */
+    marathonLevels?: Partial<Record<ExerciseType, number>>;
   };
   Results: {
     sessionResult: SessionResult;
@@ -81,7 +92,7 @@ export type ExerciseType =
 export type CognitiveDomain = 'speed' | 'memory' | 'attention' | 'reasoning' | 'language';
 
 /** Where a session was launched from (for analytics). */
-export type ExerciseSource = 'workout' | 'train' | 'coach' | 'puzzle' | 'baseline' | 'benchmark';
+export type ExerciseSource = 'workout' | 'train' | 'coach' | 'puzzle' | 'baseline' | 'benchmark' | 'marathon';
 
 /** How a question is presented and answered — selects the interaction UI. */
 export type InteractionKind = 'numeric-input' | 'multiple-choice' | 'sequence-recall' | 'tap-target';

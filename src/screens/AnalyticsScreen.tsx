@@ -31,6 +31,13 @@ import {
 import { getDomainTrends, DomainTrend } from '../utils/insightsEngine';
 import { Colors, FontSize, FontWeight, Spacing, Radius } from '../constants/theme';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
+import {
+  COMMUNITY_BENCHMARKS,
+  COMMUNITY_AVG_BRAIN_SCORE,
+  scoreToPercentile,
+  topPercent,
+  overallPercentile,
+} from '../constants/communityBenchmarks';
 import Card from '../components/Card';
 
 // ─── Chart palette ────────────────────────────────────────────────────────────
@@ -139,7 +146,22 @@ export default function AnalyticsScreen() {
       <View style={styles.header}>
         <View>
           <Text style={styles.headerTitle}>Analytics</Text>
-          <Text style={styles.headerSub}>Your brain performance</Text>
+          {/* Pivot the subhead to a comparison hook when we have enough data
+              to compute an overall percentile. Falls back to the original
+              copy on fresh accounts so we never assert anything misleading. */}
+          {(() => {
+            const domainScoreMap = Object.fromEntries(
+              DOMAIN_ORDER.map((d) => [d, domains[d]?.score])
+            ) as Partial<Record<typeof DOMAIN_ORDER[number], number>>;
+            const overall = overallPercentile(domainScoreMap);
+            if (overall == null) return <Text style={styles.headerSub}>Your brain performance</Text>;
+            const top = topPercent(overall);
+            return (
+              <Text style={styles.headerSub}>
+                Top {top}% overall · community avg {COMMUNITY_AVG_BRAIN_SCORE}
+              </Text>
+            );
+          })()}
         </View>
         <View style={styles.brainScorePill}>
           <Text style={styles.brainScorePillLabel}>🧠</Text>
@@ -210,7 +232,7 @@ export default function AnalyticsScreen() {
       {playedDomains.length > 0 && (
         <Card variant="elevated" style={styles.domainCard}>
           <Text style={styles.sectionTitle}>Cognitive Domains</Text>
-          <Text style={styles.domainSubtitle}>Your score in each trained area</Text>
+          <Text style={styles.domainSubtitle}>Your score vs the community average</Text>
           <View style={styles.domainList}>
             {playedDomains.map((d) => {
               const stat = domains[d];
@@ -219,6 +241,16 @@ export default function AnalyticsScreen() {
               const tr = trendMap[d];
               const arrow = tr?.direction === 'up' ? '↑' : tr?.direction === 'down' ? '↓' : '';
               const trendSuffix = tr?.projected ? `  ·  ${arrow || '→'} ~${tr.projected}` : '';
+              const benchmark = COMMUNITY_BENCHMARKS[d];
+              const delta = stat.score - benchmark.avgScore;
+              const above = delta >= 3;
+              const below = delta <= -3;
+              const pct = scoreToPercentile(stat.score, benchmark);
+              const top = topPercent(pct);
+              // Position of the community average marker as a % across the
+              // domain's progress track. Used to render a small vertical
+              // notch the player's score is compared against.
+              const avgMarkerPct = `${benchmark.avgScore}%`;
               return (
                 <View key={d} style={styles.domainRow}>
                   <Text style={styles.domainRowIcon}>{meta.icon}</Text>
@@ -232,6 +264,28 @@ export default function AnalyticsScreen() {
                     </View>
                     <View style={styles.domainRowTrack}>
                       <View style={[styles.domainRowFill, { width: `${stat.score}%`, backgroundColor: meta.color }]} />
+                      {/* Community-average marker. Sits on top of the bar at
+                          the position equal to avgScore. */}
+                      <View
+                        style={[styles.communityAvgMarker, { left: avgMarkerPct }]}
+                      />
+                    </View>
+                    {/* Comparison line — explicit delta + percentile. */}
+                    <View style={styles.comparisonRow}>
+                      <Text style={styles.comparisonAvg}>Avg ~{benchmark.avgScore}</Text>
+                      <Text
+                        style={[
+                          styles.comparisonDelta,
+                          above && { color: Colors.success },
+                          below && { color: Colors.warning },
+                          !above && !below && { color: Colors.textMuted },
+                        ]}
+                      >
+                        {delta > 0 ? '+' : ''}{delta} {above ? 'above' : below ? 'below' : 'around'} avg
+                      </Text>
+                      <Text style={styles.comparisonPercentile}>
+                        Top {top}%
+                      </Text>
                     </View>
                     <Text style={styles.domainRowMeta}>
                       {(stat.sessions === 0
@@ -710,8 +764,45 @@ const styles = StyleSheet.create({
   domainRowLabel: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.text },
   domainRowScore: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold },
   domainRowScoreMax: { fontSize: FontSize.xs, fontWeight: FontWeight.medium, color: Colors.textMuted },
-  domainRowTrack: { height: 6, backgroundColor: Colors.surfaceAlt, borderRadius: 3, overflow: 'hidden' },
+  domainRowTrack: { height: 6, backgroundColor: Colors.surfaceAlt, borderRadius: 3, overflow: 'visible' },
   domainRowFill: { height: 6, borderRadius: 3 },
+  // Vertical notch sitting above the bar at the community-average position.
+  // We deliberately use `overflow: 'visible'` on the track so this can poke
+  // a little above the fill line — it reads more like a marker than part of
+  // the bar itself.
+  communityAvgMarker: {
+    position: 'absolute',
+    top: -3,
+    width: 2,
+    height: 12,
+    marginLeft: -1,
+    backgroundColor: Colors.textSecondary,
+    borderRadius: 1,
+    opacity: 0.7,
+  },
+  comparisonRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 6,
+    gap: 6,
+  },
+  comparisonAvg: {
+    fontSize: FontSize.xs,
+    color: Colors.textMuted,
+    fontWeight: FontWeight.medium,
+  },
+  comparisonDelta: {
+    fontSize: FontSize.xs,
+    fontWeight: FontWeight.bold,
+    flex: 1,
+    textAlign: 'center',
+  },
+  comparisonPercentile: {
+    fontSize: FontSize.xs,
+    color: Colors.primary,
+    fontWeight: FontWeight.bold,
+  },
   domainRowMeta: { fontSize: FontSize.xs, color: Colors.textSecondary, marginTop: 5 },
 
   // Chart cards

@@ -13,7 +13,7 @@ import { useAuthStore } from '../store/authStore';
 import { useWorkoutStore, DAILY_WORKOUT_COUNT } from '../store/workoutStore';
 import { getPuzzleType } from '../utils/puzzleGenerator';
 import { useProgressStore, getLevelProgress, ACHIEVEMENTS, RARITY_COLORS } from '../store/progressStore';
-import { RootStackParamList } from '../types';
+import { ExerciseType, RootStackParamList } from '../types';
 import { AssignedExercise } from '../types/workout';
 import {
   Colors,
@@ -26,7 +26,7 @@ import {
 import Card from '../components/Card';
 import ProgressBar from '../components/ProgressBar';
 import { getTodayDateStr } from '../utils/workoutScheduler';
-import { getEngine, getEnginesForDomain } from '../utils/engines';
+import { getEngine, getEnginesForDomain, getAvailableEngines } from '../utils/engines';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
 import { pickClosestToUnlock, summarizeBlockers } from '../utils/closestToUnlock';
 import { levelToLegacyDifficulty } from '../utils/engines/levelSpec';
@@ -200,6 +200,9 @@ export default function HomeScreen() {
           }}
         />
       )}
+
+      {/* Daily Skill Marathon — cross-anchor challenge, once per day. */}
+      <MarathonCard navigation={navigation} />
 
       {/* Closest to unlocking the next level — cross-progression scan. */}
       {closest && (
@@ -451,6 +454,72 @@ function StatCard({
 const PUZZLE_NAMES: Record<string, string> = { 'number-cross': 'Number Grid', anagram: 'Anagram Challenge', logic: 'Logic Puzzle' };
 const PUZZLE_EMOJIS: Record<string, string> = { 'number-cross': '🔢', anagram: '🔤', logic: '🧩' };
 
+/**
+ * Daily Skill Marathon card — a once-per-day cross-anchor challenge. Rotates
+ * through all 5 anchors at each engine's current level. The player's "come
+ * back daily" hook: one big cross-domain workout that ties the whole app
+ * together and grows the streak.
+ */
+function MarathonCard({ navigation }: { navigation: Nav }) {
+  const { lastMarathonDate, exerciseLevels } = useProgressStore();
+  const today = getTodayDateStr();
+  const doneToday = lastMarathonDate === today;
+
+  // Build a per-engine level lookup so the game screen knows what level to
+  // launch each anchor at. When the player hasn't touched an anchor yet, we
+  // default to level 1 for that engine.
+  const marathonLevels = Object.fromEntries(
+    getAvailableEngines().map((e) => [
+      e.meta.type,
+      exerciseLevels[e.meta.type]?.currentLevel ?? 1,
+    ]),
+  ) as Partial<Record<ExerciseType, number>>;
+
+  const handleStart = () => {
+    if (doneToday) return;
+    const anchors = getAvailableEngines();
+    if (anchors.length === 0) return;
+    // First anchor is the nominal exerciseType (analytics + engine pool
+    // ordering). The game screen expands to all anchors when marathon=true.
+    const first = anchors[0];
+    navigation.navigate('ExerciseGame', {
+      exerciseType: first.meta.type,
+      difficulty: 'medium',
+      marathon: true,
+      marathonLevels,
+      source: 'marathon',
+    });
+  };
+
+  if (doneToday) {
+    return (
+      <View style={styles.marathonCardDone}>
+        <Text style={styles.marathonEmoji}>🏁</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.marathonEyebrow}>DAILY MARATHON</Text>
+          <Text style={styles.marathonDoneText}>
+            Completed today — come back tomorrow for a fresh climb 🔥
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <TouchableOpacity style={styles.marathonCard} onPress={handleStart} activeOpacity={0.9}>
+      <Text style={styles.marathonEmoji}>🏁</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.marathonEyebrow}>DAILY MARATHON</Text>
+        <Text style={styles.marathonTitle}>All 5 anchors · your current level</Text>
+        <Text style={styles.marathonSub}>
+          One round each of Math, Memory, Attention, Reasoning, Language.
+        </Text>
+      </View>
+      <Text style={styles.marathonChevron}>▶</Text>
+    </TouchableOpacity>
+  );
+}
+
 function PuzzleCard({ solved, onOpen }: { solved: boolean; onOpen: () => void }) {
   const todayType = getPuzzleType(getTodayDateStr());
   if (solved) {
@@ -515,6 +584,57 @@ const styles = StyleSheet.create({
   benchmarkTitle: { fontSize: FontSize.md, fontWeight: FontWeight.extrabold, color: Colors.primary },
   benchmarkBody: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 2 },
   benchmarkChevron: { fontSize: 28, color: Colors.primary, fontWeight: FontWeight.bold },
+  marathonCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    backgroundColor: '#FFF4E0',
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+    borderWidth: 1.5,
+    borderColor: `${Colors.warning}60`,
+  },
+  marathonCardDone: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    backgroundColor: Colors.surfaceAlt,
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  marathonEmoji: { fontSize: 28 },
+  marathonEyebrow: {
+    fontSize: 10,
+    fontWeight: FontWeight.bold,
+    color: Colors.warning,
+    letterSpacing: 0.6,
+    marginBottom: 2,
+  },
+  marathonTitle: {
+    fontSize: FontSize.md,
+    fontWeight: FontWeight.bold,
+    color: Colors.text,
+  },
+  marathonSub: {
+    fontSize: FontSize.xs,
+    color: Colors.textSecondary,
+    marginTop: 2,
+  },
+  marathonDoneText: {
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+    fontWeight: FontWeight.medium,
+    marginTop: 2,
+  },
+  marathonChevron: {
+    fontSize: 20,
+    color: Colors.warning,
+    fontWeight: FontWeight.bold,
+  },
   closestCard: {
     flexDirection: 'row',
     alignItems: 'center',
