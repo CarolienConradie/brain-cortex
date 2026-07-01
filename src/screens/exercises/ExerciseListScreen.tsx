@@ -219,6 +219,13 @@ function LevelLadder({
         const isUnlocked = spec.level <= highestUnlocked;
         const isCurrent = spec.level === currentLevel;
         const isProcedural = spec.level > progression.levels.length;
+        // Rare-tier detection: procedural labels past cycle 1 carry a `✨N`
+        // marker (see `proceduralLabel` in levelSpec.ts). Cycle ≥ 2 gets a
+        // distinct purple accent + sparkle border so the endless ladder
+        // feels rewarding rather than same-y past the first climb.
+        const cycleMatch = spec.label.match(/✨(\d+)/);
+        const rareCycle = cycleMatch ? parseInt(cycleMatch[1], 10) : 1;
+        const isRare = isProcedural && rareCycle >= 2;
         return (
           <TouchableOpacity
             key={spec.level}
@@ -226,19 +233,27 @@ function LevelLadder({
               styles.levelRow,
               isCurrent && styles.levelRowCurrent,
               !isUnlocked && styles.levelRowLocked,
+              isRare && styles.levelRowRare,
             ]}
             disabled={!isUnlocked}
             onPress={() => onStartLevel(progression.exerciseType, spec.level, progression)}
             activeOpacity={0.75}
           >
-            <View style={styles.levelNumberBadge}>
-              <Text style={styles.levelNumberText}>{spec.level}</Text>
+            <View style={[styles.levelNumberBadge, isRare && styles.levelNumberBadgeRare]}>
+              <Text style={[styles.levelNumberText, isRare && styles.levelNumberTextRare]}>{spec.level}</Text>
             </View>
             <View style={styles.levelMeta}>
-              <Text style={[styles.levelLabel, !isUnlocked && styles.levelLabelLocked]}>
+              <Text
+                style={[
+                  styles.levelLabel,
+                  !isUnlocked && styles.levelLabelLocked,
+                  isRare && styles.levelLabelRare,
+                ]}
+              >
+                {isRare ? '✦ ' : ''}
                 {spec.label}
                 {spec.isBoss ? ' 👑' : ''}
-                {isProcedural && !spec.isBoss ? ' ∞' : ''}
+                {isProcedural && !spec.isBoss && !isRare ? ' ∞' : ''}
               </Text>
               {(() => {
                 // Stars + personal best. Only shown for levels the player has
@@ -435,6 +450,24 @@ const styles = StyleSheet.create({
   levelNumberText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.text },
   levelMeta: { flex: 1, gap: 2 },
   levelLabel: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.text },
+  // Rare-tier styling: procedural levels past the first climb (cycle 2+).
+  // Purple accent picks up the "reasoning" domain hue by design — feels
+  // premium without stepping on any anchor's brand.
+  levelRowRare: {
+    backgroundColor: '#F5EEFF',
+    borderColor: '#B27CFF',
+    borderWidth: 1.5,
+  },
+  levelNumberBadgeRare: {
+    backgroundColor: '#7C3AED',
+  },
+  levelNumberTextRare: {
+    color: Colors.white,
+  },
+  levelLabelRare: {
+    color: '#5B21B6',
+    fontStyle: 'italic',
+  },
   levelLabelLocked: { color: Colors.textMuted },
   starsAndBestRow: {
     flexDirection: 'row',
