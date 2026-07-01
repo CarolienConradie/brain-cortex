@@ -63,8 +63,19 @@ export function isExerciseAvailable(type: ExerciseType): boolean {
   return Boolean(ENGINES[type]);
 }
 
-/** All currently-registered engines (for catalog / scheduler use). */
+/**
+ * All registered, *non-hidden* engines. Used by Train and the workout
+ * scheduler. Hidden engines (e.g. Quick Add, retired by Mental Math) remain
+ * resolvable via `getEngine(type)` so historical session data renders, but
+ * never show up in catalogs.
+ */
 export function getAvailableEngines(): ExerciseEngine[] {
+  return (Object.values(ENGINES).filter(Boolean) as ExerciseEngine[])
+    .filter((e) => !e.meta.hidden);
+}
+
+/** Includes hidden engines — for analytics and admin / debug screens. */
+export function getAllEngines(): ExerciseEngine[] {
   return Object.values(ENGINES).filter(Boolean) as ExerciseEngine[];
 }
 

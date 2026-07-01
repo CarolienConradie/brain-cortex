@@ -32,6 +32,8 @@ export const additionEngine: ExerciseEngine = {
     domain: 'speed',
     category: 'arithmetic',
     interaction: 'numeric-input',
+    // Superseded by Mental Math (which covers +, −, ×, ÷ and multi-step).
+    hidden: true,
   },
   generate: (d, count) => Array.from({ length: count }, () => makeAddition(d)),
   generateOne: (d) => makeAddition(d),

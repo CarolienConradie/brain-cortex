@@ -222,6 +222,9 @@ export const languageEngine: ExerciseEngine = {
     domain: 'language',
     category: 'learning',
     interaction: 'multiple-choice',
+    // Retired in favour of Analogies as the single language anchor (verbal
+    // reasoning subsumes the synonym-matching this game tested).
+    hidden: true,
   },
 
   generate(difficulty, count) {

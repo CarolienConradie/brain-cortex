@@ -30,8 +30,12 @@ type Format = 'solve' | 'missingOp' | 'compare' | 'word';
 interface MathVector {
   /** Which arithmetic operations may appear. */
   ops: Op[];
-  /** How many operators in a "solve" expression (1 = single, 2 = compound). */
-  opCount: 1 | 2;
+  /**
+   * How many operators in a "solve" expression. 1 = single op, 2 = compound
+   * (PEMDAS matters), 3 = three-step chain. Higher numbers are the engine's
+   * primary "more depth" lever for top-tier levels.
+   */
+  opCount: 1 | 2 | 3;
   /** "Small" operand range (multipliers, divisors). */
   smallMin: number;
   smallMax: number;
@@ -143,32 +147,72 @@ function applyOp(x: number, op: Op, y: number): number | null {
   }
 }
 
-function evalTwoOp(a: number, op1: Op, b: number, op2: Op, c: number): number | null {
-  const high = (op: Op) => op === '×' || op === '÷';
-  if (high(op2) && !high(op1)) {
-    const rhs = applyOp(b, op2, c);
-    if (rhs === null) return null;
-    return applyOp(a, op1, rhs);
-  }
-  const left = applyOp(a, op1, b);
-  if (left === null) return null;
-  return applyOp(left, op2, c);
+function twoOp(v: MathVector): { display: string; answer: number } {
+  return chainedOps(v, 2);
 }
 
-function twoOp(v: MathVector): { display: string; answer: number } {
-  for (let i = 0; i < 30; i++) {
-    const op1 = pick(v.ops);
-    const op2 = pick(v.ops);
-    const a = op1 === '×' || op1 === '÷' ? ri(v.smallMin, v.smallMax) : ri(v.largeMin, v.largeMax);
-    const b = op1 === '÷' || op2 === '×' ? ri(v.smallMin, v.smallMax) : ri(v.smallMin, v.largeMax);
-    const c = op2 === '×' || op2 === '÷' ? ri(v.smallMin, v.smallMax) : ri(v.smallMin, v.largeMax);
-    const answer = evalTwoOp(a, op1, b, op2, c);
+/**
+ * Evaluate an `a op1 b op2 c op3 d …` expression with real PEMDAS precedence
+ * (× and ÷ bind tighter than + and −). Returns null when any division would
+ * produce a non-integer intermediate.
+ */
+function evalChain(operands: number[], ops: Op[]): number | null {
+  // Pass 1: resolve all × / ÷ left-to-right by collapsing adjacent pairs.
+  const nums = [...operands];
+  const opsLeft = [...ops];
+  let i = 0;
+  while (i < opsLeft.length) {
+    const op = opsLeft[i];
+    if (op === '×' || op === '÷') {
+      const res = applyOp(nums[i], op, nums[i + 1]);
+      if (res === null) return null;
+      nums.splice(i, 2, res);
+      opsLeft.splice(i, 1);
+    } else {
+      i++;
+    }
+  }
+  // Pass 2: resolve remaining + / − left-to-right.
+  let acc = nums[0];
+  for (let j = 0; j < opsLeft.length; j++) {
+    const res = applyOp(acc, opsLeft[j], nums[j + 1]);
+    if (res === null) return null;
+    acc = res;
+  }
+  return acc;
+}
+
+/**
+ * Generic chained-operator builder. Handles 2-op and 3-op expressions with
+ * the same rejection rules: integer-only, no negatives unless allowed, final
+ * answer in a sane mental-math range. Falls back to single-op if 40 attempts
+ * fail to find a clean combination (rare).
+ */
+function chainedOps(v: MathVector, opCount: number): { display: string; answer: number } {
+  const upperLimit = opCount >= 3 ? 400 : 200;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const ops: Op[] = Array.from({ length: opCount }, () => pick(v.ops));
+    const operands: number[] = [];
+    // Operand sizing: an operand to the *left* of a × or ÷ is constrained
+    // to the small range, otherwise it pulls from the large range. Helps
+    // keep intermediate values inside something a player can actually do
+    // in their head.
+    for (let i = 0; i <= opCount; i++) {
+      const usedAsSmall =
+        (i < opCount && (ops[i] === '×' || ops[i] === '÷')) ||
+        (i > 0 && (ops[i - 1] === '×' || ops[i - 1] === '÷'));
+      operands.push(usedAsSmall ? ri(v.smallMin, v.smallMax) : ri(v.largeMin, v.largeMax));
+    }
+    const answer = evalChain(operands, ops);
     if (answer === null) continue;
     if (!Number.isInteger(answer)) continue;
     if (!v.allowNegative && answer < 0) continue;
-    if (answer < -50 || answer > 200) continue;
-    return { display: `${a} ${op1} ${b} ${op2} ${c}`, answer };
+    if (answer < -50 || answer > upperLimit) continue;
+    const display = operands.reduce((s, n, idx) =>
+      idx === 0 ? `${n}` : `${s} ${ops[idx - 1]} ${n}`, '');
+    return { display, answer };
   }
+  // Fallback — single op never fails.
   const { display, answer } = singleOp(v);
   return { display, answer };
 }
@@ -176,7 +220,7 @@ function twoOp(v: MathVector): { display: string; answer: number } {
 // ─── Format builders — each returns an ExerciseQuestion ──────────────────────
 
 function buildSolve(v: MathVector): ExerciseQuestion {
-  const r = v.opCount === 2 ? twoOp(v) : singleOp(v);
+  const r = v.opCount >= 2 ? chainedOps(v, v.opCount) : singleOp(v);
   return {
     id: `math_solve_${Date.now()}_${Math.floor(Math.random() * 1e5)}`,
     displayText: r.display,
@@ -285,9 +329,10 @@ function buildWord(v: MathVector): ExerciseQuestion {
 
 function makeMathQuestion(d: Difficulty, vector?: DifficultyVector): ExerciseQuestion {
   const v = resolveVector(d, vector);
-  // For 2-op levels, force `solve` — missingOp/compare don't apply cleanly to
-  // chained expressions. The other formats still appear at lower levels.
-  const allowed: Format[] = v.opCount === 2 ? ['solve'] : v.formats;
+  // For 2-op and 3-op levels, force `solve` — missingOp/compare don't apply
+  // cleanly to chained expressions. The other formats still appear at lower
+  // levels.
+  const allowed: Format[] = v.opCount >= 2 ? ['solve'] : v.formats;
   const format = pickFormat(allowed, v.formatWeights);
   switch (format) {
     case 'missingOp': return buildMissingOp(v);

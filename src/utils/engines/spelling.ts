@@ -243,6 +243,8 @@ export const spellingEngine: ExerciseEngine = {
     domain: 'language',
     category: 'learning',
     interaction: 'multiple-choice',
+    // Retired in favour of Analogies as the single language anchor.
+    hidden: true,
   },
   generate: (d, count, vector) => Array.from({ length: count }, () => makeSpelling(d, vector)),
   generateOne: (d, vector) => makeSpelling(d, vector),

@@ -223,8 +223,14 @@ export function deriveHighestUnlocked(
   history: MasterySessionLike[],
 ): number {
   let level = 1;
-  // Walk forward as long as each level's criteria are satisfied.
-  while (level < progression.levels.length) {
+  // With procedural extension in play the ladder is effectively infinite, so
+  // cap the walk at a sane ceiling. In practice a player would never hit
+  // this — but the guard is here in case someone imports a monster session
+  // history and every level's criteria fire at once.
+  const ceiling = progression.extension
+    ? progression.levels.length + 200
+    : progression.levels.length;
+  while (level < ceiling) {
     const r = assessUnlock(progression, level, history);
     if (!r.ready) break;
     level++;

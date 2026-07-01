@@ -16,6 +16,16 @@ import { LevelProgression } from '../levelSpec';
  */
 export const mentalMathProgression: LevelProgression = {
   exerciseType: 'mental-math',
+  // Endless-mode extension past L12. Each procedural tier shaves 150ms off
+  // par time (floored at 2500ms — beyond that, 3-op math is genuinely
+  // superhuman), keeps `allowNegative: true` on, and marks every 6th tier a
+  // boss.
+  extension: {
+    parTimeStepMs: 150,
+    minParTimeMs: 2_500,
+    bossEveryTiers: 6,
+    customOverrides: { allowNegative: true },
+  },
   levels: [
     {
       level: 1,
@@ -146,6 +156,133 @@ export const mentalMathProgression: LevelProgression = {
           largeMin: 5,
           largeMax: 25,
           allowNegative: false,
+          formats: ['solve'],
+        },
+      },
+      // Boss rounds gate the *next tier*, not the end of the ladder. Once you
+      // pass the boss you unlock a fresh climb with chained 3-op work.
+      unlock: { bossWinsRequired: 1 },
+    },
+    {
+      level: 7,
+      label: 'Adept',
+      mechanics: ['timePressure'],
+      vector: {
+        parTimeMs: 5_500,
+        custom: {
+          legacyDifficulty: 'hard',
+          ops: ['+', '-', '×', '÷'],
+          opCount: 2,
+          smallMin: 2,
+          smallMax: 11,
+          largeMin: 4,
+          largeMax: 25,
+          allowNegative: false,
+          formats: ['solve'],
+        },
+      },
+      unlock: { minSessions: 3, minAccuracy: 0.85 },
+    },
+    {
+      level: 8,
+      label: 'Sage',
+      mechanics: ['extraRules', 'mixedSkills'],
+      vector: {
+        parTimeMs: 8_000,
+        custom: {
+          legacyDifficulty: 'hard',
+          ops: ['+', '-', '×', '÷'],
+          // First taste of three-operator chains — generous par to let the
+          // player learn to scan the whole expression for × / ÷ first.
+          opCount: 3,
+          smallMin: 2,
+          smallMax: 8,
+          largeMin: 3,
+          largeMax: 15,
+          allowNegative: false,
+          formats: ['solve'],
+        },
+      },
+      unlock: { minSessions: 3, minAccuracy: 0.85, minStreak: 2 },
+    },
+    {
+      level: 9,
+      label: 'Virtuoso',
+      mechanics: ['timePressure'],
+      vector: {
+        parTimeMs: 7_000,
+        custom: {
+          legacyDifficulty: 'hard',
+          ops: ['+', '-', '×', '÷'],
+          opCount: 3,
+          smallMin: 2,
+          smallMax: 9,
+          largeMin: 4,
+          largeMax: 18,
+          allowNegative: false,
+          formats: ['solve'],
+        },
+      },
+      unlock: { minSessions: 4, minAccuracy: 0.85, minStreak: 2 },
+    },
+    {
+      level: 10,
+      label: 'Prodigy',
+      mechanics: ['timePressure', 'extraRules'],
+      vector: {
+        parTimeMs: 6_000,
+        custom: {
+          legacyDifficulty: 'hard',
+          ops: ['+', '-', '×', '÷'],
+          opCount: 3,
+          smallMin: 2,
+          smallMax: 10,
+          largeMin: 5,
+          largeMax: 22,
+          // Negatives become legal — subtraction can dip below zero. Adds a
+          // wrinkle: the answer might be negative.
+          allowNegative: true,
+          formats: ['solve'],
+        },
+      },
+      unlock: { minSessions: 4, minAccuracy: 0.88, minStreak: 3 },
+    },
+    {
+      level: 11,
+      label: 'Mythic',
+      mechanics: ['timePressure'],
+      vector: {
+        parTimeMs: 5_000,
+        custom: {
+          legacyDifficulty: 'hard',
+          ops: ['+', '-', '×', '÷'],
+          opCount: 3,
+          smallMin: 2,
+          smallMax: 12,
+          largeMin: 5,
+          largeMax: 25,
+          allowNegative: true,
+          formats: ['solve'],
+        },
+      },
+      unlock: { minSessions: 4, minAccuracy: 0.9, minStreak: 3 },
+    },
+    {
+      level: 12,
+      label: 'Boss: Final Trial',
+      mechanics: ['mixedSkills', 'timePressure', 'boss'],
+      isBoss: true,
+      vector: {
+        parTimeMs: 4_000,
+        custom: {
+          legacyDifficulty: 'hard',
+          ops: ['+', '-', '×', '÷'],
+          opCount: 3,
+          smallMin: 2,
+          smallMax: 12,
+          largeMin: 6,
+          largeMax: 28,
+          allowNegative: true,
           formats: ['solve'],
         },
       },

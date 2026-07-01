@@ -19,6 +19,17 @@ import { LevelProgression } from '../levelSpec';
  */
 export const memoryProgression: LevelProgression = {
   exerciseType: 'memory-sequence',
+  // Endless-mode extension past L12. Tighten par time and grow the sequence
+  // by 1 item every 3 tiers, capped at 12 (the pool size). Study time also
+  // shortens a little to keep the pressure real.
+  extension: {
+    parTimeStepMs: 300,
+    minParTimeMs: 18_000,
+    itemCountStep: 0,           // step handled below via customOverrides
+    bossEveryTiers: 6,
+    // Every 3rd tier bump the item count via the engine's `custom.length`
+    // reader — the memory engine already respects itemCount → sequence length.
+  },
   levels: [
     {
       level: 1,
@@ -114,10 +125,77 @@ export const memoryProgression: LevelProgression = {
         distractorCount: 5,
         studyMs: 2_000,
         parTimeMs: 22_000,
-        // Backward + abstract + minimal study — every mechanic at once.
         custom: { recall: 'backward', pool: 'shapes' },
       },
-      // Top level — no further unlock criteria.
+      // Boss gates the next tier (digit memory and longer chains).
+      unlock: { bossWinsRequired: 1 },
+    },
+    {
+      level: 8,
+      label: 'Mystic',
+      mechanics: ['abstraction', 'memoryLoad'],
+      vector: {
+        itemCount: 7,
+        distractorCount: 3,
+        studyMs: 3_000,
+        parTimeMs: 22_000,
+        // Digits — most abstract pool (no visual hook, just rote symbols).
+        custom: { recall: 'forward', pool: 'digits' },
+      },
+      unlock: { minSessions: 3, minAccuracy: 0.85 },
+    },
+    {
+      level: 9,
+      label: 'Oracle',
+      mechanics: ['abstraction', 'extraRules'],
+      vector: {
+        itemCount: 8,
+        distractorCount: 4,
+        studyMs: 3_000,
+        parTimeMs: 24_000,
+        // Backward digit recall — true working-memory test.
+        custom: { recall: 'backward', pool: 'digits' },
+      },
+      unlock: { minSessions: 3, minAccuracy: 0.85, minStreak: 2 },
+    },
+    {
+      level: 10,
+      label: 'Mastermind',
+      mechanics: ['abstraction', 'memoryLoad', 'timePressure'],
+      vector: {
+        itemCount: 8,
+        distractorCount: 5,
+        studyMs: 2_500,
+        parTimeMs: 24_000,
+        custom: { recall: 'backward', pool: 'shapes' },
+      },
+      unlock: { minSessions: 4, minAccuracy: 0.88, minStreak: 3 },
+    },
+    {
+      level: 11,
+      label: 'Champion',
+      mechanics: ['abstraction', 'memoryLoad', 'extraRules'],
+      vector: {
+        itemCount: 9,
+        distractorCount: 5,
+        studyMs: 2_500,
+        parTimeMs: 26_000,
+        custom: { recall: 'backward', pool: 'shapes' },
+      },
+      unlock: { minSessions: 4, minAccuracy: 0.9, minStreak: 3 },
+    },
+    {
+      level: 12,
+      label: 'Boss: Memory Marathon',
+      mechanics: ['distractors', 'extraRules', 'abstraction', 'boss', 'memoryLoad'],
+      isBoss: true,
+      vector: {
+        itemCount: 10,
+        distractorCount: 6,
+        studyMs: 2_200,
+        parTimeMs: 28_000,
+        custom: { recall: 'backward', pool: 'shapes' },
+      },
       unlock: {},
     },
   ],

@@ -187,6 +187,8 @@ export const sentenceFixEngine: ExerciseEngine = {
     domain: 'language',
     category: 'learning',
     interaction: 'multiple-choice',
+    // Retired in favour of Analogies as the single language anchor.
+    hidden: true,
   },
   generate: (d, count) => Array.from({ length: count }, () => makeSentenceFixQuestion(d)),
   generateOne: (d) => makeSentenceFixQuestion(d),

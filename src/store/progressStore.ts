@@ -55,6 +55,50 @@ export interface PendingExerciseUnlock {
   toLevel: number;
 }
 
+/**
+ * Per-(exercise, level) best-ever record. Powers the Candy-Crush-style stars
+ * shown on the Train ladder and gives the player a permanent "beat your best"
+ * loop on every level, even the ones they already unlocked.
+ *
+ * Star rules:
+ *   ★     : the level was cleared at least once (any accuracy > 0)
+ *   ★★    : best accuracy on this level is ≥ 0.80
+ *   ★★★  : best accuracy on this level is ≥ 0.95
+ */
+export interface LevelBest {
+  bestScore: number;
+  bestAccuracy: number;
+  bestAvgResponseTimeMs: number;
+  stars: 0 | 1 | 2 | 3;
+  plays: number;
+  lastPlayedAt: string; // ISO
+}
+
+/** Compute the star tier for a given best-accuracy value. */
+export function starsForAccuracy(bestAccuracy: number): 0 | 1 | 2 | 3 {
+  if (bestAccuracy >= 0.95) return 3;
+  if (bestAccuracy >= 0.8) return 2;
+  if (bestAccuracy > 0) return 1;
+  return 0;
+}
+
+/** Merge one session's outcome into a level's best-ever record. */
+export function mergeLevelBest(prev: LevelBest | undefined, result: SessionResult): LevelBest {
+  const bestScore = Math.max(prev?.bestScore ?? 0, result.totalScore);
+  const bestAccuracy = Math.max(prev?.bestAccuracy ?? 0, result.accuracy);
+  const bestAvg = prev?.bestAvgResponseTimeMs
+    ? Math.min(prev.bestAvgResponseTimeMs, result.avgResponseTimeMs)
+    : result.avgResponseTimeMs;
+  return {
+    bestScore,
+    bestAccuracy,
+    bestAvgResponseTimeMs: bestAvg,
+    stars: starsForAccuracy(bestAccuracy),
+    plays: (prev?.plays ?? 0) + 1,
+    lastPlayedAt: result.completedAt,
+  };
+}
+
 // ─── Per-domain cognitive stats ──────────────────────────────────────────────
 
 export interface DomainStat {
@@ -138,11 +182,19 @@ export interface ProgressSnapshot {
   domains: Record<CognitiveDomain, DomainStat>;
   /** Per-exercise-type level state; only populated for types with a progression. */
   exerciseLevels: Partial<Record<ExerciseType, ExerciseLevelState>>;
+  /**
+   * Per-(exercise, level) best-ever record. Keyed by exercise type, then by
+   * level number (as a numeric key — stored as string in JSON). Enables the
+   * "beat your best" loop and the Candy-Crush-style ⭐ ⭐⭐ ⭐⭐⭐ shown on
+   * each level of the Train ladder.
+   */
+  bestPerLevel: Partial<Record<ExerciseType, Record<number, LevelBest>>>;
   unlockedAchievements: UnlockedAchievement[];
   baselineCompleted: boolean;
   baselineScores: Partial<Record<CognitiveDomain, number>>;  // starting-point snapshot
   puzzleSolvedDate: string | null;  // YYYY-MM-DD the daily puzzle was solved
   lastBenchmarkDate: string | null; // YYYY-MM-DD of the last weekly check-in
+  lastMarathonDate: string | null;  // YYYY-MM-DD of the last Daily Marathon completed
   researchConsent: boolean;     // opted in to contribute anonymised session data
   updatedAt: number;            // ms epoch of last change — used to resolve sync conflicts
 }
@@ -166,6 +218,13 @@ interface ProgressState {
   sessionHistory: SessionRecord[];
   domains: Record<CognitiveDomain, DomainStat>;
   exerciseLevels: Partial<Record<ExerciseType, ExerciseLevelState>>;
+  /**
+   * Per-(exercise, level) best-ever record. Keyed by exercise type, then by
+   * level number (as a numeric key — stored as string in JSON). Enables the
+   * "beat your best" loop and the Candy-Crush-style ⭐ ⭐⭐ ⭐⭐⭐ shown on
+   * each level of the Train ladder.
+   */
+  bestPerLevel: Partial<Record<ExerciseType, Record<number, LevelBest>>>;
   baselineCompleted: boolean;
   baselineScores: Partial<Record<CognitiveDomain, number>>;
   puzzleSolvedDate: string | null;
@@ -187,6 +246,8 @@ interface ProgressState {
   solveDailyPuzzle: (amount: number) => void;
   setResearchConsent: (value: boolean) => void;
   markBenchmarkDone: () => void;
+  /** Stamp today as the day the Daily Marathon was completed. */
+  markMarathonDone: () => void;
   /** Set the active level for an exercise type. No-ops above highestUnlocked. */
   setExerciseLevel: (type: ExerciseType, level: number) => void;
   /** Reset all progress to a clean slate (e.g. on sign-out). */
@@ -211,10 +272,12 @@ function freshProgressState() {
     sessionHistory: [] as SessionRecord[],
     domains: initDomains(),
     exerciseLevels: {} as Partial<Record<ExerciseType, ExerciseLevelState>>,
+    bestPerLevel: {} as Partial<Record<ExerciseType, Record<number, LevelBest>>>,
     baselineCompleted: false,
     baselineScores: {} as Partial<Record<CognitiveDomain, number>>,
     puzzleSolvedDate: null as string | null,
     lastBenchmarkDate: null as string | null,
+    lastMarathonDate: null as string | null,
     researchConsent: false,
     updatedAt: 0,
     pendingLevelUps: 0,
@@ -241,11 +304,13 @@ export function getProgressSnapshot(s: ProgressState): ProgressSnapshot {
     sessionHistory: s.sessionHistory,
     domains: s.domains,
     exerciseLevels: s.exerciseLevels,
+    bestPerLevel: s.bestPerLevel,
     unlockedAchievements: s.unlockedAchievements,
     baselineCompleted: s.baselineCompleted,
     baselineScores: s.baselineScores,
     puzzleSolvedDate: s.puzzleSolvedDate,
     lastBenchmarkDate: s.lastBenchmarkDate,
+    lastMarathonDate: s.lastMarathonDate,
     researchConsent: s.researchConsent,
     updatedAt: s.updatedAt,
   };
@@ -383,6 +448,24 @@ export const useProgressStore = create<ProgressState>()(
           };
         }
 
+        // ── Per-level best (Candy-Crush-style star system) ─────────────────────
+        // Every session updates the per-(exercise, level) best record so the
+        // Train ladder can render stars and personal bests. Skipped only for
+        // legacy sessions with no explicit `level` field.
+        let newBestPerLevel = state.bestPerLevel;
+        if (result.level != null) {
+          const typeBucket = state.bestPerLevel[result.exerciseType] ?? {};
+          const prevBest = typeBucket[result.level];
+          const merged = mergeLevelBest(prevBest, result);
+          newBestPerLevel = {
+            ...state.bestPerLevel,
+            [result.exerciseType]: {
+              ...typeBucket,
+              [result.level]: merged,
+            },
+          };
+        }
+
         // ── Achievements ───────────────────────────────────────────────────────
         const unlockedIds = new Set(state.unlockedAchievements.map((a) => a.id));
         const newlyUnlocked: AchievementId[] = [];
@@ -422,6 +505,7 @@ export const useProgressStore = create<ProgressState>()(
           sessionHistory: newHistory,
           domains: newDomains,
           exerciseLevels: newExerciseLevels,
+          bestPerLevel: newBestPerLevel,
           updatedAt: Date.now(),
           unlockedAchievements: [
             ...state.unlockedAchievements,
@@ -473,11 +557,13 @@ export const useProgressStore = create<ProgressState>()(
         // Merge over a full domain set so every domain key always exists.
         domains: { ...initDomains(), ...(snapshot.domains ?? {}) },
         exerciseLevels: snapshot.exerciseLevels ?? {},
+        bestPerLevel: snapshot.bestPerLevel ?? {},
         unlockedAchievements: snapshot.unlockedAchievements ?? [],
         baselineCompleted: snapshot.baselineCompleted ?? false,
         baselineScores: snapshot.baselineScores ?? {},
         puzzleSolvedDate: snapshot.puzzleSolvedDate ?? null,
         lastBenchmarkDate: snapshot.lastBenchmarkDate ?? null,
+        lastMarathonDate: snapshot.lastMarathonDate ?? null,
         researchConsent: snapshot.researchConsent ?? false,
         updatedAt: snapshot.updatedAt ?? Date.now(),
       }),
@@ -485,6 +571,8 @@ export const useProgressStore = create<ProgressState>()(
       setResearchConsent: (value) => set({ researchConsent: value, updatedAt: Date.now() }),
 
       markBenchmarkDone: () => set({ lastBenchmarkDate: todayStr(), updatedAt: Date.now() }),
+
+      markMarathonDone: () => set({ lastMarathonDate: todayStr(), updatedAt: Date.now() }),
 
       setExerciseLevel: (type, level) => set((state) => {
         const prev = state.exerciseLevels[type] ?? { highestUnlocked: 1, currentLevel: 1 };

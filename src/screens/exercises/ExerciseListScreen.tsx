@@ -14,10 +14,10 @@ import { Colors, FontSize, FontWeight, Spacing, Radius } from '../../constants/t
 import Card from '../../components/Card';
 import ProgressBar from '../../components/ProgressBar';
 import { assessUnlock, MasterySessionLike } from '../../utils/masteryEngine';
-import { useProgressStore, SessionRecord, ExerciseLevelState } from '../../store/progressStore';
+import { useProgressStore, SessionRecord, ExerciseLevelState, LevelBest } from '../../store/progressStore';
 import { getAvailableEngines, ExerciseEngine } from '../../utils/engines';
 import { getProgression } from '../../utils/engines/progressions';
-import { LevelProgression, humanizeMechanic, levelToLegacyDifficulty } from '../../utils/engines/levelSpec';
+import { LevelProgression, humanizeMechanic, levelToLegacyDifficulty, getLevel } from '../../utils/engines/levelSpec';
 import { DOMAIN_META, DOMAIN_ORDER } from '../../constants/domains';
 import { CognitiveDomain } from '../../types';
 
@@ -26,7 +26,7 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 export default function ExerciseListScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
-  const { sessionHistory, exerciseLevels, setExerciseLevel } = useProgressStore();
+  const { sessionHistory, exerciseLevels, bestPerLevel, setExerciseLevel } = useProgressStore();
 
   const engines = getAvailableEngines();
   const coveredDomains = new Set(engines.map((e) => e.meta.domain));
@@ -70,6 +70,7 @@ export default function ExerciseListScreen() {
           sessionHistory={sessionHistory}
           progression={getProgression(engine.meta.type)}
           levelState={exerciseLevels[engine.meta.type]}
+          bestByLevel={bestPerLevel[engine.meta.type] ?? {}}
           onStartLevel={handleStartLevel}
         />
       ))}
@@ -103,12 +104,14 @@ function EngineCard({
   sessionHistory,
   progression,
   levelState,
+  bestByLevel,
   onStartLevel,
 }: {
   engine: ExerciseEngine;
   sessionHistory: SessionRecord[];
   progression: LevelProgression | undefined;
   levelState: ExerciseLevelState | undefined;
+  bestByLevel: Record<number, LevelBest>;
   onStartLevel: (
     exerciseType: ExerciseType,
     level: number,
@@ -141,6 +144,7 @@ function EngineCard({
           progression={progression}
           levelState={levelState}
           sessionHistory={sessionHistory}
+          bestByLevel={bestByLevel}
           onStartLevel={onStartLevel}
         />
       )}
@@ -153,11 +157,13 @@ function LevelLadder({
   progression,
   levelState,
   sessionHistory,
+  bestByLevel,
   onStartLevel,
 }: {
   progression: LevelProgression;
   levelState: ExerciseLevelState | undefined;
   sessionHistory: SessionRecord[];
+  bestByLevel: Record<number, LevelBest>;
   onStartLevel: (
     exerciseType: ExerciseType,
     level: number,
@@ -188,9 +194,31 @@ function LevelLadder({
     <View style={styles.ladderWrap}>
       <Text style={styles.ladderTitle}>Levels</Text>
 
-      {progression.levels.map((spec) => {
+      {(() => {
+        // Extend the visible ladder with a handful of procedural levels past
+        // the hand-authored ceiling — Candy Crush-style. Show up to
+        // `PROCEDURAL_PEEK` levels past the player's highest unlocked, so
+        // they always see three tiers of "next" ahead of them without an
+        // infinite scroll.
+        const PROCEDURAL_PEEK = 3;
+        const visibleMax = progression.extension
+          ? Math.min(
+              progression.levels.length + Math.max(3, highestUnlocked - progression.levels.length + PROCEDURAL_PEEK),
+              progression.levels.length + 50, // hard safety cap
+            )
+          : progression.levels.length;
+        const visibleLevels = [];
+        for (let n = 1; n <= visibleMax; n++) {
+          const spec = n <= progression.levels.length
+            ? progression.levels[n - 1]
+            : getLevel(progression, n);
+          if (spec) visibleLevels.push(spec);
+        }
+        return visibleLevels;
+      })().map((spec) => {
         const isUnlocked = spec.level <= highestUnlocked;
         const isCurrent = spec.level === currentLevel;
+        const isProcedural = spec.level > progression.levels.length;
         return (
           <TouchableOpacity
             key={spec.level}
@@ -210,7 +238,28 @@ function LevelLadder({
               <Text style={[styles.levelLabel, !isUnlocked && styles.levelLabelLocked]}>
                 {spec.label}
                 {spec.isBoss ? ' 👑' : ''}
+                {isProcedural && !spec.isBoss ? ' ∞' : ''}
               </Text>
+              {(() => {
+                // Stars + personal best. Only shown for levels the player has
+                // actually cleared — never surfaces empty rows for unattempted
+                // tiers. Locked levels never get stars either (impossible).
+                const best = bestByLevel[spec.level];
+                if (!best || best.stars === 0) return null;
+                const starFill = '★'.repeat(best.stars);
+                const starEmpty = '☆'.repeat(3 - best.stars);
+                return (
+                  <View style={styles.starsAndBestRow}>
+                    <Text style={styles.starsText}>
+                      <Text style={styles.starsFilled}>{starFill}</Text>
+                      <Text style={styles.starsEmpty}>{starEmpty}</Text>
+                    </Text>
+                    <Text style={styles.bestScoreText}>
+                      Best {best.bestScore.toLocaleString()}
+                    </Text>
+                  </View>
+                );
+              })()}
               {spec.mechanics.length > 0 && (
                 <View style={styles.mechanicChipRow}>
                   {spec.mechanics.map((m) => (
@@ -387,6 +436,20 @@ const styles = StyleSheet.create({
   levelMeta: { flex: 1, gap: 2 },
   levelLabel: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.text },
   levelLabelLocked: { color: Colors.textMuted },
+  starsAndBestRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginTop: 3,
+  },
+  starsText: { fontSize: 14, letterSpacing: 1 },
+  starsFilled: { color: '#F5A623' },
+  starsEmpty: { color: Colors.border },
+  bestScoreText: {
+    fontSize: FontSize.xs,
+    color: Colors.textSecondary,
+    fontWeight: FontWeight.semibold,
+  },
   mechanicChipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 },
   mechanicChip: {
     paddingHorizontal: 8,
