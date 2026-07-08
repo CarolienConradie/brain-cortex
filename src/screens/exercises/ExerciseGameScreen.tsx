@@ -35,6 +35,7 @@ import { useMistakeStore } from '../../store/mistakeStore';
 import { hapticLight, hapticSuccess, hapticError, hapticHeavy, hapticSelection } from '../../utils/haptics';
 import ChoiceAnswer from './interactions/ChoiceAnswer';
 import SequenceTiles from './interactions/SequenceTiles';
+import { Stopwatch } from './components/Stopwatch';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ExerciseGame'>;
 
@@ -58,31 +59,6 @@ function getQuestionCount(level: number | undefined, isBoss: boolean): number {
   if (level <= 6) return 10;
   if (level <= 9) return 12;
   return 14;
-}
-
-/**
- * A subtle count-up stopwatch shown during a question. There is no limit and no
- * failure state — it just reflects how long you're taking, reinforcing the goal
- * of getting faster. Self-updates on its own interval so the parent screen does
- * not re-render every tick.
- */
-function Stopwatch({
-  getElapsed,
-  running,
-  resetKey,
-}: {
-  getElapsed: () => number;
-  running: boolean;
-  resetKey: number;
-}) {
-  const [ms, setMs] = useState(0);
-  useEffect(() => {
-    if (!running) return;
-    setMs(0);
-    const id = setInterval(() => setMs(getElapsed()), 100);
-    return () => clearInterval(id);
-  }, [running, resetKey, getElapsed]);
-  return <Text style={styles.stopwatch}>⏱ {(ms / 1000).toFixed(1)}s</Text>;
 }
 
 export default function ExerciseGameScreen({ navigation, route }: Props) {
@@ -930,12 +906,6 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.bold,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-  },
-  stopwatch: {
-    fontSize: FontSize.sm,
-    fontWeight: FontWeight.semibold,
-    color: Colors.textMuted,
-    marginBottom: Spacing.xs,
   },
   prompt: { fontSize: FontSize.lg, color: Colors.textSecondary, fontWeight: FontWeight.medium },
   questionText: {
