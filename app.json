@@ -31,7 +31,8 @@
           "color": "#6C63FF",
           "defaultChannel": "default"
         }
-      ]
+      ],
+      "@sentry/react-native"
     ]
   }
 }

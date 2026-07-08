@@ -12,6 +12,18 @@ const PROMOTE_ACCURACY   = 0.85;  // 85% correct
 const PROMOTE_SPEED      = 0.35;  // answered 35%+ faster than par time
 const PROMOTE_THRESHOLD  = 0.72;  // weighted readiness score needed
 
+// Confidence gate. We require the Wilson lower bound on accuracy to sit above
+// this floor before promoting — this stops a lucky 3-session streak from
+// pushing a coin-flip player up a tier. See ADR-0003.
+const PROMOTE_WILSON_FLOOR = 0.80;
+// Approximate questions per session (used to convert per-session accuracy back
+// into successes/trials for the Wilson calc). Real values range 5–15; a mid
+// value keeps the interval width honest without over- or under-crediting.
+const ASSUMED_QUESTIONS_PER_SESSION = 10;
+// z-score for a one-sided 90% confidence lower bound. Chosen because we want
+// to be *cautious* about promotion but not paralyse it.
+const WILSON_Z = 1.2816;
+
 // Demotion thresholds (current → easier)
 const DEMOTE_ACCURACY    = 0.58;  // below 58% = clearly struggling
 const DEMOTE_COMBINED_A  = 0.68;  // below 68% accuracy
@@ -26,6 +38,8 @@ export interface PerformanceMetrics {
   avgSpeedRatio: number;     // 0–1 (how far under par time, 1 = instant)
   consistency: number;       // 0–1 (1 = perfectly consistent)
   accuracyTrend: number;     // −1 to +1 (positive = improving)
+  /** Wilson lower bound on accuracy at 90% confidence — used to gate promotion. */
+  accuracyLowerBound: number;
 }
 
 export interface DifficultyAssessment {
@@ -52,6 +66,22 @@ function coefficientOfVariation(values: number[]): number {
   if (mean === 0) return 0;
   const variance = values.reduce((s, v) => s + (v - mean) ** 2, 0) / values.length;
   return Math.sqrt(variance) / mean;
+}
+
+/**
+ * Wilson score interval lower bound for a binomial proportion. Given `k`
+ * successes out of `n` trials at confidence z, returns the smallest true rate
+ * consistent with what we saw. Handles n=0 by returning 0. See
+ * https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval
+ */
+export function wilsonLowerBound(k: number, n: number, z: number = WILSON_Z): number {
+  if (n <= 0) return 0;
+  const p = k / n;
+  const z2 = z * z;
+  const centre = p + z2 / (2 * n);
+  const halfWidth = z * Math.sqrt((p * (1 - p) + z2 / (4 * n)) / n);
+  const denom = 1 + z2 / n;
+  return Math.max(0, (centre - halfWidth) / denom);
 }
 
 // Returns normalised slope in [−1, +1]; assumes accuracy is on 0–1 scale
@@ -103,6 +133,18 @@ export function assessDifficulty(
   const consistency = Math.max(0, 1 - cv);
   const accuracyTrend = linearTrend(history.slice(-WINDOW).map((r) => r.accuracy));
 
+  // Aggregate over the window as a single binomial sample so the Wilson gate
+  // scales with evidence: 2 sessions has a wide interval, 5 has a tight one.
+  const trials = sessionCount * ASSUMED_QUESTIONS_PER_SESSION;
+  // Keep `successes` continuous — rounding per-session can round *up* a
+  // borderline 0.85 to a value that clears the gate by accident. Wilson works
+  // on non-integer k too.
+  const successes = relevant.reduce(
+    (s, r) => s + r.accuracy * ASSUMED_QUESTIONS_PER_SESSION,
+    0,
+  );
+  const accuracyLowerBound = wilsonLowerBound(successes, trials);
+
   const metrics: PerformanceMetrics = {
     sessionCount,
     totalSessions: history.length,
@@ -110,6 +152,7 @@ export function assessDifficulty(
     avgSpeedRatio,
     consistency,
     accuracyTrend,
+    accuracyLowerBound,
   };
 
   // ── Insufficient data ──────────────────────────────────────────────────────
@@ -125,7 +168,7 @@ export function assessDifficulty(
         ? `No sessions yet at ${DIFFICULTY_LABELS[currentDifficulty]}.`
         : `${sessionCount} session so far — need ${needed} more to calibrate.`,
       encouragement: `Play ${needed + 1} session${needed !== 0 ? 's' : ''} at this difficulty to unlock adaptive tracking 🎯`,
-      metrics,
+      metrics: { ...metrics, accuracyLowerBound: 0 },
     };
   }
 
@@ -145,7 +188,10 @@ export function assessDifficulty(
     canPromote &&
     sessionCount >= minToPromote &&
     readinessScore >= PROMOTE_THRESHOLD &&
-    avgAccuracy >= PROMOTE_ACCURACY;
+    avgAccuracy >= PROMOTE_ACCURACY &&
+    // Confidence gate: even at 85%+ point-estimate accuracy, don't promote if
+    // the evidence is too thin (small window ⇒ wide Wilson interval).
+    accuracyLowerBound >= PROMOTE_WILSON_FLOOR;
 
   const shouldDemote =
     canDemote &&
