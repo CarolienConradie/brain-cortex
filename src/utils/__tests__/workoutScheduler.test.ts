@@ -1,6 +1,6 @@
 import { planWorkout } from '../workoutScheduler';
 import { DOMAIN_ORDER } from '../../constants/domains';
-import { getAvailableEngines } from '../../utils/engines';
+import { getAvailableEngines, getEngine } from '../../utils/engines';
 import type { DomainStat } from '../../store/progressStore';
 import type { CognitiveDomain, ExerciseType } from '../../types';
 import type { ExerciseLevelState } from '../../store/progressMigration';
@@ -80,7 +80,9 @@ describe('planWorkout', () => {
       language: { score: 90 },
     });
     const ex = planWorkout({ ...baseParams, count: 1, domains, recentDomains: ['memory'] });
-    expect(ex[0].exerciseType).toBe('multiplication'); // speed
+    // Multiple speed engines exist (multiplication, mental-math, addition); rotation
+    // just needs to land in the speed domain, not a specific engine.
+    expect(getEngine(ex[0].exerciseType).meta.domain).toBe('speed');
   });
 
   it('warm-up drops one level (level-driven path)', () => {

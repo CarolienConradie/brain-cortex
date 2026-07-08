@@ -17,6 +17,10 @@ const SCAFFOLDED: ExerciseType[] = [
 const RICH_6_LEVEL: ExerciseType[] = [
   'odd-one-out',
   'equation-fix',
+];
+
+// Extended-ladder progressions (12 levels with a mid-ladder boss + endgame boss).
+const RICH_12_LEVEL: ExerciseType[] = [
   'analogies',
 ];
 
@@ -50,6 +54,17 @@ describe('scaffold progressions', () => {
     expect(p!.exerciseType).toBe(type);
     expect(p!.levels).toHaveLength(6);
     expect(p!.levels[5].isBoss).toBe(true);
+    expect(validateProgression(p!)).toEqual([]);
+  });
+
+  it.each(RICH_12_LEVEL)('%s has a valid 12-level rich progression', (type) => {
+    const p = getProgression(type);
+    expect(p).toBeDefined();
+    expect(p!.exerciseType).toBe(type);
+    expect(p!.levels).toHaveLength(12);
+    // Endgame boss at L12 (index 11); mid-ladder boss at L6 (index 5).
+    expect(p!.levels[5].isBoss).toBe(true);
+    expect(p!.levels[11].isBoss).toBe(true);
     expect(validateProgression(p!)).toEqual([]);
   });
 
