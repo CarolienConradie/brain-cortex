@@ -1,6 +1,8 @@
 {
   "index": "Introduction",
+  "architecture": "Architecture",
   "design-system": "Design System",
   "how-it-works": "How It Works",
-  "components": "Components"
+  "components": "Components",
+  "adr": "Decision records"
 }
