@@ -181,6 +181,9 @@ export function buildDemoSnapshot(): ProgressSnapshot {
     baselineScores: { speed: 60, memory: 55, attention: 50, reasoning: 50, language: 50 },
     puzzleSolvedDate: null,
     lastBenchmarkDate: null,
+    lastMarathonDate: null,
+    marathonStreak: 0,
+    bestPerLevel: {},
     researchConsent: false,
     updatedAt: Date.now(),
   };

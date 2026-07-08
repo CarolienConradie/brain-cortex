@@ -252,7 +252,7 @@ export default function AnalyticsScreen() {
               // Position of the community average marker as a % across the
               // domain's progress track. Used to render a small vertical
               // notch the player's score is compared against.
-              const avgMarkerPct = `${benchmark.avgScore}%`;
+              const avgMarkerPct = `${benchmark.avgScore}%` as `${number}%`;
               // Star totals: sum stars across every level of this domain's
               // anchor exercise. Shows nothing when the player hasn't earned
               // any yet — no discouraging "0 stars" pill.

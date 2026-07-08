@@ -249,6 +249,8 @@ interface ProgressState {
   baselineScores: Partial<Record<CognitiveDomain, number>>;
   puzzleSolvedDate: string | null;
   lastBenchmarkDate: string | null;
+  lastMarathonDate: string | null;
+  marathonStreak: number;
   researchConsent: boolean;
   updatedAt: number;
 

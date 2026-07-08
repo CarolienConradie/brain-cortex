@@ -5,8 +5,10 @@ import { validateProgression, getLevel } from '../engines/levelSpec';
 describe('analogies vector', () => {
   it('progression is valid', () => {
     expect(validateProgression(analogiesProgression)).toEqual([]);
-    expect(analogiesProgression.levels).toHaveLength(6);
+    expect(analogiesProgression.levels).toHaveLength(12);
+    // Two bosses: the mid-ladder boss at L6, and the endgame boss at L12.
     expect(analogiesProgression.levels[5].isBoss).toBe(true);
+    expect(analogiesProgression.levels[11].isBoss).toBe(true);
   });
 
   it('L1 generates 4 choices (3 distractors + answer)', () => {
