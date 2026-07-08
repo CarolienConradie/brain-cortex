@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Colors, FontSize, FontWeight, Spacing, Radius } from '../constants/theme';
+import { captureError } from '../services/sentry';
 
 interface Props {
   children: React.ReactNode;
@@ -22,8 +23,9 @@ export default class ErrorBoundary extends React.Component<Props, State> {
     return { hasError: true, message: error instanceof Error ? error.message : String(error) };
   }
 
-  componentDidCatch(error: unknown) {
+  componentDidCatch(error: unknown, info: React.ErrorInfo) {
     if (__DEV__) console.error('[ErrorBoundary]', error);
+    captureError(error, { componentStack: info.componentStack });
   }
 
   handleReset = () => this.setState({ hasError: false, message: undefined });

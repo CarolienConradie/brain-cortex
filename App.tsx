@@ -7,8 +7,12 @@ import ErrorBoundary from './src/components/ErrorBoundary';
 import WebFrame from './src/components/WebFrame';
 import { useAuthStore } from './src/store/authStore';
 import { useDailyReminder } from './src/hooks/useDailyReminder';
+import { initSentry, Sentry } from './src/services/sentry';
 
-export default function App() {
+// Fire before the component tree mounts so errors during render are captured.
+initSentry();
+
+function AppRoot() {
   const initAuthListener = useAuthStore((s) => s.initAuthListener);
 
   // Re-apply the daily reminder schedule on launch (if the user enabled it).
@@ -39,3 +43,7 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
+
+// Sentry.wrap adds native crash + JS error + performance context. It's a no-op
+// on web when Sentry is unconfigured, so safe to keep unconditionally.
+export default Sentry.wrap(AppRoot);

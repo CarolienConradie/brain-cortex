@@ -36,7 +36,7 @@ Discrete levels: `beginner | easy | medium | hard`.
 ## Follow-ups
 
 - Move `parTimeMs` onto `LevelSpec` (per game, per level).
-- Gate promotion on the Wilson lower bound of accuracy at 90% confidence.
+- ~~Gate promotion on the Wilson lower bound of accuracy at 90% confidence.~~ **Shipped.** `PROMOTE_WILSON_FLOOR = 0.80` with `z = 1.2816` (one-sided 90%). Successes are aggregated across the window as a single binomial sample so evidence grows with `n`. See `wilsonLowerBound` in `src/utils/difficultyEngine.ts`.
 - Add a per-question fatigue weight (higher indices count less).
 - Introduce a per-domain latent θ estimate stored in `progressStore`; keep the discrete labels for UI stability. This is the migration path to a real IRT engine without changing the surface.
 - Reject responses under a plausibility threshold (e.g. < 300 ms for text answers) from the promotion signal.

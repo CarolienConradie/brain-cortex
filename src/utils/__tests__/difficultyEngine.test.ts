@@ -1,4 +1,4 @@
-import { assessDifficulty, getAdaptiveDifficulty, stepWithinSession } from '../difficultyEngine';
+import { assessDifficulty, getAdaptiveDifficulty, stepWithinSession, wilsonLowerBound } from '../difficultyEngine';
 import type { SessionRecord } from '../../store/progressStore';
 import type { CognitiveDomain, Difficulty } from '../../types';
 
@@ -65,6 +65,46 @@ describe('getAdaptiveDifficulty', () => {
   it('returns the promoted level after strong sessions', () => {
     const hist = [mkRec('easy', 1), mkRec('easy', 1), mkRec('easy', 1)];
     expect(getAdaptiveDifficulty(hist, 'easy')).toBe('medium');
+  });
+});
+
+describe('wilsonLowerBound', () => {
+  it('returns 0 for zero trials', () => {
+    expect(wilsonLowerBound(0, 0)).toBe(0);
+  });
+
+  it('is well below the point estimate at small n', () => {
+    // 3/3 correct — point estimate 1.0, but with n=3 the lower bound is far below.
+    const lb = wilsonLowerBound(3, 3);
+    expect(lb).toBeLessThan(0.75);
+  });
+
+  it('tightens toward the point estimate as n grows', () => {
+    const lbSmall = wilsonLowerBound(9, 10);
+    const lbLarge = wilsonLowerBound(90, 100);
+    expect(lbLarge).toBeGreaterThan(lbSmall);
+  });
+});
+
+describe('promotion Wilson gate', () => {
+  it('does NOT promote on 3 sessions of exactly 85% accuracy — evidence too thin', () => {
+    // 3×0.85×10 = ~26 successes / 30 trials. Wilson lower bound ≈ 0.70, below the 0.75 floor.
+    const hist = [mkRec('easy', 0.85), mkRec('easy', 0.85), mkRec('easy', 0.85)];
+    const a = assessDifficulty(hist, 'easy');
+    expect(a.direction).toBe('maintain');
+  });
+
+  it('DOES promote on 5 sessions of 90% accuracy — Wilson clears the floor', () => {
+    const hist = Array.from({ length: 5 }, () => mkRec('easy', 0.9));
+    const a = assessDifficulty(hist, 'easy');
+    expect(a.direction).toBe('up');
+  });
+
+  it('exposes accuracyLowerBound in metrics', () => {
+    const hist = [mkRec('medium', 0.9), mkRec('medium', 0.9), mkRec('medium', 0.9)];
+    const a = assessDifficulty(hist, 'medium');
+    expect(a.metrics.accuracyLowerBound).toBeGreaterThan(0);
+    expect(a.metrics.accuracyLowerBound).toBeLessThan(a.metrics.avgAccuracy);
   });
 });
 
