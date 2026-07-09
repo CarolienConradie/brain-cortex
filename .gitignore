@@ -15,6 +15,7 @@ docs/out/
 
 # Analysis outputs + exported personal data
 analysis/plots/
+analysis/deep_plots/
 analysis/*.csv
 analysis/*.json
 analysis/.venv/
