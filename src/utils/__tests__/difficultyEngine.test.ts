@@ -108,6 +108,63 @@ describe('promotion Wilson gate', () => {
   });
 });
 
+describe('recency weighting', () => {
+  it('weights a strong recent turnaround over a stale weak streak', () => {
+    // 3 old weak sessions + 2 new strong sessions. Unweighted mean ≈ 0.64.
+    // Weighted mean pulls higher — enough to feel improving in reasoning strings.
+    const hist = [
+      mkRec('medium', 0.4),
+      mkRec('medium', 0.4),
+      mkRec('medium', 0.4),
+      mkRec('medium', 1.0),
+      mkRec('medium', 1.0),
+    ];
+    const a = assessDifficulty(hist, 'medium');
+    // Direction shouldn't be demote — recency should protect the player from
+    // being pulled down by stale bad sessions.
+    expect(a.direction).not.toBe('down');
+    // The weighted avg is meaningfully above the unweighted 0.64.
+    expect(a.metrics.avgAccuracy).toBeGreaterThan(0.7);
+  });
+});
+
+describe('exploit / noise guard', () => {
+  it('drops implausibly-fast sessions from the assessment', () => {
+    // Two real sessions + one rage-tap (100ms avg, 0% accuracy). Without the
+    // guard this would flip direction to "down"; with it, we maintain.
+    const hist = [
+      mkRec('medium', 0.9, 3000),
+      mkRec('medium', 0.9, 3000),
+      mkRec('medium', 0.0, 100),
+    ];
+    const a = assessDifficulty(hist, 'medium');
+    expect(a.direction).not.toBe('down');
+    expect(a.metrics.sessionCount).toBe(2);
+  });
+});
+
+describe('per-engine par time', () => {
+  // Same avg response time and difficulty — but the level's `parTimeMs`
+  // wins over the global difficulty par when set. Analogies L1 has a
+  // generous 15s par, so a 5s response scores as *faster* against L1 than
+  // against the tighter global "medium" par (8s). Proves the engine reads
+  // per-engine per-level par, not just the difficulty label.
+  it('speed ratio reads from the level, not the global difficulty par', () => {
+    const withLevel: SessionRecord = {
+      ...mkRec('medium', 0.9, 5000),
+      exerciseType: 'analogies',
+      level: 1,
+    };
+    const withoutLevel = mkRec('medium', 0.9, 5000);
+    const withLevelAssess = assessDifficulty([withLevel, withLevel, withLevel], 'medium');
+    const withoutLevelAssess = assessDifficulty([withoutLevel, withoutLevel, withoutLevel], 'medium');
+    expect(withLevelAssess.metrics.avgSpeedRatio).not.toBeCloseTo(
+      withoutLevelAssess.metrics.avgSpeedRatio,
+      2,
+    );
+  });
+});
+
 describe('stepWithinSession', () => {
   it('holds until there are at least 3 recent answers', () => {
     expect(stepWithinSession('easy', [true, true])).toBe('easy');

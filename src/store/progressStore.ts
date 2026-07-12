@@ -5,10 +5,13 @@ import { CognitiveDomain, Difficulty, ExerciseType, SessionResult } from '../typ
 import { getAdaptiveDifficulty } from '../utils/difficultyEngine';
 import { getEngine } from '../utils/engines';
 import { getProgression } from '../utils/engines/progressions';
-import { assessUnlock, MasterySessionLike } from '../utils/masteryEngine';
 import { getLevelFromXP } from '../constants/levels';
 import type { AchievementId, UnlockedAchievement } from '../constants/achievements';
 import { ExerciseLevelState, migrateProgressStore } from './progressMigration';
+import { todayStr, yesterdayStr } from './progress/dates';
+import { applyStreakBonus, nextStreakAfterActivity, resolveStreakBreak } from './progress/streaks';
+import { evaluateAchievements } from './progress/achievements';
+import { evaluateLevelUnlock } from './progress/levelUnlocks';
 
 export type { ExerciseLevelState } from './progressMigration';
 export { migrateProgressStore } from './progressMigration';
@@ -155,25 +158,6 @@ function aggregateBrainScore(
     .map(({ stat }) => stat);
   if (active.length === 0) return 50;
   return Math.round(active.reduce((sum, s) => sum + s.score, 0) / active.length);
-}
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function todayStr(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function yesterdayStr(): string {
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function applyStreakBonus(baseXP: number, streak: number): number {
-  // +10% per streak day, capped at +100% at streak 10+
-  const multiplier = 1 + Math.min(streak - 1, 9) * 0.1;
-  return Math.round(baseXP * multiplier);
 }
 
 // ─── Cloud sync snapshot ──────────────────────────────────────────────────────
@@ -372,21 +356,13 @@ export const useProgressStore = create<ProgressState>()(
         const domain = getEngine(result.exerciseType).meta.domain;
 
         // ── Streak ────────────────────────────────────────────────────────────
-        let newStreak = state.streak;
-        let newShields = state.recoveryShields;
-
-        if (state.lastActiveDate === today) {
-          // Already played today — streak unchanged
-        } else if (state.lastActiveDate === null || state.lastActiveDate === yesterday) {
-          newStreak = state.streak + 1;
-          // Award a recovery shield every 7 consecutive days (max 2 banked)
-          if (newStreak % 7 === 0) {
-            newShields = Math.min(2, state.recoveryShields + 1);
-          }
-        } else {
-          // Missed one or more days
-          newStreak = 1;
-        }
+        const { streak: newStreak, recoveryShields: newShields } = nextStreakAfterActivity({
+          streak: state.streak,
+          recoveryShields: state.recoveryShields,
+          lastActiveDate: state.lastActiveDate,
+          today,
+          yesterday,
+        });
 
         // ── XP with streak multiplier ─────────────────────────────────────────
         const bonusXP = applyStreakBonus(result.xpEarned, newStreak);
@@ -458,38 +434,19 @@ export const useProgressStore = create<ProgressState>()(
         let newExerciseUnlocks = state.pendingExerciseUnlocks;
         const progression = getProgression(result.exerciseType);
         if (progression) {
-          const prev =
-            state.exerciseLevels[result.exerciseType] ??
-            { highestUnlocked: 1, currentLevel: 1 };
-          const playedLevel = result.level ?? prev.currentLevel;
-          const masterySessions: MasterySessionLike[] = newHistory
-            .filter((r) => r.exerciseType === result.exerciseType)
-            .map((r) => ({
-              level: r.level ?? prev.currentLevel,
-              accuracy: r.accuracy,
-              avgResponseTimeMs: r.avgResponseTimeMs,
-              hintsUsed: r.hintsUsed,
-              isBossRound: r.isBossRound,
-            }));
-          const assessment = assessUnlock(progression, playedLevel, masterySessions);
-          const nextHighest = Math.max(prev.highestUnlocked, assessment.highestUnlocked);
-          // Auto-advance the active level only when the player was already at
-          // the previous ceiling — never demote a player who chose to revisit
-          // an earlier level.
-          const nextCurrent =
-            nextHighest > prev.highestUnlocked && prev.currentLevel === prev.highestUnlocked
-              ? nextHighest
-              : prev.currentLevel;
-          if (nextHighest > prev.highestUnlocked) {
-            newExerciseUnlocks = [
-              ...state.pendingExerciseUnlocks,
-              { type: result.exerciseType, fromLevel: prev.highestUnlocked, toLevel: nextHighest },
-            ];
-          }
+          const historyForType = newHistory.filter((r) => r.exerciseType === result.exerciseType);
+          const { levelState, newUnlock } = evaluateLevelUnlock({
+            exerciseType: result.exerciseType,
+            playedLevel: result.level,
+            progression,
+            prevState: state.exerciseLevels[result.exerciseType],
+            historyForType,
+          });
           newExerciseLevels = {
             ...state.exerciseLevels,
-            [result.exerciseType]: { highestUnlocked: nextHighest, currentLevel: nextCurrent },
+            [result.exerciseType]: levelState,
           };
+          if (newUnlock) newExerciseUnlocks = [...state.pendingExerciseUnlocks, newUnlock];
         }
 
         // ── Per-level best (Candy-Crush-style star system) ─────────────────────
@@ -531,28 +488,18 @@ export const useProgressStore = create<ProgressState>()(
         }
 
         // ── Achievements ───────────────────────────────────────────────────────
-        const unlockedIds = new Set(state.unlockedAchievements.map((a) => a.id));
-        const newlyUnlocked: AchievementId[] = [];
-
-        const check = (id: AchievementId, condition: boolean) => {
-          if (condition && !unlockedIds.has(id)) {
-            newlyUnlocked.push(id);
-            unlockedIds.add(id);
-          }
-        };
-
-        check('first_workout', newCount >= 1);
-        check('streak_3',      newStreak >= 3);
-        check('streak_7',      newStreak >= 7);
-        check('streak_30',     newStreak >= 30);
-        check('accuracy_90',   result.accuracy >= 0.9);
-        check('accuracy_100',  result.accuracy >= 1.0);
-        check('speed_demon',   result.avgResponseTimeMs > 0 && result.avgResponseTimeMs < 2000);
-        check('xp_1000',       newXP >= 1000);
-        check('xp_5000',       newXP >= 5000);
-        check('level_5',       newLevel >= 5);
-        check('level_10',      newLevel >= 10);
-        check('workouts_10',   newCount >= 10);
+        const alreadyUnlocked = new Set(state.unlockedAchievements.map((a) => a.id));
+        const newlyUnlocked = evaluateAchievements(
+          {
+            totalExercisesCompleted: newCount,
+            streak: newStreak,
+            xp: newXP,
+            level: newLevel,
+            sessionAccuracy: result.accuracy,
+            sessionAvgResponseTimeMs: result.avgResponseTimeMs,
+          },
+          alreadyUnlocked,
+        );
 
         set({
           xp: newXP,
@@ -584,19 +531,15 @@ export const useProgressStore = create<ProgressState>()(
       },
 
       checkAndUpdateStreak: () => {
-        const { lastActiveDate, recoveryShields } = get();
-        if (!lastActiveDate) return;
-
-        const today = todayStr();
-        const yesterday = yesterdayStr();
-        if (lastActiveDate === today || lastActiveDate === yesterday) return;
-
-        // Streak broke — use a shield if available, otherwise reset
-        if (recoveryShields > 0) {
-          set({ lastActiveDate: yesterday, recoveryShields: recoveryShields - 1, updatedAt: Date.now() });
-        } else {
-          set({ streak: 0, updatedAt: Date.now() });
-        }
+        const state = get();
+        const patch = resolveStreakBreak({
+          streak: state.streak,
+          recoveryShields: state.recoveryShields,
+          lastActiveDate: state.lastActiveDate,
+          today: todayStr(),
+          yesterday: yesterdayStr(),
+        });
+        if (patch) set({ ...patch, updatedAt: Date.now() });
       },
 
       clearPending: () => set({
