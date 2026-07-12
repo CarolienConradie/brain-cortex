@@ -1,6 +1,8 @@
 import type { SessionRecord } from '../store/progressStore';
-import { Difficulty } from '../types';
+import { Difficulty, ExerciseType } from '../types';
 import { PAR_TIMES_MS } from './scoringEngine';
+import { getProgression } from './engines/progressions';
+import { getLevel } from './engines/levelSpec';
 
 // ─── Configuration ────────────────────────────────────────────────────────────
 
@@ -29,6 +31,18 @@ const DEMOTE_ACCURACY    = 0.58;  // below 58% = clearly struggling
 const DEMOTE_COMBINED_A  = 0.68;  // below 68% accuracy
 const DEMOTE_COMBINED_S  = 0.12;  // AND below 12% speed ratio → demote
 
+// Recency weight: the most recent session in the window gets weight 1, the
+// second-most-recent 0.8, then 0.64, etc. Keeps a stale hot streak from
+// blocking a demotion when the player has plainly stalled, and vice versa —
+// a strong recent turnaround is felt before the trailing average catches up.
+const RECENCY_DECAY = 0.8;
+
+// Sessions with a clearly implausible response speed (near-zero) look like
+// rage-tap or a paused/backgrounded app, not a real signal. Drop them from
+// the promotion assessment so an accidental "answer everything wrong in 200ms"
+// run doesn't force a demotion.
+const MIN_PLAUSIBLE_AVG_RESPONSE_MS = 400;
+
 // ─── Public types ─────────────────────────────────────────────────────────────
 
 export interface PerformanceMetrics {
@@ -55,8 +69,27 @@ export interface DifficultyAssessment {
 
 // ─── Private helpers ──────────────────────────────────────────────────────────
 
-function speedRatioFor(avgResponseMs: number, difficulty: Difficulty): number {
-  const par = PAR_TIMES_MS[difficulty];
+/**
+ * Resolve the reference par time for a session. Prefers the per-(engine, level)
+ * value authored in the level spec — Number Memory at "medium" is not the same
+ * pace as Mental Math at "medium" — and falls back to the global per-difficulty
+ * table for legacy sessions that predate the level system (`level` unset) or
+ * for engines that haven't been level-migrated yet.
+ */
+function parForSession(rec: Pick<SessionRecord, 'exerciseType' | 'level' | 'difficulty'>): number {
+  if (rec.level != null) {
+    const progression = getProgression(rec.exerciseType as ExerciseType);
+    const spec = progression && getLevel(progression, rec.level);
+    if (spec?.vector.parTimeMs != null) return spec.vector.parTimeMs;
+  }
+  return PAR_TIMES_MS[rec.difficulty as Difficulty] ?? PAR_TIMES_MS.medium;
+}
+
+function speedRatioFor(
+  avgResponseMs: number,
+  rec: Pick<SessionRecord, 'exerciseType' | 'level' | 'difficulty'>,
+): number {
+  const par = parForSession(rec);
   return Math.max(0, Math.min(1, 1 - avgResponseMs / par));
 }
 
@@ -110,23 +143,38 @@ export function assessDifficulty(
 ): DifficultyAssessment {
   const currentIdx = DIFFICULTY_ORDER.indexOf(currentDifficulty);
 
-  // Filter to sessions at this difficulty within the window
+  // Filter to sessions at this difficulty within the window, dropping
+  // implausibly-fast sessions (see MIN_PLAUSIBLE_AVG_RESPONSE_MS).
   const relevant = history
     .filter((s) => s.difficulty === currentDifficulty)
+    .filter((s) => s.avgResponseTimeMs >= MIN_PLAUSIBLE_AVG_RESPONSE_MS)
     .slice(-WINDOW);
 
   const sessionCount = relevant.length;
 
+  // Recency weights: [w^(n-1), ..., w^1, w^0]. Oldest gets the smallest weight,
+  // newest gets 1. Normalised so they sum to `sessionCount` — that way the
+  // weighted average has the same scale as an unweighted average and the
+  // downstream thresholds don't need re-tuning.
+  const rawWeights = relevant.map((_, i) => RECENCY_DECAY ** (sessionCount - 1 - i));
+  const weightSum = rawWeights.reduce((a, b) => a + b, 0);
+  const weights = weightSum > 0
+    ? rawWeights.map((w) => (w / weightSum) * sessionCount)
+    : rawWeights;
+
   // ── Metrics ────────────────────────────────────────────────────────────────
+  // Recency-weighted averages: recent sessions matter more. See RECENCY_DECAY.
   const avgAccuracy =
     sessionCount > 0
-      ? relevant.reduce((s, r) => s + r.accuracy, 0) / sessionCount
+      ? relevant.reduce((s, r, i) => s + r.accuracy * weights[i], 0) / sessionCount
       : 0;
 
   const avgSpeedRatio =
     sessionCount > 0
-      ? relevant.reduce((s, r) => s + speedRatioFor(r.avgResponseTimeMs, currentDifficulty), 0) /
-        sessionCount
+      ? relevant.reduce(
+          (s, r, i) => s + speedRatioFor(r.avgResponseTimeMs, r) * weights[i],
+          0,
+        ) / sessionCount
       : 0;
 
   const cv = coefficientOfVariation(relevant.map((r) => r.accuracy));
@@ -136,11 +184,12 @@ export function assessDifficulty(
   // Aggregate over the window as a single binomial sample so the Wilson gate
   // scales with evidence: 2 sessions has a wide interval, 5 has a tight one.
   const trials = sessionCount * ASSUMED_QUESTIONS_PER_SESSION;
-  // Keep `successes` continuous — rounding per-session can round *up* a
-  // borderline 0.85 to a value that clears the gate by accident. Wilson works
-  // on non-integer k too.
+  // Recency-weighted successes: same weights as the accuracy average, so the
+  // Wilson gate reflects "how the player is trending", not "how they used to
+  // look". Kept continuous — rounding per-session can round *up* a borderline
+  // 0.85 to a value that clears the gate by accident.
   const successes = relevant.reduce(
-    (s, r) => s + r.accuracy * ASSUMED_QUESTIONS_PER_SESSION,
+    (s, r, i) => s + r.accuracy * ASSUMED_QUESTIONS_PER_SESSION * weights[i],
     0,
   );
   const accuracyLowerBound = wilsonLowerBound(successes, trials);

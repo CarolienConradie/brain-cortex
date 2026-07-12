@@ -35,12 +35,12 @@ Discrete levels: `beginner | easy | medium | hard`.
 
 ## Follow-ups
 
-- Move `parTimeMs` onto `LevelSpec` (per game, per level).
+- ~~Move `parTimeMs` onto `LevelSpec` (per game, per level).~~ **Shipped.** `parForSession` in `src/utils/difficultyEngine.ts` reads `vector.parTimeMs` from the record's level spec (via `getProgression` + `getLevel`) and falls back to the global `PAR_TIMES_MS` table for legacy sessions without a `level`. Speed ratio now scales to what the game and level actually demand — Mental Math at medium and Number Memory at medium no longer share a single reference pace.
 - ~~Gate promotion on the Wilson lower bound of accuracy at 90% confidence.~~ **Shipped.** `PROMOTE_WILSON_FLOOR = 0.80` with `z = 1.2816` (one-sided 90%). Successes are aggregated across the window as a single binomial sample so evidence grows with `n`. See `wilsonLowerBound` in `src/utils/difficultyEngine.ts`.
-- Add a per-question fatigue weight (higher indices count less).
+- Add a per-question fatigue weight (higher indices count less). *Blocked on `SessionRecord` schema — currently only session-level accuracy is stored. Alternative shipped: exponential recency weighting on the assessment window (`RECENCY_DECAY = 0.8`), which addresses the same class of concern at the session grain.*
 - Introduce a per-domain latent θ estimate stored in `progressStore`; keep the discrete labels for UI stability. This is the migration path to a real IRT engine without changing the surface.
-- Reject responses under a plausibility threshold (e.g. < 300 ms for text answers) from the promotion signal.
+- ~~Reject responses under a plausibility threshold from the promotion signal.~~ **Shipped at the session grain.** Sessions with `avgResponseTimeMs < 400 ms` are dropped from the window (`MIN_PLAUSIBLE_AVG_RESPONSE_MS`). Per-question filtering is still worth adding when `SessionRecord` grows a per-question payload.
 
 ## Scientific-claim policy
 
-Until Wilson-gated promotion and per-game par times ship, the app must not claim precision, brain age, or IQ correspondence. Marketing may say "adaptive difficulty tuned to your recent performance" — nothing stronger.
+With per-engine par times, Wilson-gated promotion, recency weighting, and a session-level plausibility floor now shipping, marketing may say **"adaptive difficulty tuned to your recent performance, gated on statistical confidence"**. The app must still not claim brain age, IQ correspondence, or transfer to daily tasks — those require the per-domain θ engine and independent validation.
