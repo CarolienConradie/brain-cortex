@@ -61,3 +61,37 @@ export function resolveStreakBreak(prev: {
   }
   return { streak: 0 };
 }
+
+/**
+ * Proactive rest day: the user explicitly spends a banked shield to "cover"
+ * today so they can skip training without losing their streak. Distinct from
+ * `resolveStreakBreak` — that one runs automatically at cold-start, this one
+ * runs on a deliberate tap. Returns null when the player cannot rest today:
+ *   - no shields banked
+ *   - already trained (or rested) today
+ *
+ * Rest is optimistic: we bank the streak advance now so the visible number
+ * ticks up immediately, mirroring what `nextStreakAfterActivity` would do
+ * if the player had trained. Prevents an ambiguous "did my rest work?" state.
+ */
+export function useRestDay(prev: {
+  streak: number;
+  recoveryShields: number;
+  lastActiveDate: string | null;
+  today: string;
+  yesterday: string;
+}): StreakUpdate & { lastActiveDate: string } | null {
+  if (prev.recoveryShields <= 0) return null;
+  if (prev.lastActiveDate === prev.today) return null;
+
+  // Advance the streak the same way an actual training day would — but only
+  // if the previous state was contiguous. A rest day after a multi-day gap
+  // starts a fresh streak of 1 (same rule as a real training day would).
+  const isContiguous = prev.lastActiveDate === null || prev.lastActiveDate === prev.yesterday;
+  const streak = isContiguous ? prev.streak + 1 : 1;
+  return {
+    lastActiveDate: prev.today,
+    streak,
+    recoveryShields: prev.recoveryShields - 1,
+  };
+}

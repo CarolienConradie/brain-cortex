@@ -9,7 +9,7 @@ import { getLevelFromXP } from '../constants/levels';
 import type { AchievementId, UnlockedAchievement } from '../constants/achievements';
 import { ExerciseLevelState, migrateProgressStore } from './progressMigration';
 import { todayStr, yesterdayStr } from './progress/dates';
-import { applyStreakBonus, nextStreakAfterActivity, resolveStreakBreak } from './progress/streaks';
+import { applyStreakBonus, nextStreakAfterActivity, resolveStreakBreak, useRestDay } from './progress/streaks';
 import { evaluateAchievements } from './progress/achievements';
 import { evaluateLevelUnlock } from './progress/levelUnlocks';
 import { applyLevelBest } from './progress/levelBests';
@@ -267,6 +267,13 @@ interface ProgressState {
 
   recordExercise: (result: SessionResult) => void;
   checkAndUpdateStreak: () => void;
+  /**
+   * Proactively spend a banked shield to cover today. Returns true if a rest
+   * day was successfully applied, false if the player had no shields or had
+   * already trained/rested today. Fires a `streak_extended` analytics event
+   * so the rest is visible in the retention funnel.
+   */
+  takeRestDay: () => boolean;
   clearPending: () => void;
   hydrateFromCloud: (snapshot: ProgressSnapshot) => void;
   applyBaseline: (scores: Partial<Record<CognitiveDomain, number>>) => void;
@@ -538,6 +545,21 @@ export const useProgressStore = create<ProgressState>()(
         if (newStreak > state.streak) {
           track({ type: 'streak_extended', streak: newStreak });
         }
+      },
+
+      takeRestDay: () => {
+        const state = get();
+        const patch = useRestDay({
+          streak: state.streak,
+          recoveryShields: state.recoveryShields,
+          lastActiveDate: state.lastActiveDate,
+          today: todayStr(),
+          yesterday: yesterdayStr(),
+        });
+        if (!patch) return false;
+        set({ ...patch, updatedAt: Date.now() });
+        track({ type: 'streak_extended', streak: patch.streak });
+        return true;
       },
 
       checkAndUpdateStreak: () => {
