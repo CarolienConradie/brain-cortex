@@ -9,6 +9,7 @@ import {
   getFriendlyAuthError,
 } from '../services/auth';
 import { User } from '../types';
+import { identify, resetAnalytics } from '../services/analytics';
 
 interface AuthState {
   /** Raw Firebase user — source of truth for auth status */
@@ -101,6 +102,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         // Each auth change re-gates on a fresh cloud sync.
         cloudSyncResolved: false,
       });
+      // Bind the analytics user to the Firebase UID for cross-session
+      // funnel tracking; drop the identity on sign-out so a shared device
+      // doesn't attribute the next user's events to the previous one.
+      if (firebaseUser) {
+        identify(firebaseUser.uid, { email: firebaseUser.email ?? undefined });
+      } else {
+        resetAnalytics();
+      }
     });
     return unsubscribe;
   },
