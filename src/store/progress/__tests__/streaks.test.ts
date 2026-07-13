@@ -2,6 +2,7 @@ import {
   applyStreakBonus,
   nextStreakAfterActivity,
   resolveStreakBreak,
+  useRestDay,
 } from '../streaks';
 
 const T = '2026-06-10';
@@ -67,6 +68,43 @@ describe('nextStreakAfterActivity', () => {
       streak: 10, recoveryShields: 1, lastActiveDate: '2026-06-01', today: T, yesterday: Y,
     });
     expect(r).toEqual({ streak: 1, recoveryShields: 1 });
+  });
+});
+
+describe('useRestDay', () => {
+  it('returns null when no shields are banked', () => {
+    expect(useRestDay({
+      streak: 5, recoveryShields: 0, lastActiveDate: Y, today: T, yesterday: Y,
+    })).toBeNull();
+  });
+
+  it('returns null when the user already trained today', () => {
+    expect(useRestDay({
+      streak: 5, recoveryShields: 2, lastActiveDate: T, today: T, yesterday: Y,
+    })).toBeNull();
+  });
+
+  it('advances the streak and burns one shield when contiguous', () => {
+    const r = useRestDay({
+      streak: 5, recoveryShields: 2, lastActiveDate: Y, today: T, yesterday: Y,
+    });
+    expect(r).toEqual({ lastActiveDate: T, streak: 6, recoveryShields: 1 });
+  });
+
+  it('starts a fresh streak of 1 when resting after a gap', () => {
+    const r = useRestDay({
+      streak: 8, recoveryShields: 1, lastActiveDate: '2026-01-01', today: T, yesterday: Y,
+    });
+    // Rest after a multi-day gap starts a fresh streak — you can't rest your
+    // way back into a streak you already broke.
+    expect(r).toEqual({ lastActiveDate: T, streak: 1, recoveryShields: 0 });
+  });
+
+  it('lets a brand-new user use a shield (starts streak at 1)', () => {
+    const r = useRestDay({
+      streak: 0, recoveryShields: 1, lastActiveDate: null, today: T, yesterday: Y,
+    });
+    expect(r).toEqual({ lastActiveDate: T, streak: 1, recoveryShields: 0 });
   });
 });
 
