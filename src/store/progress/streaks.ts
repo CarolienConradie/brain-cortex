@@ -74,7 +74,7 @@ export function resolveStreakBreak(prev: {
  * ticks up immediately, mirroring what `nextStreakAfterActivity` would do
  * if the player had trained. Prevents an ambiguous "did my rest work?" state.
  */
-export function useRestDay(prev: {
+export function applyRestDay(prev: {
   streak: number;
   recoveryShields: number;
   lastActiveDate: string | null;
