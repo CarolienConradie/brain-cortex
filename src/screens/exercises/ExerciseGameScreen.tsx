@@ -23,10 +23,18 @@ import {
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../constants/theme';
 import { scoreQuestion, buildSessionResult } from '../../utils/scoringEngine';
 import { stepWithinSession } from '../../utils/difficultyEngine';
-import { getEngine, getEnginesForDomain, getAvailableEngines, ExerciseEngine } from '../../utils/engines';
-import { getProgression } from '../../utils/engines/progressions';
-import { DifficultyVector, LevelSpec, getLevel } from '../../utils/engines/levelSpec';
+import { ExerciseEngine } from '../../utils/engines';
+import { DifficultyVector, LevelSpec } from '../../utils/engines/levelSpec';
+import {
+  getEngine,
+  getQuestionCount,
+  resolveEnginePool,
+  resolveLevelSpec,
+  resolveQuestionVector,
+  generateNonDuplicateQuestion,
+} from './gameSetup';
 import { DOMAIN_META } from '../../constants/domains';
+import { track } from '../../services/analytics';
 import { useGameTimer } from '../../hooks/useGameTimer';
 import { useWorkoutStore } from '../../store/workoutStore';
 import { useProgressStore } from '../../store/progressStore';
@@ -43,24 +51,6 @@ const FEEDBACK_MS = 900;
 const COUNTDOWN_START = 3;
 const RESPONSE_TIME_CAP_MS = 60_000; // data hygiene: ignore "walked away" outliers
 
-/**
- * How many questions a session should contain, given the player's level and
- * whether it's a boss round. Level 1 is intentionally shorter so the very first
- * exercise feels like a low-friction win; higher levels get longer for more
- * signal, and boss rounds get the longest session for a real challenge. The
- * ramp keeps going past L9 so the top of the ladder feels like a real test of
- * sustained focus rather than just "L1 with tighter par."
- */
-function getQuestionCount(level: number | undefined, isBoss: boolean): number {
-  if (isBoss) return 15;
-  if (level == null) return 10; // legacy difficulty-only sessions
-  if (level <= 1) return 5;
-  if (level <= 3) return 7;
-  if (level <= 6) return 10;
-  if (level <= 9) return 12;
-  return 14;
-}
-
 export default function ExerciseGameScreen({ navigation, route }: Props) {
   const { difficulty, exerciseType, workoutDate, workoutExerciseId, source, mix, level, marathon, marathonLevels } = route.params;
   const markExerciseComplete = useWorkoutStore((s) => s.markExerciseComplete);
@@ -73,33 +63,20 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   // ─── Engine(s) ────────────────────────────────────────────────────────────────
   const engine = useMemo(() => getEngine(exerciseType), [exerciseType]);
   const domain = engine.meta.domain;
-  // Engine pool for this session:
-  //   - marathon: every non-hidden anchor (5 games across 5 domains) — the
-  //     Daily Skill Marathon workout, each pulling from its own current level.
-  //   - mix: the domain's games (led by the chosen one).
-  //   - default: single-engine drill.
   const enginePool = useMemo<ExerciseEngine[]>(
-    () => {
-      if (marathon) return getAvailableEngines();
-      if (mix) return [engine, ...getEnginesForDomain(domain).filter((e) => e !== engine)];
-      return [engine];
-    },
-    [marathon, mix, engine, domain]
+    () => resolveEnginePool({ primary: engine, marathon, mix }),
+    [engine, marathon, mix]
   );
 
   // Level-driven session: resolve the level spec once. The engine reads the
   // vector knobs; the screen reads isBoss for SessionResult. When the player
   // launched from a workout or the legacy difficulty buttons, `level` is
   // undefined and engines fall back to the Difficulty-keyed defaults.
-  const levelSpec = useMemo<LevelSpec | undefined>(() => {
-    if (level == null) return undefined;
-    const progression = getProgression(exerciseType);
-    if (!progression) return undefined;
-    return getLevel(progression, level);
-  }, [level, exerciseType]);
-  const levelVector: DifficultyVector | undefined = levelSpec?.vector;
+  const { spec: levelSpec, vector: levelVector, isBoss: isBossRound } = useMemo(
+    () => resolveLevelSpec({ exerciseType, level }),
+    [exerciseType, level]
+  );
   const useVector = levelVector != null;
-  const isBossRound = Boolean(levelSpec?.isBoss);
 
   const startParTime = useMemo(
     () => engine.parTimeMs(difficulty, levelVector),
@@ -186,6 +163,15 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
 
   const beginCountdown = useCallback(() => {
     timer.startSession();
+    track({
+      type: 'session_start',
+      exerciseType,
+      domain,
+      difficulty,
+      level,
+      isBoss: isBossRound,
+      source,
+    });
     setPhase('countdown');
     let n = COUNTDOWN_START;
     setCountdownNum(n);
@@ -212,31 +198,20 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     // Rotate through the domain's games (pool[0] is the chosen one).
     const qEngine = enginePool[index % enginePool.length];
     currentEngineRef.current = qEngine;
-    const keyOf = (x: ExerciseQuestion) => {
-      const seq = x.payload?.sequence;
-      return Array.isArray(seq) ? (seq as string[]).join(',') : x.displayText;
-    };
-    // Resolve which vector this engine should use for this question.
-    //   - marathon: each engine pulls from its OWN current level so every
-    //     question feels like part of the player's real climb.
-    //   - primary engine in mix/single mode: use the shared levelVector.
-    //   - sibling engines in mix mode: no vector; engine falls back to the
-    //     Difficulty-keyed defaults.
-    let vectorForCall = qEngine === engine ? levelVector : undefined;
-    if (marathon) {
-      const perEngineLevel = marathonLevels?.[qEngine.meta.type] ?? 1;
-      const perEngineProg = getProgression(qEngine.meta.type);
-      if (perEngineProg) {
-        vectorForCall = getLevel(perEngineProg, perEngineLevel)?.vector;
-      }
-    }
-    let q = qEngine.generateOne(diff, vectorForCall);
-    let attempts = 0;
-    while (attempts < 4 && keyOf(q) === lastKeyRef.current) {
-      q = qEngine.generateOne(diff, vectorForCall);
-      attempts++;
-    }
-    lastKeyRef.current = keyOf(q);
+    const vectorForCall = resolveQuestionVector({
+      qEngine,
+      primaryEngine: engine,
+      levelVector,
+      marathon,
+      marathonLevels,
+    });
+    const { question: q, key } = generateNonDuplicateQuestion({
+      qEngine,
+      difficulty: diff,
+      vector: vectorForCall,
+      lastKey: lastKeyRef.current,
+    });
+    lastKeyRef.current = key;
     currentQuestionRef.current = q;
     currentParTimeRef.current = qEngine.parTimeMs(diff, vectorForCall);
 
@@ -370,6 +345,15 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
 
     const newResults = [...resultsRef.current, result];
     resultsRef.current = newResults;
+
+    track({
+      type: 'question_answered',
+      exerciseType: qEngine.meta.type,
+      level,
+      correct: isCorrect,
+      responseMs: responseTime,
+      questionIndex: index,
+    });
 
     // ── Real-time adaptive difficulty (CAT) ──
     // Level-driven sessions hold the chosen tier all the way through. For
