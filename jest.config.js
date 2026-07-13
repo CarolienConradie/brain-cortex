@@ -7,4 +7,9 @@ module.exports = {
   transform: {
     '^.+\\.tsx?$': ['ts-jest', { tsconfig: 'tsconfig.jest.json' }],
   },
+  // @sentry/react-native ships ESM that ts-jest won't transform. The real
+  // module isn't needed in unit tests — swap it for a stub.
+  moduleNameMapper: {
+    '^@sentry/react-native$': '<rootDir>/src/services/__mocks__/sentry-native.ts',
+  },
 };

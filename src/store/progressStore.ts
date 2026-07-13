@@ -13,6 +13,7 @@ import { applyStreakBonus, nextStreakAfterActivity, resolveStreakBreak } from '.
 import { evaluateAchievements } from './progress/achievements';
 import { evaluateLevelUnlock } from './progress/levelUnlocks';
 import { applyLevelBest } from './progress/levelBests';
+import { track } from '../services/analytics';
 
 export type { ExerciseLevelState } from './progressMigration';
 export { migrateProgressStore } from './progressMigration';
@@ -495,6 +496,48 @@ export const useProgressStore = create<ProgressState>()(
           pendingDifficultyChange: newDifficultyChange,
           pendingExerciseUnlocks: newExerciseUnlocks,
         });
+
+        // ── Analytics ──────────────────────────────────────────────────────
+        // Fire after `set` so a provider that inspects the store sees the
+        // updated state. All events emit — providers filter/sample.
+        track({
+          type: 'session_complete',
+          exerciseType: result.exerciseType,
+          domain,
+          difficulty: result.difficulty,
+          level: result.level,
+          accuracy: result.accuracy,
+          avgResponseMs: result.avgResponseTimeMs,
+          totalScore: result.totalScore,
+          xpEarned: bonusXP,
+          durationMs: result.totalDurationMs,
+        });
+        if (newDifficultyChange) {
+          // Same order source-of-truth as difficultyEngine's DIFFICULTY_ORDER.
+          const ORDER: ReadonlyArray<Difficulty> = ['beginner', 'easy', 'medium', 'hard'];
+          const isPromotion =
+            ORDER.indexOf(newDomainAdaptive) > ORDER.indexOf(prevDomain.adaptiveDifficulty);
+          track({
+            type: isPromotion ? 'difficulty_promoted' : 'difficulty_demoted',
+            from: prevDomain.adaptiveDifficulty,
+            to: newDomainAdaptive,
+            domain,
+          });
+        }
+        for (const unlock of newExerciseUnlocks.slice(state.pendingExerciseUnlocks.length)) {
+          track({
+            type: 'level_unlocked',
+            exerciseType: unlock.type,
+            fromLevel: unlock.fromLevel,
+            toLevel: unlock.toLevel,
+          });
+        }
+        for (const id of newlyUnlocked) {
+          track({ type: 'achievement_unlocked', id });
+        }
+        if (newStreak > state.streak) {
+          track({ type: 'streak_extended', streak: newStreak });
+        }
       },
 
       checkAndUpdateStreak: () => {
@@ -506,7 +549,14 @@ export const useProgressStore = create<ProgressState>()(
           today: todayStr(),
           yesterday: yesterdayStr(),
         });
-        if (patch) set({ ...patch, updatedAt: Date.now() });
+        if (patch) {
+          set({ ...patch, updatedAt: Date.now() });
+          track({
+            type: 'streak_broken',
+            previousStreak: state.streak,
+            usedShield: patch.recoveryShields != null,
+          });
+        }
       },
 
       clearPending: () => set({
