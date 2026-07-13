@@ -23,6 +23,9 @@ jobs:
       - name: TypeScript
         run: npx tsc --noEmit
 
+      - name: ESLint
+        run: npm run lint
+
       - name: Jest
         run: npm test -- --ci --coverage --maxWorkers=2
 

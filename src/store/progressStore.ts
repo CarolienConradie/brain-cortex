@@ -9,7 +9,7 @@ import { getLevelFromXP } from '../constants/levels';
 import type { AchievementId, UnlockedAchievement } from '../constants/achievements';
 import { ExerciseLevelState, migrateProgressStore } from './progressMigration';
 import { todayStr, yesterdayStr } from './progress/dates';
-import { applyStreakBonus, nextStreakAfterActivity, resolveStreakBreak, useRestDay } from './progress/streaks';
+import { applyStreakBonus, nextStreakAfterActivity, resolveStreakBreak, applyRestDay } from './progress/streaks';
 import { evaluateAchievements } from './progress/achievements';
 import { evaluateLevelUnlock } from './progress/levelUnlocks';
 import { applyLevelBest } from './progress/levelBests';
@@ -549,7 +549,7 @@ export const useProgressStore = create<ProgressState>()(
 
       takeRestDay: () => {
         const state = get();
-        const patch = useRestDay({
+        const patch = applyRestDay({
           streak: state.streak,
           recoveryShields: state.recoveryShields,
           lastActiveDate: state.lastActiveDate,
