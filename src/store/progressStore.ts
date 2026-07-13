@@ -12,6 +12,7 @@ import { todayStr, yesterdayStr } from './progress/dates';
 import { applyStreakBonus, nextStreakAfterActivity, resolveStreakBreak } from './progress/streaks';
 import { evaluateAchievements } from './progress/achievements';
 import { evaluateLevelUnlock } from './progress/levelUnlocks';
+import { applyLevelBest } from './progress/levelBests';
 
 export type { ExerciseLevelState } from './progressMigration';
 export { migrateProgressStore } from './progressMigration';
@@ -450,42 +451,8 @@ export const useProgressStore = create<ProgressState>()(
         }
 
         // ── Per-level best (Candy-Crush-style star system) ─────────────────────
-        // Every session updates the per-(exercise, level) best record so the
-        // Train ladder can render stars and personal bests. Skipped only for
-        // legacy sessions with no explicit `level` field.
-        let newBestPerLevel = state.bestPerLevel;
-        let newBestDelta: ProgressState['pendingBestDelta'] = null;
-        if (result.level != null) {
-          const typeBucket = state.bestPerLevel[result.exerciseType] ?? {};
-          const prevBest = typeBucket[result.level];
-          const merged = mergeLevelBest(prevBest, result);
-          newBestPerLevel = {
-            ...state.bestPerLevel,
-            [result.exerciseType]: {
-              ...typeBucket,
-              [result.level]: merged,
-            },
-          };
-          // Snapshot the before/after for the Results screen. `previousBestScore`
-          // is 0 on first clear — Results uses `isFirstClear` to word its copy
-          // ("First clear!" vs "New best!"). Star-tier change is computed off
-          // the merged (post-session) star value so it fires exactly when the
-          // player crosses 80% or 95% accuracy for the first time.
-          const previousStars = prevBest?.stars ?? 0;
-          newBestDelta = {
-            exerciseType: result.exerciseType,
-            level: result.level,
-            previousBestScore: prevBest?.bestScore ?? 0,
-            newBestScore: merged.bestScore,
-            sessionScore: result.totalScore,
-            isNewBest: result.totalScore >= merged.bestScore
-              && result.totalScore > (prevBest?.bestScore ?? 0),
-            previousStars,
-            newStars: merged.stars,
-            isNewStarTier: merged.stars > previousStars,
-            isFirstClear: (prevBest?.plays ?? 0) === 0,
-          };
-        }
+        const { bestPerLevel: newBestPerLevel, delta: newBestDelta } =
+          applyLevelBest(state.bestPerLevel, result);
 
         // ── Achievements ───────────────────────────────────────────────────────
         const alreadyUnlocked = new Set(state.unlockedAchievements.map((a) => a.id));
