@@ -11,6 +11,7 @@ import { AuthStackParamList } from '../types';
 import { Colors, FontSize, FontWeight, Spacing, Radius } from '../constants/theme';
 import PrimaryButton from '../components/PrimaryButton';
 import { useAuthStore } from '../store/authStore';
+import { preloadSounds } from '../utils/sound';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Welcome'>;
 
@@ -26,6 +27,7 @@ export default function WelcomeScreen({ navigation }: Props) {
   const loginAsDemo = useAuthStore((s) => s.loginAsDemo);
 
   useEffect(() => {
+    preloadSounds();
     Animated.parallel([
       Animated.timing(fadeAnim, { toValue: 1, duration: 700, useNativeDriver: true }),
       Animated.spring(slideAnim, {
@@ -49,14 +51,14 @@ export default function WelcomeScreen({ navigation }: Props) {
       showsVerticalScrollIndicator={false}
       bounces
     >
-      <View style={styles.heroSection}>
-        <View style={styles.heroVisual}>
-          <Text style={styles.heroEmoji}>🧠</Text>
-          <View style={styles.orbitDot1} />
-          <View style={styles.orbitDot2} />
-          <View style={styles.orbitDot3} />
+        <View style={styles.heroSection}>
+          <Animated.View style={[styles.heroVisual, { transform: [{ scale: fadeAnim }] }]}>
+            <Text style={styles.heroEmoji}>🧠</Text>
+            <View style={styles.orbitDot1} />
+            <View style={styles.orbitDot2} />
+            <View style={styles.orbitDot3} />
+          </Animated.View>
         </View>
-      </View>
 
       <Animated.View
         style={[
@@ -69,14 +71,14 @@ export default function WelcomeScreen({ navigation }: Props) {
           Quick daily exercises that sharpen your mental speed, memory, and focus — just 10 minutes a day.
         </Text>
 
-        <View style={styles.featuresRow}>
+        <Animated.View style={[styles.featuresRow, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
           {FEATURES.map((f) => (
             <View key={f.label} style={styles.featureChip}>
               <Text style={styles.featureIcon}>{f.icon}</Text>
               <Text style={styles.featureLabel}>{f.label}</Text>
             </View>
           ))}
-        </View>
+        </Animated.View>
 
         <View style={styles.actions}>
           <PrimaryButton

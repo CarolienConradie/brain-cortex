@@ -24,7 +24,7 @@ import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../con
 import { scoreQuestion, buildSessionResult } from '../../utils/scoringEngine';
 import { stepWithinSession } from '../../utils/difficultyEngine';
 import { ExerciseEngine } from '../../utils/engines';
-import { DifficultyVector, LevelSpec } from '../../utils/engines/levelSpec';
+
 import {
   getEngine,
   getQuestionCount,
@@ -40,7 +40,8 @@ import { useWorkoutStore } from '../../store/workoutStore';
 import { useProgressStore } from '../../store/progressStore';
 import { useEventLogStore } from '../../store/eventLogStore';
 import { useMistakeStore } from '../../store/mistakeStore';
-import { hapticLight, hapticSuccess, hapticError, hapticHeavy, hapticSelection } from '../../utils/haptics';
+import { hapticLight, hapticError } from '../../utils/haptics';
+import { playSound, preloadSounds } from '../../utils/sound';
 import ChoiceAnswer from './interactions/ChoiceAnswer';
 import SequenceTiles from './interactions/SequenceTiles';
 import { Stopwatch } from './components/Stopwatch';
@@ -137,6 +138,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
 
   useEffect(() => {
     isMounted.current = true;
+    preloadSounds();
     return () => {
       isMounted.current = false;
       studyAnimRef.current?.stop();
@@ -182,10 +184,12 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       n--;
       if (n < 0) {
         clearInterval(interval);
+        playSound('countdown');
         beginQuestion(0);
       } else {
         setCountdownNum(n);
         animateCountdownNumber();
+        if (n > 0) playSound('tick');
       }
     }, 1000);
   }, []);
@@ -310,7 +314,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     // accidental "walked away" answer from skewing the speed data).
     const responseTime = Math.min(timer.getQuestionElapsed(), RESPONSE_TIME_CAP_MS);
     const isCorrect = rawAnswer !== null && qEngine.isCorrect(question, rawAnswer);
-    if (isCorrect) hapticLight(); else if (rawAnswer !== null) hapticError();
+    if (isCorrect) { hapticLight(); playSound('correct'); } else if (rawAnswer !== null) { hapticError(); playSound('wrong'); }
 
     const newStreak = isCorrect ? streakRef.current + 1 : 0;
     streakRef.current = newStreak;

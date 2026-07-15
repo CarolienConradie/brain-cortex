@@ -13,6 +13,14 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Brain Cortex" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <!-- PWA service worker -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').catch(() => {});
+        });
+      }
+    </script>
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       /* These styles make the body full-height */
@@ -35,6 +43,12 @@
 
   <body>
     <!-- Use static rendering with Expo Router to support running without JavaScript. -->
+    <!-- PWA: Add to home screen prompt styling -->
+    <style>
+      @media all and (display-mode: standalone) {
+        body { -webkit-user-select: none; user-select: none; }
+      }
+    </style>
     <noscript>
       You need to enable JavaScript to run this app.
     </noscript>

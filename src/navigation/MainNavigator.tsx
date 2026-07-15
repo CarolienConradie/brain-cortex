@@ -1,5 +1,5 @@
-import React from 'react';
-import { Text, StyleSheet } from 'react-native';
+import React, { useRef, useCallback } from 'react';
+import { Text, StyleSheet, Animated, TouchableOpacity } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MainTabParamList } from '../types';
 import HomeScreen from '../screens/HomeScreen';
@@ -7,6 +7,7 @@ import ProfileScreen from '../screens/ProfileScreen';
 import ExerciseListScreen from '../screens/exercises/ExerciseListScreen';
 import AnalyticsScreen from '../screens/AnalyticsScreen';
 import { Colors, FontSize, FontWeight, Radius, Shadow } from '../constants/theme';
+import { playSound } from '../utils/sound';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
@@ -17,6 +18,27 @@ const TAB_ICONS: Record<keyof MainTabParamList, string> = {
   Profile: '👤',
 };
 
+function TabIcon({ routeName, focused }: { routeName: keyof MainTabParamList; focused: boolean }) {
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const handlePressIn = useCallback(() => {
+    Animated.sequence([
+      Animated.spring(scaleAnim, { toValue: 1.2, tension: 150, friction: 4, useNativeDriver: true }),
+      Animated.spring(scaleAnim, { toValue: 1, tension: 150, friction: 6, useNativeDriver: true }),
+    ]).start();
+    playSound('tap');
+  }, []);
+
+  return (
+    <Animated.View style={{ transform: [{ scale: scaleAnim }], alignItems: 'center', justifyContent: 'center' }}>
+      <TouchableOpacity onPressIn={handlePressIn} activeOpacity={1}>
+        <Text style={{ fontSize: 22, opacity: focused ? 1 : 0.5 }}>
+          {TAB_ICONS[routeName]}
+        </Text>
+      </TouchableOpacity>
+    </Animated.View>
+  );
+}
 
 export default function MainNavigator() {
   return (
@@ -29,9 +51,7 @@ export default function MainNavigator() {
         tabBarStyle: styles.tabBar,
         tabBarLabelStyle: styles.tabLabel,
         tabBarIcon: ({ focused }) => (
-          <Text style={{ fontSize: 22, opacity: focused ? 1 : 0.5 }}>
-            {TAB_ICONS[route.name as keyof MainTabParamList]}
-          </Text>
+          <TabIcon routeName={route.name as keyof MainTabParamList} focused={focused} />
         ),
       })}
     >

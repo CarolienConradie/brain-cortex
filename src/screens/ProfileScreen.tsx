@@ -8,6 +8,7 @@ import {
   Alert,
   Share,
   Switch,
+  Animated,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -43,8 +44,9 @@ import ProgressBar from '../components/ProgressBar';
 import TrainingCalendar from '../components/TrainingCalendar';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
 import { buildMasterySummary, MasteryRow } from '../utils/masterySummary';
-import { buildWeeklyProgress, WeekPoint } from '../utils/progressChart';
+import { buildWeeklyProgress } from '../utils/progressChart';
 import { getEngine } from '../utils/engines';
+import { useEntranceAnimation } from '../utils/animations';
 
 const REMINDER_PRESETS: { label: string; hour: number }[] = [
   { label: 'Morning', hour: 9 },
@@ -153,6 +155,14 @@ export default function ProfileScreen() {
     ]);
   };
 
+  const profileAnim = useEntranceAnimation(0);
+  const statsAnim = useEntranceAnimation(200);
+  const calendarAnim = useEntranceAnimation(300);
+  const domainsAnim = useEntranceAnimation(400);
+  const masteryAnim = useEntranceAnimation(500);
+  const achievementsAnim = useEntranceAnimation(600);
+  const reminderAnim = useEntranceAnimation(700);
+
   return (
     <ScrollView
       style={styles.flex}
@@ -163,7 +173,7 @@ export default function ProfileScreen() {
       showsVerticalScrollIndicator={false}
     >
       {/* Avatar & name */}
-      <View style={styles.profileHeader}>
+      <Animated.View style={[styles.profileHeader, profileAnim]}>
         <View style={styles.avatarCircle}>
           <Text style={styles.avatarText}>
             {user?.name?.charAt(0).toUpperCase() ?? 'U'}
@@ -179,10 +189,10 @@ export default function ProfileScreen() {
             <Text style={styles.shieldText}>🛡️ {recoveryShields} streak shield{recoveryShields > 1 ? 's' : ''}</Text>
           </View>
         )}
-      </View>
+      </Animated.View>
 
       {/* XP Progress */}
-      <Card variant="elevated" style={styles.xpCard}>
+      <Card variant="elevated" style={styles.xpCard} animated animationDelay={100}>
         <View style={styles.xpRow}>
           <Text style={styles.xpLabel}>Progress to Level {level + 1}</Text>
           <Text style={styles.xpValue}>
@@ -203,7 +213,7 @@ export default function ProfileScreen() {
       </Card>
 
       {/* Stats grid */}
-      <View style={styles.statsGrid}>
+      <Animated.View style={[styles.statsGrid, statsAnim]}>
         <StatCard icon="🧠" label="Brain Score" value={`${brainScore}`} suffix="/100" />
         <StatCard icon="🔥" label="Day Streak" value={`${streak}`} suffix=" days" />
         <StatCard icon="💪" label="Exercises" value={`${totalExercisesCompleted}`} suffix=" done" />
@@ -220,12 +230,12 @@ export default function ProfileScreen() {
           value={fastestAvgResponseTimeMs > 0 ? `${(fastestAvgResponseTimeMs / 1000).toFixed(1)}` : '—'}
           suffix={fastestAvgResponseTimeMs > 0 ? 's' : ''}
         />
-      </View>
+      </Animated.View>
 
       {/* Training calendar */}
-      <View style={styles.sectionHeader}>
+      <Animated.View style={[styles.sectionHeader, calendarAnim]}>
         <Text style={styles.sectionTitle}>📅 Training Calendar</Text>
-      </View>
+      </Animated.View>
       <Card variant="elevated" style={styles.calendarCard}>
         <TrainingCalendar history={sessionHistory} />
       </Card>
@@ -271,47 +281,47 @@ export default function ProfileScreen() {
       )}
 
       {/* Cognitive profile */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>🧩 Cognitive Profile</Text>
-      </View>
-      <View style={styles.domainGrid}>
-        {DOMAIN_ORDER.map((d) => {
-          const stat = domains[d];
-          const meta = DOMAIN_META[d];
-          const played = stat.sessions > 0 || baselineScores[d] != null;
-          return (
-            <View key={d} style={[styles.domainCard, !played && styles.domainCardLocked]}>
-              <Text style={[styles.domainIcon, !played && styles.iconLocked]}>{meta.icon}</Text>
-              <Text style={styles.domainLabel}>{meta.label}</Text>
-              {played ? (
-                <>
-                  <Text style={[styles.domainScore, { color: meta.color }]}>
-                    {stat.score}
-                    <Text style={styles.domainScoreMax}>/100</Text>
-                  </Text>
-                  <View style={styles.domainTrack}>
-                    <View style={[styles.domainFill, { width: `${stat.score}%`, backgroundColor: meta.color }]} />
+        <Animated.View style={[styles.sectionHeader, domainsAnim]}>
+          <Text style={styles.sectionTitle}>🧩 Cognitive Profile</Text>
+        </Animated.View>
+        <Animated.View style={[styles.domainGrid, domainsAnim]}>
+          {DOMAIN_ORDER.map((d) => {
+            const stat = domains[d];
+            const meta = DOMAIN_META[d];
+            const played = stat.sessions > 0 || baselineScores[d] != null;
+            return (
+              <View key={d} style={[styles.domainCard, !played && styles.domainCardLocked]}>
+                <Text style={[styles.domainIcon, !played && styles.iconLocked]}>{meta.icon}</Text>
+                <Text style={styles.domainLabel}>{meta.label}</Text>
+                {played ? (
+                  <>
+                    <Text style={[styles.domainScore, { color: meta.color }]}>
+                      {stat.score}
+                      <Text style={styles.domainScoreMax}>/100</Text>
+                    </Text>
+                    <View style={styles.domainTrack}>
+                      <View style={[styles.domainFill, { width: `${stat.score}%`, backgroundColor: meta.color }]} />
+                    </View>
+                  </>
+                ) : (
+                  <View style={styles.soonBadge}>
+                    <Text style={styles.soonText}>Coming soon</Text>
                   </View>
-                </>
-              ) : (
-                <View style={styles.soonBadge}>
-                  <Text style={styles.soonText}>Coming soon</Text>
-                </View>
-              )}
-            </View>
-          );
-        })}
-      </View>
+                )}
+              </View>
+            );
+          })}
+        </Animated.View>
 
       {/* Mastery — per-exercise level climb across every progression */}
       {masterySummary.totalLevelsAvailable > 0 && (
         <>
-          <View style={styles.sectionHeader}>
+          <Animated.View style={[styles.sectionHeader, masteryAnim]}>
             <Text style={styles.sectionTitle}>⛰ Mastery</Text>
             <Text style={styles.sectionCount}>
               {masterySummary.totalLevelsUnlocked}/{masterySummary.totalLevelsAvailable}
             </Text>
-          </View>
+          </Animated.View>
 
           <Card variant="elevated" style={styles.masteryCard} padding="lg">
             <View style={styles.masteryStatsRow}>
@@ -347,12 +357,12 @@ export default function ProfileScreen() {
       )}
 
       {/* Achievements */}
-      <View style={styles.sectionHeader}>
+      <Animated.View style={[styles.sectionHeader, achievementsAnim]}>
         <Text style={styles.sectionTitle}>🏆 Achievements</Text>
         <Text style={styles.sectionCount}>
           {unlockedAchievements.length}/{ACHIEVEMENT_ORDER.length}
         </Text>
-      </View>
+      </Animated.View>
 
       <View style={styles.achievementsGrid}>
         {ACHIEVEMENT_ORDER.map((id) => {
@@ -397,9 +407,9 @@ export default function ProfileScreen() {
       </View>
 
       {/* Daily reminder */}
-      <View style={styles.sectionHeader}>
+      <Animated.View style={[styles.sectionHeader, reminderAnim]}>
         <Text style={styles.sectionTitle}>🔔 Daily Reminder</Text>
-      </View>
+      </Animated.View>
       <Card variant="elevated" style={styles.reminderCard}>
         <View style={styles.reminderRow}>
           <View style={{ flex: 1 }}>
@@ -436,9 +446,9 @@ export default function ProfileScreen() {
       </Card>
 
       {/* Training data export */}
-      <View style={styles.sectionHeader}>
+      <Animated.View style={[styles.sectionHeader, reminderAnim]}>
         <Text style={styles.sectionTitle}>📊 Training Data</Text>
-      </View>
+      </Animated.View>
       <Text style={styles.dataNote}>{exportSummary(sessions)}</Text>
       <View style={styles.dataRow}>
         <TouchableOpacity style={styles.dataBtn} onPress={() => handleExport('csv')} activeOpacity={0.85}>

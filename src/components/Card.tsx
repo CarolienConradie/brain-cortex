@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, StyleSheet, ViewStyle } from 'react-native';
+import React, { useRef } from 'react';
+import { View, StyleSheet, ViewStyle, Animated } from 'react-native';
 import { Colors, Radius, Spacing, Shadow } from '../constants/theme';
 
 interface Props {
@@ -7,6 +7,8 @@ interface Props {
   style?: ViewStyle;
   variant?: 'default' | 'elevated' | 'tinted';
   padding?: 'none' | 'sm' | 'md' | 'lg';
+  animated?: boolean;
+  animationDelay?: number;
 }
 
 export default function Card({
@@ -14,18 +16,40 @@ export default function Card({
   style,
   variant = 'default',
   padding = 'md',
+  animated = false,
+  animationDelay = 0,
 }: Props) {
+  const scaleAnim = useRef(new Animated.Value(animated ? 0.92 : 1)).current;
+  const opacityAnim = useRef(new Animated.Value(animated ? 0 : 1)).current;
+
+  React.useEffect(() => {
+    if (!animated) return;
+    const timer = setTimeout(() => {
+      Animated.parallel([
+        Animated.spring(scaleAnim, { toValue: 1, tension: 100, friction: 10, useNativeDriver: true }),
+        Animated.timing(opacityAnim, { toValue: 1, duration: 350, useNativeDriver: true }),
+      ]).start();
+    }, animationDelay);
+    return () => clearTimeout(timer);
+  }, [animated, animationDelay]);
+
+  const Container = animated ? Animated.View : View;
+  const animStyle = animated
+    ? { opacity: opacityAnim as unknown as number, transform: [{ scale: scaleAnim as unknown as number }] }
+    : {};
+
   return (
-    <View
+    <Container
       style={[
         styles.base,
         styles[`variant_${variant}`],
         padding !== 'none' && styles[`padding_${padding}`],
+        animStyle,
         style,
       ]}
     >
       {children}
-    </View>
+    </Container>
   );
 }
 

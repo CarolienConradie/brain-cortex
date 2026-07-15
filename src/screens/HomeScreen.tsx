@@ -1,10 +1,11 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  Animated,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -33,6 +34,8 @@ import { levelToLegacyDifficulty } from '../utils/engines/levelSpec';
 import { getProgression } from '../utils/engines/progressions';
 import { findRustySkills, RustySkill } from '../utils/rustySkills';
 import { hapticSelection } from '../utils/haptics';
+import { useEntranceAnimation, useBounceAnimation } from '../utils/animations';
+import { preloadSounds } from '../utils/sound';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -46,6 +49,7 @@ export default function HomeScreen() {
 
   useEffect(() => {
     checkAndUpdateStreak();
+    preloadSounds();
   }, []);
 
   // Domains trained yesterday → deprioritised today (rotation).
@@ -156,13 +160,13 @@ export default function HomeScreen() {
 
       {/* Stats row */}
       <View style={styles.statsRow}>
-        <StatCard icon="🧠" value={`${brainScore}`} label="Brain Score" color={Colors.primaryLight} textColor={Colors.primary} />
-        <StatCard icon="🔥" value={`${streak}`} label="Day Streak" color="#FFF4E0" textColor={Colors.warning} />
-        <StatCard icon="⚡" value={`${xpEarnedToday}`} label="XP Today" color={Colors.accentLight} textColor={Colors.accent} />
+        <StatCard icon="🧠" value={`${brainScore}`} label="Brain Score" color={Colors.primaryLight} textColor={Colors.primary} delay={0} />
+        <StatCard icon="🔥" value={`${streak}`} label="Day Streak" color="#FFF4E0" textColor={Colors.warning} delay={80} />
+        <StatCard icon="⚡" value={`${xpEarnedToday}`} label="XP Today" color={Colors.accentLight} textColor={Colors.accent} delay={160} />
       </View>
 
       {/* Level progress */}
-      <Card variant="elevated" style={styles.sectionCard}>
+      <Card variant="elevated" style={styles.sectionCard} animated animationDelay={200}>
         <View style={styles.cardHeader}>
           <View>
             <Text style={styles.cardTitle}>Level {level}</Text>
@@ -288,11 +292,12 @@ export default function HomeScreen() {
         <Text style={styles.sectionCount}>{completedCount}/{totalCount}</Text>
       </View>
 
-      {workout.exercises.map((exercise) => (
+      {workout.exercises.map((exercise, i) => (
         <ExerciseItem
           key={exercise.id}
           exercise={exercise}
           onPress={() => handleStartExercise(exercise)}
+          index={i}
         />
       ))}
 
@@ -338,6 +343,19 @@ function WorkoutProgressBanner({
   onStartNext: () => void;
 }) {
   const progress = total > 0 ? completed / total : 0;
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    const anim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 1.05, duration: 1000, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 1, duration: 1000, useNativeDriver: true }),
+      ]),
+    );
+    anim.start();
+    return () => anim.stop();
+  }, []);
+
   return (
     <TouchableOpacity style={styles.workoutBanner} activeOpacity={0.9} onPress={onStartNext}>
       <View style={styles.workoutBannerLeft}>
@@ -354,16 +372,17 @@ function WorkoutProgressBanner({
           <View style={[styles.workoutProgressFill, { width: `${Math.round(progress * 100)}%` }]} />
         </View>
       </View>
-      <View style={styles.workoutBannerBtn}>
+      <Animated.View style={[styles.workoutBannerBtn, { transform: [{ scale: pulseAnim }] }]}>
         <Text style={styles.workoutBannerBtnText}>▶</Text>
-      </View>
+      </Animated.View>
     </TouchableOpacity>
   );
 }
 
 function WorkoutCompleteBanner({ totalXp, exerciseCount }: { totalXp: number; exerciseCount: number }) {
+  const bounceStyle = useBounceAnimation(true, 1.1);
   return (
-    <View style={styles.completeBanner}>
+    <Animated.View style={[styles.completeBanner, bounceStyle]}>
       <Text style={styles.completeEmoji}>🎉</Text>
       <View style={styles.completeBannerText}>
         <Text style={styles.completeBannerTitle}>Workout Complete!</Text>
@@ -372,26 +391,29 @@ function WorkoutCompleteBanner({ totalXp, exerciseCount }: { totalXp: number; ex
       <View style={styles.completeCheck}>
         <Text style={{ fontSize: 18, color: Colors.success }}>✓</Text>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
 function ExerciseItem({
   exercise,
   onPress,
+  index = 0,
 }: {
   exercise: AssignedExercise;
   onPress: () => void;
+  index?: number;
 }) {
-  // The session mixes the domain's games, so present it as a domain workout.
+  const animStyle = useEntranceAnimation(300 + index * 100);
   const domain = getEngine(exercise.exerciseType).meta.domain;
   const dMeta = DOMAIN_META[domain];
   const gameCount = getEnginesForDomain(domain).length;
   const reviewable = exercise.completed && !!exercise.result;
   const inert = exercise.completed && !exercise.result;
   return (
-    <TouchableOpacity activeOpacity={inert ? 1 : 0.8} onPress={onPress} disabled={inert}>
-      <Card variant="default" style={styles.exerciseCard} padding="md">
+    <Animated.View style={animStyle}>
+      <TouchableOpacity activeOpacity={inert ? 1 : 0.8} onPress={onPress} disabled={inert}>
+        <Card variant="default" style={styles.exerciseCard} padding="md">
         <View style={styles.exerciseRow}>
           <View style={[styles.exerciseIconWrap, { backgroundColor: `${dMeta.color}18` }]}>
             <Text style={{ fontSize: 22 }}>{dMeta.icon}</Text>
@@ -421,8 +443,9 @@ function ExerciseItem({
             {reviewable && <Text style={styles.viewStats}>View stats ›</Text>}
           </View>
         )}
-      </Card>
-    </TouchableOpacity>
+        </Card>
+      </TouchableOpacity>
+    </Animated.View>
   );
 }
 
@@ -440,14 +463,15 @@ function DifficultyPill(_props: { difficulty: string }) {
 }
 
 function StatCard({
-  icon, value, label, color, textColor,
-}: { icon: string; value: string; label: string; color: string; textColor: string }) {
+  icon, value, label, color, textColor, delay = 0,
+}: { icon: string; value: string; label: string; color: string; textColor: string; delay?: number }) {
+  const animStyle = useEntranceAnimation(delay);
   return (
-    <View style={[styles.statCard, { backgroundColor: color }]}>
+    <Animated.View style={[styles.statCard, { backgroundColor: color }, animStyle]}>
       <Text style={{ fontSize: 20 }}>{icon}</Text>
       <Text style={[styles.statValue, { color: textColor }]}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
-    </View>
+    </Animated.View>
   );
 }
 
