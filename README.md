@@ -54,8 +54,8 @@ A brain-training mobile app built with Expo / React Native. Train five cognitive
 ### Install
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/brain-cortex-app.git
-cd brain-cortex-app
+git clone https://github.com/YOUR_USERNAME/brain-cortex.git
+cd brain-cortex
 npm install
 ```
 
