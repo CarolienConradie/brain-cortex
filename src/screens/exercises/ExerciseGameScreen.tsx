@@ -45,6 +45,7 @@ import { playSound, preloadSounds } from '../../utils/sound';
 import ChoiceAnswer from './interactions/ChoiceAnswer';
 import SequenceTiles from './interactions/SequenceTiles';
 import { Stopwatch } from './components/Stopwatch';
+import QuitModal from './components/QuitModal';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ExerciseGame'>;
 
@@ -107,6 +108,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
    *  already revealed. Reset per question. */
   const [hintRevealed, setHintRevealed] = useState(false);
   const [runningScore, setRunningScore] = useState(0);
+  const [showQuitModal, setShowQuitModal] = useState(false);
 
   // Refs (avoid stale closures in timers/callbacks)
   const streakRef = useRef(0);
@@ -175,6 +177,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       source,
     });
     setPhase('countdown');
+    playSound('countdown');
     let n = COUNTDOWN_START;
     setCountdownNum(n);
     animateCountdownNumber();
@@ -430,34 +433,14 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   }, [exerciseType, difficulty, level, isBossRound, navigation, workoutDate, workoutExerciseId, source, markExerciseComplete, recordExercise, logSession]);
 
   // ─── Quit ─────────────────────────────────────────────────────────────────────
-  // The X button has to be reliable on every platform we ship to. `Alert.alert`
-  // is a no-op in React Native Web, so the button used to silently do nothing
-  // when the app was opened in a browser (the Expo web build is real). We use
-  // window.confirm there and fall back to a direct goBack if neither is
-  // available, so the button can never be "stuck".
   const handleQuit = useCallback(() => {
-    const proceed = () => {
-      studyAnimRef.current?.stop();
-      if (studyTimeoutRef.current) clearTimeout(studyTimeoutRef.current);
-      if (navigation.canGoBack()) {
-        navigation.goBack();
-      } else {
-        navigation.navigate('Main');
-      }
-    };
-
-    if (Platform.OS === 'web') {
-      const w = typeof window !== 'undefined' ? window : undefined;
-      if (!w || w.confirm('Quit exercise? Your progress will be lost.')) {
-        proceed();
-      }
-      return;
+    studyAnimRef.current?.stop();
+    if (studyTimeoutRef.current) clearTimeout(studyTimeoutRef.current);
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.navigate('Main');
     }
-
-    Alert.alert('Quit Exercise?', 'Your progress will be lost.', [
-      { text: 'Keep Going', style: 'cancel' },
-      { text: 'Quit', style: 'destructive', onPress: proceed },
-    ]);
   }, [navigation]);
 
   // ─── Derived display values ───────────────────────────────────────────────
@@ -527,7 +510,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
             : `${engine.meta.title} · adapts as you play`;
     return (
       <View style={[styles.fullScreen, { backgroundColor: screenBg }]}>
-        <TouchableOpacity style={[styles.quitBtn, { top: insets.top + 16 }]} onPress={handleQuit}>
+        <TouchableOpacity style={[styles.quitBtn, { top: insets.top + 16 }]} onPress={() => setShowQuitModal(true)}>
           <Text style={styles.quitBtnText}>✕</Text>
         </TouchableOpacity>
         {isBossRound && (
@@ -570,7 +553,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       <View style={[styles.flex, { backgroundColor: Colors.background }]}>
         {/* Top bar */}
         <View style={[styles.topBar, { paddingTop: insets.top + Spacing.sm }]}>
-          <TouchableOpacity style={styles.quitBtnDark} onPress={handleQuit}>
+          <TouchableOpacity style={styles.quitBtnDark} onPress={() => setShowQuitModal(true)}>
             <Text style={styles.quitBtnDarkText}>✕</Text>
           </TouchableOpacity>
 
@@ -794,6 +777,14 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
           )}
         </Animated.View>
       </View>
+      <QuitModal
+        visible={showQuitModal}
+        onKeepGoing={() => setShowQuitModal(false)}
+        onQuit={() => {
+          setShowQuitModal(false);
+          handleQuit();
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }
