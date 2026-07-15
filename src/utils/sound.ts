@@ -1,10 +1,24 @@
-import { Platform } from 'react-native';
 import { Audio } from 'expo-av';
 
 type SoundName = 'correct' | 'wrong' | 'countdown' | 'levelup' | 'tap' | 'confetti' | 'tick';
 
 let enabled = true;
 const cache = new Map<SoundName, Audio.Sound>();
+
+export function isSoundEnabled() {
+  return enabled;
+}
+
+export function setSoundEnabled(value: boolean) {
+  enabled = value;
+  if (!value) {
+    cache.forEach((sound) => {
+      sound.stopAsync().catch(() => {});
+      sound.unloadAsync().catch(() => {});
+    });
+    cache.clear();
+  }
+}
 
 function generateWavBase64(
   frequency: number,
@@ -311,21 +325,6 @@ export async function playSound(name: SoundName) {
   } catch {
     // Silent fail
   }
-}
-
-export function setSoundEnabled(value: boolean) {
-  enabled = value;
-  if (!value) {
-    cache.forEach((sound) => {
-      sound.stopAsync().catch(() => {});
-      sound.unloadAsync().catch(() => {});
-    });
-    cache.clear();
-  }
-}
-
-export function isSoundEnabled() {
-  return enabled;
 }
 
 export async function cleanupSounds() {

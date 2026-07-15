@@ -108,7 +108,16 @@ export default function ProfileScreen() {
   );
   const maxSessions = Math.max(1, ...weeklyProgress.map((w) => w.sessionsPlayed));
 
-  const { reminderEnabled, reminderHour, setReminderEnabled, setReminderHour } = useSettingsStore();
+  const {
+    reminderEnabled,
+    reminderHour,
+    setReminderEnabled,
+    setReminderHour,
+    soundEnabled,
+    hapticsEnabled,
+    setSoundEnabled,
+    setHapticsEnabled,
+  } = useSettingsStore();
   const suggestedHour = suggestReminderHour(sessionHistory);
   const effectiveHour = reminderHour ?? suggestedHour;
 
@@ -443,6 +452,35 @@ export default function ProfileScreen() {
             })}
           </View>
         )}
+      </Card>
+
+      {/* Sound & Haptics */}
+      <Animated.View style={[styles.sectionHeader, reminderAnim]}>
+        <Text style={styles.sectionTitle}>🎧 Sound & Haptics</Text>
+      </Animated.View>
+      <Card variant="elevated" style={styles.reminderCard}>
+        <View style={styles.reminderRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.reminderLabel}>Sound effects</Text>
+            <Text style={styles.reminderSub}>Play sounds for correct answers, level ups, and more</Text>
+          </View>
+          <Switch
+            value={soundEnabled}
+            onValueChange={setSoundEnabled}
+            trackColor={{ true: Colors.primary, false: Colors.border }}
+          />
+        </View>
+        <View style={[styles.reminderRow, { marginTop: Spacing.md }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.reminderLabel}>Haptic feedback</Text>
+            <Text style={styles.reminderSub}>Vibrate on interactions and results</Text>
+          </View>
+          <Switch
+            value={hapticsEnabled}
+            onValueChange={setHapticsEnabled}
+            trackColor={{ true: Colors.primary, false: Colors.border }}
+          />
+        </View>
       </Card>
 
       {/* Training data export */}

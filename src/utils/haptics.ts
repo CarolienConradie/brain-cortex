@@ -1,7 +1,15 @@
 import { Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
-const enabled = Platform.OS !== 'web';
+let enabled = Platform.OS !== 'web';
+
+export function setHapticsEnabled(value: boolean) {
+  enabled = value;
+}
+
+export function isHapticsEnabled() {
+  return enabled;
+}
 
 export function hapticSuccess() {
   if (enabled) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
