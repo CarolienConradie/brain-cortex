@@ -3,9 +3,9 @@ import React from 'react';
 const config = {
   logo: <span style={{ fontWeight: 800 }}>🧠 Brain Cortex Docs</span>,
   project: {
-    link: 'https://github.com/CarolienConradie/brain-cortex-app',
+    link: 'https://github.com/CarolienConradie/brain-cortex',
   },
-  docsRepositoryBase: 'https://github.com/CarolienConradie/brain-cortex-app/tree/main/docs',
+  docsRepositoryBase: 'https://github.com/CarolienConradie/brain-cortex/tree/main/docs',
   primaryHue: 250,
   footer: {
     text: `© ${new Date().getFullYear()} Brain Cortex`,

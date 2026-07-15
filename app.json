@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "brain-cortex-app",
-    "slug": "brain-cortex-app",
+    "name": "brain-cortex",
+    "slug": "brain-cortex",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
