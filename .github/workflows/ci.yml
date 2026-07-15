@@ -7,7 +7,7 @@ on:
 
 jobs:
   check:
-    name: typecheck + test
+    name: typecheck + build + test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +22,9 @@ jobs:
 
       - name: TypeScript
         run: npx tsc --noEmit
+
+      - name: Build web
+        run: npm run build:web
 
       - name: ESLint
         run: npm run lint
