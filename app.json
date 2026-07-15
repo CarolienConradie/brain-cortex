@@ -21,7 +21,11 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/icon.png"
+      "favicon": "./assets/icon.png",
+      "output": "single",
+      "build": {
+        "babel": { "include": ["expo-router"] }
+      }
     },
     "plugins": [
       "expo-web-browser",

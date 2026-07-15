@@ -27,6 +27,7 @@ import {
 import { getProgression } from '../../utils/engines/progressions';
 import { getLevel } from '../../utils/engines/levelSpec';
 import { hapticSuccess, hapticHeavy } from '../../utils/haptics';
+import { playSound, preloadSounds } from '../../utils/sound';
 import Card from '../../components/Card';
 import ProgressBar from '../../components/ProgressBar';
 import PrimaryButton from '../../components/PrimaryButton';
@@ -192,9 +193,14 @@ export default function ResultsScreen({ navigation, route }: Props) {
 
   useEffect(() => {
     clearPending();
+    preloadSounds();
     if (hasCelebration) {
       hapticHeavy();
       setTimeout(() => hapticSuccess(), 300);
+      setTimeout(() => playSound('levelup'), 100);
+      if (confettiCount >= 40) {
+        setTimeout(() => playSound('confetti'), 600);
+      }
     }
   }, []);
 

@@ -8,6 +8,7 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  Animated,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -16,6 +17,7 @@ import { useAuthStore } from '../store/authStore';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../constants/theme';
 import PrimaryButton from '../components/PrimaryButton';
 import GoogleSignInButton from '../components/GoogleSignInButton';
+import { useEntranceAnimation } from '../utils/animations';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Signup'>;
 
@@ -34,6 +36,8 @@ function validateFields(name: string, email: string, password: string): FieldErr
 
 export default function SignupScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const headerAnim = useEntranceAnimation(0);
+  const formAnim = useEntranceAnimation(150);
   const signup = useAuthStore((s) => s.signup);
   const isLoading = useAuthStore((s) => s.isLoading);
   const authError = useAuthStore((s) => s.authError);
@@ -75,13 +79,13 @@ export default function SignupScreen({ navigation }: Props) {
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
 
-        <View style={styles.header}>
+        <Animated.View style={[styles.header, headerAnim]}>
           <Text style={styles.logoEmoji}>🧠</Text>
           <Text style={styles.title}>Create account</Text>
           <Text style={styles.subtitle}>Start your cognitive training journey</Text>
-        </View>
+        </Animated.View>
 
-        <View style={styles.form}>
+        <Animated.View style={[styles.form, formAnim]}>
           {authError && (
             <View style={styles.errorBanner}>
               <Text style={styles.errorBannerIcon}>⚠️</Text>
@@ -164,7 +168,7 @@ export default function SignupScreen({ navigation }: Props) {
               <Text style={styles.loginLink}>Sign in</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </Animated.View>
       </ScrollView>
     </KeyboardAvoidingView>
   );

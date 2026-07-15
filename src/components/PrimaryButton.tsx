@@ -1,13 +1,15 @@
-import React from 'react';
+import React, { useRef, useCallback } from 'react';
 import {
   TouchableOpacity,
   Text,
   StyleSheet,
   ActivityIndicator,
+  Animated,
   ViewStyle,
   TextStyle,
 } from 'react-native';
 import { Colors, Radius, FontSize, FontWeight, Spacing } from '../constants/theme';
+import { playSound } from '../utils/sound';
 
 interface Props {
   label: string;
@@ -18,6 +20,7 @@ interface Props {
   size?: 'sm' | 'md' | 'lg';
   style?: ViewStyle;
   textStyle?: TextStyle;
+  sound?: boolean;
 }
 
 export default function PrimaryButton({
@@ -29,40 +32,59 @@ export default function PrimaryButton({
   size = 'lg',
   style,
   textStyle,
+  sound = true,
 }: Props) {
   const isDisabled = disabled || loading;
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const handlePress = useCallback(() => {
+    if (sound) playSound('tap');
+    onPress();
+  }, [sound, onPress]);
+
+  const handlePressIn = useCallback(() => {
+    Animated.spring(scaleAnim, { toValue: 0.95, tension: 150, friction: 6, useNativeDriver: true }).start();
+  }, []);
+
+  const handlePressOut = useCallback(() => {
+    Animated.spring(scaleAnim, { toValue: 1, tension: 150, friction: 6, useNativeDriver: true }).start();
+  }, []);
 
   return (
-    <TouchableOpacity
-      onPress={onPress}
-      disabled={isDisabled}
-      activeOpacity={0.75}
-      style={[
-        styles.base,
-        styles[`size_${size}`],
-        styles[`variant_${variant}`],
-        isDisabled && styles.disabled,
-        style,
-      ]}
-    >
-      {loading ? (
-        <ActivityIndicator
-          color={variant === 'primary' ? Colors.white : Colors.primary}
-          size="small"
-        />
-      ) : (
-        <Text
-          style={[
-            styles.label,
-            styles[`labelVariant_${variant}`],
-            styles[`labelSize_${size}`],
-            textStyle,
-          ]}
-        >
-          {label}
-        </Text>
-      )}
-    </TouchableOpacity>
+    <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+      <TouchableOpacity
+        onPress={handlePress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        disabled={isDisabled}
+        activeOpacity={0.75}
+        style={[
+          styles.base,
+          styles[`size_${size}`],
+          styles[`variant_${variant}`],
+          isDisabled && styles.disabled,
+          style,
+        ]}
+      >
+        {loading ? (
+          <ActivityIndicator
+            color={variant === 'primary' ? Colors.white : Colors.primary}
+            size="small"
+          />
+        ) : (
+          <Text
+            style={[
+              styles.label,
+              styles[`labelVariant_${variant}`],
+              styles[`labelSize_${size}`],
+              textStyle,
+            ]}
+          >
+            {label}
+          </Text>
+        )}
+      </TouchableOpacity>
+    </Animated.View>
   );
 }
 
