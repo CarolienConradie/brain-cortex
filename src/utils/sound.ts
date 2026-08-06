@@ -299,7 +299,7 @@ async function loadSound(name: SoundName): Promise<Audio.Sound> {
 
   const { sound } = await Audio.Sound.createAsync(
     { uri: SOUND_SOURCES[name] },
-    { shouldPlay: false, volume: name === 'tap' ? 0.3 : 0.5 },
+    { shouldPlay: false, volume: name === 'tap' || name === 'tick' ? 0.2 : 0.5 },
   );
   cache.set(name, sound);
   return sound;
@@ -320,8 +320,9 @@ export async function playSound(name: SoundName) {
   if (!enabled) return;
   try {
     const sound = await loadSound(name);
-    await sound.setPositionAsync(0);
-    await sound.playAsync();
+    // Fire-and-forget: awaiting setPositionAsync before playAsync adds a round-trip
+    // that visibly desyncs short cues (countdown ticks) from the animation.
+    sound.replayAsync().catch(() => {});
   } catch {
     // Silent fail
   }
