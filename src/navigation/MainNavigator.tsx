@@ -1,5 +1,5 @@
-import React, { useRef, useCallback } from 'react';
-import { Text, StyleSheet, Animated, TouchableOpacity } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Text, StyleSheet, Animated } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MainTabParamList } from '../types';
 import HomeScreen from '../screens/HomeScreen';
@@ -7,7 +7,6 @@ import ProfileScreen from '../screens/ProfileScreen';
 import ExerciseListScreen from '../screens/exercises/ExerciseListScreen';
 import AnalyticsScreen from '../screens/AnalyticsScreen';
 import { Colors, FontSize, FontWeight, Radius, Shadow } from '../constants/theme';
-import { playSound } from '../utils/sound';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
@@ -18,24 +17,24 @@ const TAB_ICONS: Record<keyof MainTabParamList, string> = {
   Profile: '👤',
 };
 
+// Pure presentational icon — no Touchable. The bottom-tab button owns the press;
+// wrapping this in TouchableOpacity swallows the tap on iOS and breaks navigation.
 function TabIcon({ routeName, focused }: { routeName: keyof MainTabParamList; focused: boolean }) {
-  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const scale = useRef(new Animated.Value(1)).current;
 
-  const handlePressIn = useCallback(() => {
+  useEffect(() => {
+    if (!focused) return;
     Animated.sequence([
-      Animated.spring(scaleAnim, { toValue: 1.2, tension: 150, friction: 4, useNativeDriver: true }),
-      Animated.spring(scaleAnim, { toValue: 1, tension: 150, friction: 6, useNativeDriver: true }),
+      Animated.spring(scale, { toValue: 1.2, tension: 150, friction: 4, useNativeDriver: true }),
+      Animated.spring(scale, { toValue: 1, tension: 150, friction: 6, useNativeDriver: true }),
     ]).start();
-    playSound('tap');
-  }, []);
+  }, [focused, scale]);
 
   return (
-    <Animated.View style={{ transform: [{ scale: scaleAnim }], alignItems: 'center', justifyContent: 'center' }}>
-      <TouchableOpacity onPressIn={handlePressIn} activeOpacity={1}>
-        <Text style={{ fontSize: 22, opacity: focused ? 1 : 0.5 }}>
-          {TAB_ICONS[routeName]}
-        </Text>
-      </TouchableOpacity>
+    <Animated.View style={{ transform: [{ scale }], alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontSize: 22, opacity: focused ? 1 : 0.5 }}>
+        {TAB_ICONS[routeName]}
+      </Text>
     </Animated.View>
   );
 }

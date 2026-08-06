@@ -177,22 +177,21 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       source,
     });
     setPhase('countdown');
-    playSound('countdown');
     let n = COUNTDOWN_START;
     setCountdownNum(n);
     animateCountdownNumber();
+    playSound('tick');
 
     const interval = setInterval(() => {
       if (!isMounted.current) { clearInterval(interval); return; }
       n--;
       if (n < 0) {
         clearInterval(interval);
-        playSound('countdown');
         beginQuestion(0);
       } else {
         setCountdownNum(n);
         animateCountdownNumber();
-        if (n > 0) playSound('tick');
+        playSound(n === 0 ? 'countdown' : 'tick');
       }
     }, 1000);
   }, []);
