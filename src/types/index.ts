@@ -7,6 +7,8 @@ export type RootStackParamList = {
   Gallery: undefined;
   Puzzle: undefined;
   Benchmark: undefined;
+  TimesTables: undefined;
+  BrainHealth: undefined;
   ExerciseGame: {
     difficulty: Difficulty;
     exerciseType: ExerciseType;
@@ -71,6 +73,8 @@ export type Difficulty = 'beginner' | 'easy' | 'medium' | 'hard';
 
 /** All exercise types. Only those registered in the engine registry are playable. */
 export type ExerciseType =
+  | 'ufov'
+  | 'times-tables'
   | 'multiplication'
   | 'addition'
   | 'mental-math'
@@ -95,7 +99,17 @@ export type CognitiveDomain = 'speed' | 'memory' | 'attention' | 'reasoning' | '
 export type ExerciseSource = 'workout' | 'train' | 'coach' | 'puzzle' | 'baseline' | 'benchmark' | 'marathon';
 
 /** How a question is presented and answered — selects the interaction UI. */
-export type InteractionKind = 'numeric-input' | 'multiple-choice' | 'sequence-recall' | 'tap-target';
+export type InteractionKind =
+  | 'numeric-input'
+  | 'multiple-choice'
+  | 'sequence-recall'
+  | 'tap-target'
+  /**
+   * Useful Field of View: a briefly-flashed display followed by a mask, then a
+   * two-part answer (what was at fixation, and where the peripheral target
+   * was). See utils/engines/ufov.
+   */
+  | 'ufov';
 
 export type GamePhase = 'loading' | 'countdown' | 'study' | 'question' | 'feedback' | 'done';
 

@@ -10,9 +10,14 @@ import { useDailyReminder } from './src/hooks/useDailyReminder';
 import { initSentry, Sentry } from './src/services/sentry';
 import { initAnalytics } from './src/services/analytics';
 import { createPostHogProvider } from './src/services/analytics/providers/posthog';
+import { initRecentItems } from './src/store/recentItemsPersistence';
+import { initFactMastery } from './src/store/factMasteryStore';
 
 // Fire before the component tree mounts so errors during render are captured.
 initSentry();
+
+// Point the Times Tables engine at the persisted per-fact mastery record.
+initFactMastery();
 
 // Wire the analytics provider if a key is configured. Without a key,
 // `createPostHogProvider` returns null and the default breadcrumb-only
@@ -30,6 +35,12 @@ function AppRoot() {
     // Wire up Firebase onAuthStateChanged — returns the unsubscribe function
     const unsubscribe = initAuthListener();
     return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    // Restore which bank items were shown recently, so word-bank exercises
+    // don't hand back the same questions every day.
+    void initRecentItems();
   }, []);
 
   return (

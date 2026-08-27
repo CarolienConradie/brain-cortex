@@ -19,6 +19,8 @@ import { getAvailableEngines, ExerciseEngine } from '../../utils/engines';
 import { getProgression } from '../../utils/engines/progressions';
 import { LevelProgression, humanizeMechanic, levelToLegacyDifficulty, getLevel } from '../../utils/engines/levelSpec';
 import { DOMAIN_META, DOMAIN_ORDER } from '../../constants/domains';
+import { useFactMasteryStore } from '../../store/factMasteryStore';
+import { allFacts, masterySummary } from '../../utils/factMastery';
 import { CognitiveDomain } from '../../types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -149,7 +151,35 @@ function EngineCard({
         />
       )}
 
+      {/* Times Tables is the one exercise with a fact-by-fact record, so it
+          gets a link straight to its 12 x 12 mastery grid. */}
+      {engine.meta.type === 'times-tables' && <TimesTablesGridLink />}
     </Card>
+  );
+}
+
+function TimesTablesGridLink() {
+  const navigation = useNavigation<Nav>();
+  const stats = useFactMasteryStore((s) => s.stats);
+  const facts = allFacts();
+  const mastered = masterySummary(facts, stats).mastered;
+
+  return (
+    <TouchableOpacity
+      style={styles.gridLink}
+      onPress={() => navigation.navigate('TimesTables')}
+      activeOpacity={0.8}
+      accessibilityRole="button"
+      accessibilityLabel={`Open the times tables grid. ${mastered} of ${facts.length} facts mastered.`}
+    >
+      <View style={styles.gridLinkText}>
+        <Text style={styles.gridLinkTitle}>Your 12 x 12 grid</Text>
+        <Text style={styles.gridLinkSub}>
+          {mastered} of {facts.length} facts known instantly
+        </Text>
+      </View>
+      <Text style={styles.gridLinkChevron}>›</Text>
+    </TouchableOpacity>
   );
 }
 
@@ -344,6 +374,20 @@ function formatBlocker(b: { kind: string; have: number; need: number }): string 
 }
 
 const styles = StyleSheet.create({
+  gridLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: Spacing.md,
+    padding: Spacing.md,
+    backgroundColor: Colors.primaryLight,
+    borderRadius: Radius.md,
+  },
+  gridLinkText: { gap: 2 },
+  gridLinkTitle: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: Colors.primaryDark },
+  gridLinkSub: { fontSize: FontSize.sm, color: Colors.textSecondary },
+  gridLinkChevron: { fontSize: 24, color: Colors.primaryDark },
+
   flex: { flex: 1, backgroundColor: Colors.background },
   container: { paddingHorizontal: Spacing.md },
   header: { marginBottom: Spacing.lg },

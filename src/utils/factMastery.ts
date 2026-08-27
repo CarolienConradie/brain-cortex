@@ -1,0 +1,208 @@
+/**
+ * Times-tables fact mastery — the model behind "do I actually know my tables?".
+ *
+ * The old multiplication drill sampled operands from a range at random. That
+ * can't answer the question the player is really asking, because nothing
+ * guarantees you ever *see* 7 × 8, let alone that you know it. This module
+ * tracks every fact individually and picks the next question from what you're
+ * weakest at, so coverage is a property of the drill rather than luck.
+ *
+ * Facts are stored unordered — 7 × 8 and 8 × 7 are the same fact, because
+ * knowing one is knowing the other. The 12 × 12 grid renders symmetrically as
+ * a result, which is also how the arithmetic actually works.
+ *
+ * Pure: no React Native imports, no storage. The zustand store owns
+ * persistence and the provider hook below lets engines read live stats
+ * without importing the store (which would drag AsyncStorage into unit tests).
+ */
+
+export const MAX_TABLE = 12;
+
+/** Answering within this window counts as recall rather than calculation. */
+export const FLUENT_MS = 3_500;
+
+/** Consecutive correct answers before a fact stops being "still learning". */
+const SOLID_STREAK = 3;
+
+export type FactKey = string;
+
+export interface FactStat {
+  attempts: number;
+  correct: number;
+  /** Consecutive correct answers. Any miss resets it to 0. */
+  streak: number;
+  /** ISO timestamp of the last attempt. */
+  lastSeen: string;
+  /** Response time of the most recent *correct* answer, in ms. */
+  lastMs?: number;
+  /** Fastest correct answer ever, in ms. */
+  bestMs?: number;
+}
+
+export type FactStats = Record<FactKey, FactStat>;
+
+/**
+ * How well a fact is known.
+ *   unseen   — never asked
+ *   shaky    — missed on the last attempt
+ *   learning — getting it right, but not yet consistently
+ *   strong   — consistently right, still visibly calculating
+ *   mastered — consistently right *and* fast enough to be recall
+ */
+export type MasteryState = 'unseen' | 'shaky' | 'learning' | 'strong' | 'mastered';
+
+export const MASTERY_ORDER: MasteryState[] = ['unseen', 'shaky', 'learning', 'strong', 'mastered'];
+
+/** Canonical key for a fact. Order-insensitive: 7×8 and 8×7 are one fact. */
+export function factKey(a: number, b: number): FactKey {
+  return a <= b ? `${a}x${b}` : `${b}x${a}`;
+}
+
+/** Parse a canonical key back into its two operands. */
+export function parseFactKey(key: FactKey): { a: number; b: number } {
+  const [a, b] = key.split('x').map(Number);
+  return { a, b };
+}
+
+/** Every distinct fact in the 1…12 tables — 78 of them, not 144. */
+export function allFacts(max = MAX_TABLE): FactKey[] {
+  const keys: FactKey[] = [];
+  for (let a = 1; a <= max; a++) {
+    for (let b = a; b <= max; b++) keys.push(factKey(a, b));
+  }
+  return keys;
+}
+
+/** Every fact involving at least one of the given tables. */
+export function factsForTables(tables: number[], max = MAX_TABLE): FactKey[] {
+  const active = new Set(tables);
+  const keys: FactKey[] = [];
+  for (let a = 1; a <= max; a++) {
+    for (let b = a; b <= max; b++) {
+      if (active.has(a) || active.has(b)) keys.push(factKey(a, b));
+    }
+  }
+  return keys;
+}
+
+export function masteryOf(stat: FactStat | undefined): MasteryState {
+  if (!stat || stat.attempts === 0) return 'unseen';
+  if (stat.streak === 0) return 'shaky';
+  if (stat.streak < SOLID_STREAK) return 'learning';
+  return (stat.lastMs ?? Infinity) <= FLUENT_MS ? 'mastered' : 'strong';
+}
+
+/** Apply one answer to a fact's stats. Returns the new stat (does not mutate). */
+export function applyAttempt(
+  stat: FactStat | undefined,
+  correct: boolean,
+  responseMs: number,
+  now: Date = new Date(),
+): FactStat {
+  const prev: FactStat = stat ?? { attempts: 0, correct: 0, streak: 0, lastSeen: now.toISOString() };
+  return {
+    attempts: prev.attempts + 1,
+    correct: prev.correct + (correct ? 1 : 0),
+    streak: correct ? prev.streak + 1 : 0,
+    lastSeen: now.toISOString(),
+    lastMs: correct ? responseMs : prev.lastMs,
+    bestMs: correct ? Math.min(prev.bestMs ?? Infinity, responseMs) : prev.bestMs,
+  };
+}
+
+/**
+ * How long a fact in each state can rest before it's worth revisiting. Even a
+ * mastered fact decays, which is the whole point of coming back daily.
+ */
+const REVIEW_AFTER_DAYS: Record<MasteryState, number> = {
+  unseen: 0,
+  shaky: 0,
+  learning: 0,
+  strong: 1,
+  mastered: 4,
+};
+
+function daysSince(iso: string | undefined, now: Date): number {
+  if (!iso) return Infinity;
+  const then = Date.parse(iso);
+  if (Number.isNaN(then)) return Infinity;
+  return (now.getTime() - then) / 86_400_000;
+}
+
+/**
+ * Selection weight for a fact. Weighted rather than strictly ordered: a hard
+ * priority queue would drill the same three misses over and over, which reads
+ * as punishment. This biases hard toward weak facts while still mixing in
+ * enough of the rest that a session feels like practice, not a penalty box.
+ */
+export function selectionWeight(
+  key: FactKey,
+  stats: FactStats,
+  now: Date = new Date(),
+): number {
+  const stat = stats[key];
+  const state = masteryOf(stat);
+  const base = { unseen: 6, shaky: 10, learning: 4, strong: 2, mastered: 1 }[state];
+  const overdue = daysSince(stat?.lastSeen, now) >= REVIEW_AFTER_DAYS[state];
+  return overdue ? base * 2 : base;
+}
+
+/**
+ * Pick the next fact to ask. `exclude` keeps a session from asking the same
+ * fact twice in a row, which otherwise happens often once the weak set is small.
+ */
+export function selectNextFact(
+  candidates: FactKey[],
+  stats: FactStats,
+  options: { exclude?: FactKey[]; now?: Date; random?: () => number } = {},
+): FactKey {
+  if (candidates.length === 0) throw new Error('selectNextFact: no candidate facts');
+  const now = options.now ?? new Date();
+  const random = options.random ?? Math.random;
+  const excluded = new Set(options.exclude ?? []);
+
+  let pool = candidates.filter((k) => !excluded.has(k));
+  if (pool.length === 0) pool = candidates;
+
+  const weights = pool.map((k) => selectionWeight(k, stats, now));
+  const total = weights.reduce((sum, w) => sum + w, 0);
+  let roll = random() * total;
+  for (let i = 0; i < pool.length; i++) {
+    roll -= weights[i];
+    if (roll <= 0) return pool[i];
+  }
+  return pool[pool.length - 1];
+}
+
+/** Counts by mastery state across a set of facts — drives the grid summary. */
+export function masterySummary(
+  keys: FactKey[],
+  stats: FactStats,
+): Record<MasteryState, number> {
+  const counts: Record<MasteryState, number> = {
+    unseen: 0, shaky: 0, learning: 0, strong: 0, mastered: 0,
+  };
+  keys.forEach((k) => { counts[masteryOf(stats[k])] += 1; });
+  return counts;
+}
+
+// ─── Live stats provider ────────────────────────────────────────────────────
+//
+// Engines need the player's real stats to choose a question, but must not
+// import the zustand store (that would pull AsyncStorage into every unit test).
+// The app wires the real source in at startup; tests inject their own.
+
+let statsProvider: () => FactStats = () => ({});
+
+export function setFactStatsProvider(fn: () => FactStats): void {
+  statsProvider = fn;
+}
+
+export function currentFactStats(): FactStats {
+  return statsProvider();
+}
+
+/** Test helper — restores the empty default provider. */
+export function resetFactStatsProvider(): void {
+  statsProvider = () => ({});
+}

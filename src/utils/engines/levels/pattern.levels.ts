@@ -48,7 +48,7 @@ export const patternProgression: LevelProgression = {
         distractorCount: 3,
         custom: {
           legacyDifficulty: 'easy',
-          rules: ['arith-small', 'arith-large'],
+          rules: ['arith-small', 'arith-large', 'alternating'],
         },
       },
       unlock: { minSessions: 3, minAccuracy: 0.85 },
@@ -62,7 +62,7 @@ export const patternProgression: LevelProgression = {
         distractorCount: 3,
         custom: {
           legacyDifficulty: 'medium',
-          rules: ['arith-large', 'increasing-diff'],
+          rules: ['arith-small', 'arith-large', 'alternating', 'increasing-diff'],
         },
       },
       unlock: { minSessions: 3, minAccuracy: 0.85, minStreak: 2 },
@@ -76,7 +76,7 @@ export const patternProgression: LevelProgression = {
         distractorCount: 4,
         custom: {
           legacyDifficulty: 'medium',
-          rules: ['arith-large', 'increasing-diff', 'geometric'],
+          rules: ['arith-large', 'alternating', 'increasing-diff', 'fibonacci', 'geometric'],
         },
       },
       unlock: { minSessions: 3, minAccuracy: 0.85, minStreak: 2 },
@@ -90,7 +90,7 @@ export const patternProgression: LevelProgression = {
         distractorCount: 5,
         custom: {
           legacyDifficulty: 'hard',
-          rules: ['arith-small', 'arith-large', 'increasing-diff', 'geometric'],
+          rules: ['arith-small', 'arith-large', 'alternating', 'increasing-diff', 'fibonacci', 'geometric', 'multiply-add', 'squares'],
         },
       },
       unlock: { minSessions: 4, minAccuracy: 0.9, minStreak: 3 },
@@ -105,7 +105,7 @@ export const patternProgression: LevelProgression = {
         distractorCount: 5,
         custom: {
           legacyDifficulty: 'hard',
-          rules: ['arith-small', 'arith-large', 'increasing-diff', 'geometric'],
+          rules: ['arith-small', 'arith-large', 'alternating', 'increasing-diff', 'fibonacci', 'geometric', 'multiply-add', 'squares'],
         },
       },
       // Boss gates the next tier.
@@ -120,7 +120,7 @@ export const patternProgression: LevelProgression = {
         distractorCount: 5,
         custom: {
           legacyDifficulty: 'hard',
-          rules: ['arith-small', 'arith-large', 'increasing-diff', 'geometric'],
+          rules: ['arith-small', 'arith-large', 'alternating', 'increasing-diff', 'fibonacci', 'geometric', 'multiply-add', 'squares'],
         },
       },
       unlock: { minSessions: 3, minAccuracy: 0.85 },
@@ -135,7 +135,7 @@ export const patternProgression: LevelProgression = {
         distractorCount: 6,
         custom: {
           legacyDifficulty: 'hard',
-          rules: ['arith-large', 'increasing-diff', 'geometric'],
+          rules: ['arith-large', 'alternating', 'increasing-diff', 'fibonacci', 'geometric'],
         },
       },
       unlock: { minSessions: 3, minAccuracy: 0.85, minStreak: 2 },
@@ -149,7 +149,7 @@ export const patternProgression: LevelProgression = {
         distractorCount: 6,
         custom: {
           legacyDifficulty: 'hard',
-          rules: ['arith-large', 'increasing-diff', 'geometric'],
+          rules: ['arith-large', 'alternating', 'increasing-diff', 'fibonacci', 'geometric'],
         },
       },
       unlock: { minSessions: 4, minAccuracy: 0.85, minStreak: 2 },
@@ -163,7 +163,7 @@ export const patternProgression: LevelProgression = {
         distractorCount: 6,
         custom: {
           legacyDifficulty: 'hard',
-          rules: ['arith-large', 'increasing-diff', 'geometric'],
+          rules: ['arith-large', 'alternating', 'increasing-diff', 'fibonacci', 'geometric'],
         },
       },
       unlock: { minSessions: 4, minAccuracy: 0.88, minStreak: 3 },
@@ -177,7 +177,7 @@ export const patternProgression: LevelProgression = {
         distractorCount: 7,
         custom: {
           legacyDifficulty: 'hard',
-          rules: ['arith-large', 'increasing-diff', 'geometric'],
+          rules: ['arith-large', 'alternating', 'increasing-diff', 'fibonacci', 'geometric'],
         },
       },
       unlock: { minSessions: 4, minAccuracy: 0.9, minStreak: 3 },
@@ -192,7 +192,7 @@ export const patternProgression: LevelProgression = {
         distractorCount: 7,
         custom: {
           legacyDifficulty: 'hard',
-          rules: ['arith-large', 'increasing-diff', 'geometric'],
+          rules: ['arith-large', 'alternating', 'increasing-diff', 'fibonacci', 'geometric'],
         },
       },
       unlock: {},

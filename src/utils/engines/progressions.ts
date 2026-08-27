@@ -1,6 +1,8 @@
 import { ExerciseType } from '../../types';
 import { LevelProgression } from './levelSpec';
 import { multiplicationProgression } from './levels/multiplication.levels';
+import { timesTablesProgression } from './levels/timesTables.levels';
+import { ufovProgression } from './levels/ufov.levels';
 import { mentalMathProgression } from './levels/mentalMath.levels';
 import { memoryProgression } from './levels/memory.levels';
 import { spellingProgression } from './levels/spelling.levels';
@@ -49,6 +51,8 @@ function buildDefaultRegistry(): Partial<Record<ExerciseType, LevelProgression>>
   return {
     'mental-math': mentalMathProgression,
     multiplication: multiplicationProgression,
+    'times-tables': timesTablesProgression,
+    ufov: ufovProgression,
     'memory-sequence': memoryProgression,
     spelling: spellingProgression,
     pattern: patternProgression,

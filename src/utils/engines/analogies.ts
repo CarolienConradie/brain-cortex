@@ -1,6 +1,7 @@
 import { Difficulty, ExerciseQuestion } from '../../types';
 import { ExerciseEngine } from './types';
 import { DifficultyVector } from './levelSpec';
+import { pickFresh } from './recentItems';
 
 interface Analogy {
   a: string;
@@ -156,9 +157,6 @@ const CLOSE_DISTRACTORS: Record<string, string[]> = {
   hard: ['resolve', 'insight', 'tension', 'balance', 'theory', 'method', 'concept', 'symbol', 'notion', 'virtue', 'aspect'],
 };
 
-const recentlyShown: string[] = [];
-const RECENT_WINDOW = 25;
-
 function shuffle<T>(arr: T[]): T[] {
   const r = [...arr];
   for (let i = r.length - 1; i > 0; i--) {
@@ -180,11 +178,7 @@ function resolveParams(difficulty: Difficulty, vector?: DifficultyVector) {
 function makeAnalogyQuestion(difficulty: Difficulty, vector?: DifficultyVector): ExerciseQuestion {
   const { pool, distractorCount, useClose, hintLevel } = resolveParams(difficulty, vector);
   const list = BANK[pool] ?? BANK.beginner;
-  const fresh = list.filter((e) => !recentlyShown.includes(e.a));
-  const candidates = fresh.length > 0 ? fresh : list;
-  const entry = candidates[Math.floor(Math.random() * candidates.length)];
-  recentlyShown.push(entry.a);
-  if (recentlyShown.length > RECENT_WINDOW) recentlyShown.shift();
+  const entry = pickFresh(`analogies:${pool}`, list, (e) => `${e.a}|${e.c}`);
 
   const distractorSource = useClose
     ? shuffle(
@@ -202,7 +196,7 @@ function makeAnalogyQuestion(difficulty: Difficulty, vector?: DifficultyVector):
     : undefined;
 
   return {
-    id: `analogy_${Date.now()}_${Math.floor(Math.random() * candidates.length)}`,
+    id: `analogy_${Date.now()}_${Math.floor(Math.random() * 100000)}`,
     prompt: `${entry.a} → ${entry.b},  ${entry.c} → ?`,
     displayText,
     choices: shuffle([entry.d, ...distractors]),

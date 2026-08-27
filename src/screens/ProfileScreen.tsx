@@ -514,6 +514,22 @@ export default function ProfileScreen() {
         </View>
       </Card>
 
+      {/* What helps your brain — the honest evidence section. */}
+      <TouchableOpacity
+        style={styles.brainHealthBtn}
+        onPress={() => navigation.navigate('BrainHealth')}
+        activeOpacity={0.85}
+      >
+        <Text style={styles.brainHealthIcon}>🧠</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.brainHealthTitle}>What helps your brain</Text>
+          <Text style={styles.brainHealthSub}>
+            What training here does and doesn't do — and what the evidence backs
+          </Text>
+        </View>
+        <Text style={styles.brainHealthChevron}>›</Text>
+      </TouchableOpacity>
+
       {/* Share */}
       <TouchableOpacity style={styles.shareBtn} onPress={handleShare} activeOpacity={0.85}>
         <Text style={styles.shareText}>📤 Share my progress</Text>
@@ -645,6 +661,19 @@ const masteryStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  brainHealthBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    padding: Spacing.md,
+    backgroundColor: Colors.primaryLight,
+    borderRadius: Radius.lg,
+  },
+  brainHealthIcon: { fontSize: 26 },
+  brainHealthTitle: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: Colors.primaryDark },
+  brainHealthSub: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 1 },
+  brainHealthChevron: { fontSize: 24, color: Colors.primaryDark },
+
   flex: { flex: 1, backgroundColor: Colors.background },
   container: { paddingHorizontal: Spacing.md },
 

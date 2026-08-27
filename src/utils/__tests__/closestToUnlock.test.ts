@@ -36,73 +36,96 @@ describe('pickClosestToUnlock', () => {
   });
 
   it('returns null when every registered progression is already at the top', () => {
-    __setProgressionForTesting('multiplication', progression('multiplication', 2));
+    __setProgressionForTesting('pattern', progression('pattern', 2));
     const levels: Partial<Record<ExerciseType, ExerciseLevelState>> = {
-      multiplication: { highestUnlocked: 2, currentLevel: 2 },
+      pattern: { highestUnlocked: 2, currentLevel: 2 },
     };
     expect(pickClosestToUnlock([], levels)).toBeNull();
   });
 
   it('returns the only candidate when one progression has a next level', () => {
-    const prog = progression('multiplication', 4);
-    __setProgressionForTesting('multiplication', prog);
-    const levels = { multiplication: { highestUnlocked: 1, currentLevel: 1 } };
+    const prog = progression('pattern', 4);
+    __setProgressionForTesting('pattern', prog);
+    const levels = { pattern: { highestUnlocked: 1, currentLevel: 1 } };
     const hist: SessionLike[] = [
-      session({ exerciseType: 'multiplication' }),
-      session({ exerciseType: 'multiplication' }),
+      session({ exerciseType: 'pattern' }),
+      session({ exerciseType: 'pattern' }),
     ];
     const result = pickClosestToUnlock(hist, levels);
-    expect(result?.exerciseType).toBe('multiplication');
+    expect(result?.exerciseType).toBe('pattern');
     expect(result?.nextLevel.level).toBe(2);
     // 2/4 sessions → 0.5 progress.
     expect(result?.progressToNext).toBeCloseTo(0.5, 5);
   });
 
   it('picks the exercise with the highest progressToNext among multiple candidates', () => {
-    __setProgressionForTesting('multiplication', progression('multiplication', 4));
-    __setProgressionForTesting('addition',       progression('addition', 4));
+    __setProgressionForTesting('pattern', progression('pattern', 4));
+    __setProgressionForTesting('stroop',       progression('stroop', 4));
 
     const levels = {
-      multiplication: { highestUnlocked: 1, currentLevel: 1 },
-      addition:       { highestUnlocked: 1, currentLevel: 1 },
+      pattern: { highestUnlocked: 1, currentLevel: 1 },
+      stroop:         { highestUnlocked: 1, currentLevel: 1 },
     };
-    // Multiplication: 3/4 sessions; Addition: 1/4 sessions. → multiplication wins.
+    // Pattern: 3/4 sessions; Stroop: 1/4 sessions. → pattern wins.
     const hist: SessionLike[] = [
-      session({ exerciseType: 'multiplication' }),
-      session({ exerciseType: 'multiplication' }),
-      session({ exerciseType: 'multiplication' }),
-      session({ exerciseType: 'addition' }),
+      session({ exerciseType: 'pattern' }),
+      session({ exerciseType: 'pattern' }),
+      session({ exerciseType: 'pattern' }),
+      session({ exerciseType: 'stroop' }),
     ];
     const result = pickClosestToUnlock(hist, levels);
-    expect(result?.exerciseType).toBe('multiplication');
+    expect(result?.exerciseType).toBe('pattern');
     expect(result?.progressToNext).toBeCloseTo(0.75, 5);
   });
 
   it('only scans the explicitly-passed progressedTypes when provided', () => {
-    __setProgressionForTesting('multiplication', progression('multiplication', 4));
-    __setProgressionForTesting('addition',       progression('addition', 4));
+    __setProgressionForTesting('pattern', progression('pattern', 4));
+    __setProgressionForTesting('stroop',       progression('stroop', 4));
     const levels = {
-      multiplication: { highestUnlocked: 1, currentLevel: 1 },
-      addition:       { highestUnlocked: 1, currentLevel: 1 },
+      pattern: { highestUnlocked: 1, currentLevel: 1 },
+      stroop:         { highestUnlocked: 1, currentLevel: 1 },
     };
     const hist: SessionLike[] = [
-      session({ exerciseType: 'multiplication' }),
-      session({ exerciseType: 'multiplication' }),
-      session({ exerciseType: 'multiplication' }),
-      session({ exerciseType: 'addition' }),
+      session({ exerciseType: 'pattern' }),
+      session({ exerciseType: 'pattern' }),
+      session({ exerciseType: 'pattern' }),
+      session({ exerciseType: 'stroop' }),
     ];
-    const result = pickClosestToUnlock(hist, levels, ['addition']);
-    // Even though multiplication has higher progress, we restricted to addition.
-    expect(result?.exerciseType).toBe('addition');
+    const result = pickClosestToUnlock(hist, levels, ['stroop']);
+    // Even though pattern has higher progress, we restricted to stroop.
+    expect(result?.exerciseType).toBe('stroop');
   });
 
   it('falls back to currentLevel=1 when no levelState entry exists yet', () => {
-    __setProgressionForTesting('multiplication', progression('multiplication', 2));
-    const hist: SessionLike[] = [session({ exerciseType: 'multiplication' })];
+    __setProgressionForTesting('pattern', progression('pattern', 2));
+    const hist: SessionLike[] = [session({ exerciseType: 'pattern' })];
     const result = pickClosestToUnlock(hist, {});
     // 1/2 sessions on the inferred default level.
     expect(result?.currentLevel).toBe(1);
     expect(result?.progressToNext).toBeCloseTo(0.5, 5);
+  });
+});
+
+describe('pickClosestToUnlock — retired engines', () => {
+  beforeEach(() => __clearProgressionsForTesting());
+  afterAll(() => __restoreDefaultProgressionsForTesting());
+
+  it('skips exercises that are no longer in the Train list', () => {
+    // `multiplication` is a registered progression on a hidden engine — kept
+    // so old sessions still render. Home was prompting the player to unlock
+    // a level on it, which they can't reach.
+    __setProgressionForTesting('multiplication', progression('multiplication', 4));
+    const levels = { multiplication: { highestUnlocked: 1, currentLevel: 1 } };
+    const hist: SessionLike[] = [session({ exerciseType: 'multiplication' })];
+    expect(pickClosestToUnlock(hist, levels)).toBeNull();
+  });
+
+  it('still honours an explicit type list, hidden or not', () => {
+    __setProgressionForTesting('multiplication', progression('multiplication', 4));
+    const levels = { multiplication: { highestUnlocked: 1, currentLevel: 1 } };
+    const hist: SessionLike[] = [session({ exerciseType: 'multiplication' })];
+    expect(pickClosestToUnlock(hist, levels, ['multiplication'])?.exerciseType)
+      .toBe('multiplication');
   });
 });
 

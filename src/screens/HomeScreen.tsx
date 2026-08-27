@@ -257,6 +257,21 @@ export default function HomeScreen() {
       {/* Puzzle of the Day */}
       <PuzzleCard solved={puzzleSolved} onOpen={() => navigation.navigate('Puzzle')} />
 
+      {/* Today's Workout list */}
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>Today's Workouts</Text>
+        <Text style={styles.sectionCount}>{completedCount}/{totalCount}</Text>
+      </View>
+
+      {workout.exercises.map((exercise, i) => (
+        <ExerciseItem
+          key={exercise.id}
+          exercise={exercise}
+          onPress={() => handleStartExercise(exercise)}
+          index={i}
+        />
+      ))}
+
       {/* Cognitive domains */}
       {playedDomains.length > 0 && (
         <>
@@ -285,21 +300,6 @@ export default function HomeScreen() {
           </View>
         </>
       )}
-
-      {/* Today's Workout list */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Today's Workouts</Text>
-        <Text style={styles.sectionCount}>{completedCount}/{totalCount}</Text>
-      </View>
-
-      {workout.exercises.map((exercise, i) => (
-        <ExerciseItem
-          key={exercise.id}
-          exercise={exercise}
-          onPress={() => handleStartExercise(exercise)}
-          index={i}
-        />
-      ))}
 
       {/* Achievement preview */}
       {recentAchievements.length > 0 && (

@@ -30,6 +30,8 @@ import { hapticSuccess, hapticHeavy } from '../../utils/haptics';
 import { playSound, preloadSounds } from '../../utils/sound';
 import Card from '../../components/Card';
 import ProgressBar from '../../components/ProgressBar';
+import { describeChallenge } from '../../utils/adaptiveDifficulty';
+import { useCalibrationStore } from '../../store/calibrationStore';
 import PrimaryButton from '../../components/PrimaryButton';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Results'>;
@@ -120,6 +122,22 @@ function formatDuration(ms: number): string {
   return m > 0 ? `${m}m ${rem}s` : `${rem}s`;
 }
 
+const CHALLENGE_BG: Record<string, string> = {
+  'settling-in': Colors.primaryLight,
+  mastered: Colors.successLight,
+  'too-easy': Colors.warningLight,
+  'sweet-spot': Colors.successLight,
+  'too-hard': Colors.errorLight,
+};
+
+const CHALLENGE_FG: Record<string, string> = {
+  'settling-in': Colors.primaryDark,
+  mastered: Colors.success,
+  'too-easy': Colors.warning,
+  'sweet-spot': Colors.success,
+  'too-hard': Colors.error,
+};
+
 export default function ResultsScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const { sessionResult, workoutDate, review } = route.params;
@@ -142,6 +160,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
   // helpers but is never shown in the UI.
   const progression = getProgression(exerciseType);
   const levelSpec = progression && level != null ? getLevel(progression, level) : undefined;
+  const getCalibration = useCalibrationStore((s) => s.get);
   const tierLabel = isBossRound
     ? 'Boss Round'
     : levelSpec
@@ -205,6 +224,13 @@ export default function ResultsScreen({ navigation, route }: Props) {
   }, []);
 
   const grade = gradeSession(accuracy, totalScore, difficulty);
+  // Framing depends on how long they've been at this level: a clean sweep on
+  // a brand-new level is a good start, not a mis-pitch. See describeChallenge.
+  const challenge = describeChallenge(accuracy, {
+    sessionsAtLevel: level == null ? 0 : getCalibration(exerciseType, level).sessions,
+    atTopOfLadder:
+      progression != null && level != null && getLevel(progression, level + 1) == null,
+  });
   const gradeMeta = GRADE_META[grade];
   const correctCount = questions.filter((q) => q.isCorrect).length;
   const wrongQuestions = questions.filter((q) => !q.isCorrect);
@@ -373,6 +399,17 @@ export default function ResultsScreen({ navigation, route }: Props) {
               showPercent
               animated
             />
+          </View>
+
+          {/* Where this session sat relative to the learning sweet spot.
+              Deliberately context-aware: a clean sweep is a good start on a
+              new level and the goal at the top of a ladder — it only reads as
+              "outgrown" in between. See utils/adaptiveDifficulty. */}
+          <View style={[styles.challengeRow, { backgroundColor: CHALLENGE_BG[challenge.band] }]}>
+            <Text style={[styles.challengeLabel, { color: CHALLENGE_FG[challenge.band] }]}>
+              {challenge.label}
+            </Text>
+            <Text style={styles.challengeDetail}>{challenge.detail}</Text>
           </View>
         </Card>
 
@@ -707,6 +744,14 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.semibold,
     color: Colors.text,
   },
+  challengeRow: {
+    marginTop: Spacing.md,
+    padding: Spacing.sm,
+    borderRadius: Radius.md,
+    gap: 2,
+  },
+  challengeLabel: { fontSize: FontSize.sm, fontWeight: FontWeight.bold },
+  challengeDetail: { fontSize: FontSize.sm, color: Colors.textSecondary },
   accuracyFraction: {
     fontSize: FontSize.sm,
     fontWeight: FontWeight.medium,

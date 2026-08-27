@@ -1,5 +1,6 @@
 import { Difficulty, ExerciseQuestion } from '../../types';
 import { ExerciseEngine } from './types';
+import { pickFresh } from './recentItems';
 
 interface SentenceEntry {
   wrong: string;
@@ -138,9 +139,6 @@ const BANK: Record<Difficulty, SentenceEntry[]> = {
   ],
 };
 
-const recentlyShown: string[] = [];
-const RECENT_WINDOW = 25;
-
 function shuffle<T>(arr: T[]): T[] {
   const r = [...arr];
   for (let i = r.length - 1; i > 0; i--) {
@@ -152,11 +150,7 @@ function shuffle<T>(arr: T[]): T[] {
 
 function makeSentenceFixQuestion(difficulty: Difficulty): ExerciseQuestion {
   const list = BANK[difficulty];
-  const fresh = list.filter((e) => !recentlyShown.includes(e.wrong));
-  const pool = fresh.length > 0 ? fresh : list;
-  const entry = pool[Math.floor(Math.random() * pool.length)];
-  recentlyShown.push(entry.wrong);
-  if (recentlyShown.length > RECENT_WINDOW) recentlyShown.shift();
+  const entry = pickFresh(`sentence-fix:${difficulty}`, list, (e) => e.wrong);
 
   const otherCorrects = list
     .filter((e) => e !== entry)
