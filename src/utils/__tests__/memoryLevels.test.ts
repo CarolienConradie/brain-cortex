@@ -22,20 +22,56 @@ describe('memory progression', () => {
     expect(lengths[lengths.length - 1]).toBeGreaterThan(lengths[0]);
   });
 
-  it('tightens the study window across the ladder', () => {
-    const studyMs = memoryProgression.levels.map((l) => l.vector.studyMs ?? Infinity);
-    // First level gives more study time than the last.
-    expect(studyMs[0]).toBeGreaterThan(studyMs[studyMs.length - 1]);
+  it('tightens the per-item study budget across the ladder', () => {
+    // Study time is a budget for the *whole* sequence, so the meaningful
+    // measure is ms per item. A flat or shrinking total while the sequence
+    // grows is what made the old curve unplayable.
+    const perItem = memoryProgression.levels.map(
+      (l) => (l.vector.studyMs ?? 0) / (l.vector.itemCount ?? 1),
+    );
+    expect(perItem[0]).toBeGreaterThan(perItem[perItem.length - 1]);
+    // …but it never collapses. Below ~600ms an item there isn't time to
+    // encode anything, however good your memory is.
+    perItem.forEach((ms) => expect(ms).toBeGreaterThanOrEqual(600));
+  });
+
+  it('never introduces a new mechanic and a longer sequence at once', () => {
+    // One new thing at a time: the level where a rule, a symbol pool or a time
+    // squeeze first appears must not also push the sequence past the longest
+    // one the player has already cleared. `memoryLoad` is exempt — it *is* the
+    // length-growth mechanic, and those levels introduce nothing else.
+    const seen = new Set<string>(['memoryLoad']);
+    let longestSoFar = 0;
+    memoryProgression.levels.forEach((level) => {
+      const introduces = level.mechanics.filter((m) => !seen.has(m));
+      const itemCount = level.vector.itemCount ?? 0;
+      if (introduces.length > 0) {
+        expect({ level: level.level, introduces, itemCount }).toEqual({
+          level: level.level,
+          introduces,
+          itemCount: Math.min(itemCount, longestSoFar || itemCount),
+        });
+      }
+      introduces.forEach((m) => seen.add(m));
+      longestSoFar = Math.max(longestSoFar, itemCount);
+    });
+  });
+
+  it('keeps the ceiling within human reach', () => {
+    // Backward span for abstract symbols tops out around 7 for exceptional
+    // players. A ladder that ends above that just stops being completable.
+    const last = memoryProgression.levels[memoryProgression.levels.length - 1];
+    expect(last.vector.itemCount).toBeLessThanOrEqual(7);
   });
 
   it('introduces each new mechanic at a distinct level', () => {
     const firstWith = (m: string) =>
       memoryProgression.levels.find((l) => l.mechanics.includes(m as never))?.level;
     expect(firstWith('distractors')).toBe(2);
-    expect(firstWith('timePressure')).toBe(3);
+    expect(firstWith('memoryLoad')).toBe(3);
     expect(firstWith('extraRules')).toBe(4);
     expect(firstWith('abstraction')).toBe(5);
-    expect(firstWith('memoryLoad')).toBe(6);
+    expect(firstWith('timePressure')).toBe(8);
     expect(firstWith('boss')).toBe(7);
   });
 

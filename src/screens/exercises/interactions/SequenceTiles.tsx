@@ -8,12 +8,15 @@ export default function SequenceTiles({
   onTap,
   onUndo,
   disabled,
+  symbolColors,
 }: {
   tiles: string[];
   usedIndices: number[];
   onTap: (index: number) => void;
   onUndo: () => void;
   disabled?: boolean;
+  /** Optional per-symbol colour, supplied by levels that opt into colour coding. */
+  symbolColors?: Record<string, string>;
 }) {
   const used = new Set(usedIndices);
   return (
@@ -29,7 +32,15 @@ export default function SequenceTiles({
               disabled={disabled || isUsed}
               activeOpacity={0.8}
             >
-              <Text style={[styles.tileText, isUsed && styles.tileTextUsed]}>{t}</Text>
+              <Text
+                style={[
+                  styles.tileText,
+                  symbolColors?.[t] ? { color: symbolColors[t] } : null,
+                  isUsed && styles.tileTextUsed,
+                ]}
+              >
+                {t}
+              </Text>
             </TouchableOpacity>
           );
         })}

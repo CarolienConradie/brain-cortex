@@ -92,7 +92,14 @@ export function generateNonDuplicateQuestion(input: {
 }): { question: ExerciseQuestion; key: string } {
   const keyOf = (x: ExerciseQuestion) => {
     const seq = x.payload?.sequence;
-    return Array.isArray(seq) ? (seq as string[]).join(',') : x.displayText;
+    if (Array.isArray(seq)) return (seq as string[]).join(',');
+    if (x.displayText) return x.displayText;
+    // Purely visual exercises (UFOV) carry no display text. Fall back to the
+    // parts of the payload that define the trial, or every question would look
+    // like a duplicate of the last one and burn the re-roll budget each time.
+    const { centre, peripheral } = x.payload ?? {};
+    if (centre != null) return `${centre}:${peripheral}`;
+    return x.id;
   };
   const max = input.maxAttempts ?? 4;
   let q = input.qEngine.generateOne(input.difficulty, input.vector);

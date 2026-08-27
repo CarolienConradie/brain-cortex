@@ -1,5 +1,6 @@
 import { Difficulty, ExerciseQuestion } from '../../types';
 import { ExerciseEngine } from './types';
+import { pickFresh } from './recentItems';
 
 const BANK: Record<Difficulty, { word: string; match: string }[]> = {
   beginner: [
@@ -183,9 +184,6 @@ const DISTRACTORS = [
   'somber', 'subtle', 'vulgar', 'witty', 'absurd', 'candid', 'docile', 'fervent',
 ];
 
-const recentlyShown: string[] = [];
-const RECENT_WINDOW = 30;
-
 function shuffle<T>(arr: T[]): T[] {
   const r = [...arr];
   for (let i = r.length - 1; i > 0; i--) {
@@ -197,11 +195,7 @@ function shuffle<T>(arr: T[]): T[] {
 
 function makeWordQuestion(difficulty: Difficulty): ExerciseQuestion {
   const list = BANK[difficulty];
-  const fresh = list.filter((e) => !recentlyShown.includes(e.word));
-  const pool = fresh.length > 0 ? fresh : list;
-  const entry = pool[Math.floor(Math.random() * pool.length)];
-  recentlyShown.push(entry.word);
-  if (recentlyShown.length > RECENT_WINDOW) recentlyShown.shift();
+  const entry = pickFresh(`word-match:${difficulty}`, list, (e) => e.word);
 
   const distractors = shuffle(DISTRACTORS.filter((w) => w !== entry.match)).slice(0, 3);
   return {

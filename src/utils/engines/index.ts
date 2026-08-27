@@ -1,6 +1,8 @@
 import { ExerciseType } from '../../types';
 import { ExerciseEngine } from './types';
 import { multiplicationEngine } from './multiplication';
+import { timesTablesEngine } from './timesTables';
+import { ufovEngine } from './ufov';
 import { additionEngine } from './addition';
 import { mentalMathEngine } from './mentalMath';
 import { patternEngine } from './pattern';
@@ -28,6 +30,7 @@ export * from './types';
 const ENGINES: Partial<Record<ExerciseType, ExerciseEngine>> = {
   // speed
   'mental-math': mentalMathEngine,
+  'times-tables': timesTablesEngine,
   multiplication: multiplicationEngine,
   addition: additionEngine,
   // reasoning
@@ -39,6 +42,7 @@ const ENGINES: Partial<Record<ExerciseType, ExerciseEngine>> = {
   'number-memory': numberMemoryEngine,
   'word-list-recall': wordListRecallEngine,
   // attention
+  ufov: ufovEngine,
   'focus-count': attentionEngine,
   'odd-symbol': oddSymbolEngine,
   stroop: stroopEngine,

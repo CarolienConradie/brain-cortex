@@ -23,6 +23,9 @@ import {
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../constants/theme';
 import { scoreQuestion, buildSessionResult } from '../../utils/scoringEngine';
 import { stepWithinSession } from '../../utils/difficultyEngine';
+import { adaptiveVectorFor, stepIntensity } from '../../utils/adaptiveDifficulty';
+import { useCalibrationStore } from '../../store/calibrationStore';
+import { getProgression } from '../../utils/engines/progressions';
 import { ExerciseEngine } from '../../utils/engines';
 
 import {
@@ -40,10 +43,13 @@ import { useWorkoutStore } from '../../store/workoutStore';
 import { useProgressStore } from '../../store/progressStore';
 import { useEventLogStore } from '../../store/eventLogStore';
 import { useMistakeStore } from '../../store/mistakeStore';
+import { useFactMasteryStore } from '../../store/factMasteryStore';
 import { hapticLight, hapticError } from '../../utils/haptics';
 import { playSound, preloadSounds } from '../../utils/sound';
 import ChoiceAnswer from './interactions/ChoiceAnswer';
 import SequenceTiles from './interactions/SequenceTiles';
+import UfovDisplay from './interactions/UfovDisplay';
+import UfovAnswer from './interactions/UfovAnswer';
 import { Stopwatch } from './components/Stopwatch';
 import QuitModal from './components/QuitModal';
 
@@ -52,6 +58,10 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ExerciseGame'>;
 const FEEDBACK_MS = 900;
 const COUNTDOWN_START = 3;
 const RESPONSE_TIME_CAP_MS = 60_000; // data hygiene: ignore "walked away" outliers
+/** Side of the square UFOV display. Fixed so eccentricity means the same
+ *  thing on every device — a peripheral target that drifts closer on a small
+ *  screen would quietly make the exercise easier there. */
+const UFOV_SIZE = 300;
 
 export default function ExerciseGameScreen({ navigation, route }: Props) {
   const { difficulty, exerciseType, workoutDate, workoutExerciseId, source, mix, level, marathon, marathonLevels } = route.params;
@@ -59,6 +69,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const recordExercise = useProgressStore((s) => s.recordExercise);
   const logSession = useEventLogStore((s) => s.logSession);
   const recordMistake = useMistakeStore((s) => s.recordMistake);
+  const recordFactAttempt = useFactMasteryStore((s) => s.recordAttempt);
   const insets = useSafeAreaInsets();
   const timer = useGameTimer();
 
@@ -79,6 +90,25 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     [exerciseType, level]
   );
   const useVector = levelVector != null;
+
+  // ── Difficulty sweet spot ──
+  // Hold the player near 85% correct — the training accuracy that maximises
+  // rate of learning (Wilson et al., 2019). `intensity` is where they sit
+  // inside the chosen level; it rides a weighted staircase during the session
+  // and is remembered between them. See utils/adaptiveDifficulty.
+  const getCalibration = useCalibrationStore((s) => s.get);
+  const recordCalibration = useCalibrationStore((s) => s.record);
+  const progression = useMemo(() => getProgression(exerciseType), [exerciseType]);
+  const calibrationAtStart = useMemo(
+    () => (level == null ? null : getCalibration(exerciseType, level)),
+    // Read once per session — this must not change underneath a running game.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [exerciseType, level],
+  );
+  const intensityRef = useRef(calibrationAtStart?.intensity ?? 0);
+  // Questions answered at this level before today. Sets the staircase step
+  // size: big steps while we're still finding the player's band.
+  const trialsRef = useRef(calibrationAtStart?.trials ?? 0);
 
   const startParTime = useMemo(
     () => engine.parTimeMs(difficulty, levelVector),
@@ -204,10 +234,15 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     // Rotate through the domain's games (pool[0] is the chosen one).
     const qEngine = enginePool[index % enginePool.length];
     currentEngineRef.current = qEngine;
+    // The chosen level, nudged by how the player is doing right now. Marathon
+    // mode keeps each engine on its own level vector untouched.
+    const tunedVector = marathon
+      ? levelVector
+      : adaptiveVectorFor({ progression, level, intensity: intensityRef.current }) ?? levelVector;
     const vectorForCall = resolveQuestionVector({
       qEngine,
       primaryEngine: engine,
-      levelVector,
+      levelVector: tunedVector,
       marathon,
       marathonLevels,
     });
@@ -233,12 +268,15 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     setHintRevealed(false);
 
     const studyMs = qEngine.studyDurationMs?.(diff, vectorForCall);
-    if (questionInteraction === 'sequence-recall' && studyMs) {
+    // Any interaction that declares a study duration gets a study phase —
+    // memory sequences show their symbols, UFOV runs its fixation → flash →
+    // mask sequence.
+    if (studyMs && (questionInteraction === 'sequence-recall' || questionInteraction === 'ufov')) {
       beginStudy(index, studyMs, q);
     } else {
       beginRecall(index);
     }
-  }, [enginePool, engine, levelVector]);
+  }, [enginePool, engine, levelVector, progression, level, marathon]);
 
   const beginStudy = useCallback((index: number, studyMs: number, _q: ExerciseQuestion) => {
     setPhase('study');
@@ -325,6 +363,13 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       setLastIsCorrect(isCorrect);
     }
 
+    // Times Tables tags each question with the fact it drew, so the 12 x 12
+    // mastery grid updates from the same answer the score comes from.
+    const factKey = question.payload?.factKey;
+    if (typeof factKey === 'string' && rawAnswer !== null) {
+      recordFactAttempt(factKey, isCorrect, responseTime);
+    }
+
     if (!isCorrect && rawAnswer !== null) {
       recordMistake({
         exerciseType: qEngine.meta.type,
@@ -360,6 +405,15 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       responseMs: responseTime,
       questionIndex: index,
     });
+
+    // ── Difficulty sweet spot: one staircase step per answer ──
+    // Runs for level-driven sessions, which is the main path. Correct nudges
+    // the load up a little; a miss eases it back ~5.7x as far, which is the
+    // ratio that converges on 85% accuracy.
+    if (useVector && !marathon && rawAnswer !== null) {
+      intensityRef.current = stepIntensity(intensityRef.current, isCorrect, trialsRef.current);
+      trialsRef.current += 1;
+    }
 
     // ── Real-time adaptive difficulty (CAT) ──
     // Level-driven sessions hold the chosen tier all the way through. For
@@ -397,11 +451,19 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
         beginQuestion(index + 1);
       }
     }, FEEDBACK_MS);
-  }, [engine, useVector, totalQuestions]);
+  }, [engine, useVector, totalQuestions, marathon]);
 
   // ─── Finish ──────────────────────────────────────────────────────────────────
   const finishGame = useCallback((finalResults: QuestionResult[]) => {
     setPhase('done');
+    // Remember where this player settled, so the next session starts pitched
+    // at their level rather than at a generic guess.
+    if (useVector && !marathon && level != null) {
+      recordCalibration(exerciseType, level, {
+        intensity: intensityRef.current,
+        questionsAnswered: finalResults.length,
+      });
+    }
     // Session is labelled by the chosen difficulty; CAT varied it in-session.
     const sessionResult = buildSessionResult(
       finalResults,
@@ -445,6 +507,14 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   // ─── Derived display values ───────────────────────────────────────────────
   const question = currentQuestion;
   const sequence = (question?.payload?.sequence as string[] | undefined) ?? [];
+  // Levels that opt into colour coding ship a symbol → colour map so the
+  // shapes carry a redundant visual cue (see the memory engine's SHAPE_COLORS).
+  const symbolColors = question?.payload?.symbolColors as Record<string, string> | undefined;
+
+  // Useful Field of View trial data. The display sequences fixation → flash →
+  // mask itself; the screen just gives it the payload and a size.
+  const isUfov = liveInteraction === 'ufov';
+  const ufovPeripheral = (question?.payload?.peripheral ?? null) as number | null;
   const tiles = question?.choices ?? [];
   const studyBarWidth = studyBarAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
 
@@ -586,8 +656,10 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
           </View>
         </View>
 
-        {/* Study countdown bar — only while memorising a sequence */}
-        {isStudy && (
+        {/* Study countdown bar — only while memorising a sequence. A UFOV
+            trial is over in a couple of hundred milliseconds, so a countdown
+            there would be pure distraction (and a cue to when the flash lands). */}
+        {isStudy && !isUfov && (
           <View style={styles.timerTrack}>
             <Animated.View
               style={[styles.timerFill, { width: studyBarWidth, backgroundColor: Colors.accent }]}
@@ -595,13 +667,30 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
           </View>
         )}
 
-        {isStudy ? (
+        {isStudy && isUfov ? (
+          <View style={styles.questionArea}>
+            <Text style={styles.studyLabel}>👁️ Eyes on the cross</Text>
+            <UfovDisplay
+              centre={String(question?.payload?.centre ?? 'car')}
+              peripheral={ufovPeripheral}
+              eccentricity={Number(question?.payload?.eccentricity ?? 0.55)}
+              distractors={(question?.payload?.distractors ?? []) as never}
+              exposureMs={Number(question?.payload?.exposureMs ?? 300)}
+              size={UFOV_SIZE}
+            />
+            <Text style={styles.studyHint}>Don't look around — let it come to you</Text>
+          </View>
+        ) : isStudy ? (
           <View style={styles.questionArea}>
             <Text style={styles.studyLabel}>🧠 Memorize the sequence</Text>
             <View style={styles.studyRow}>
               {sequence.map((s, i) => (
                 <View key={i} style={styles.studySymbolWrap}>
-                  <Text style={styles.studySymbol}>{s}</Text>
+                  <Text
+                    style={[styles.studySymbol, symbolColors?.[s] ? { color: symbolColors[s] } : null]}
+                  >
+                    {s}
+                  </Text>
                 </View>
               ))}
             </View>
@@ -643,15 +732,23 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
 
               {liveInteraction === 'sequence-recall' ? (
                 <View style={styles.slotsRow}>
-                  {sequence.map((_, k) => (
-                    <View key={k} style={styles.slot}>
-                      <Text style={styles.slotText}>
-                        {k < seqAnswer.length ? tiles[seqAnswer[k]] : ''}
-                      </Text>
-                    </View>
-                  ))}
+                  {sequence.map((_, k) => {
+                    const filled = k < seqAnswer.length ? tiles[seqAnswer[k]] : '';
+                    return (
+                      <View key={k} style={styles.slot}>
+                        <Text
+                          style={[
+                            styles.slotText,
+                            filled && symbolColors?.[filled] ? { color: symbolColors[filled] } : null,
+                          ]}
+                        >
+                          {filled}
+                        </Text>
+                      </View>
+                    );
+                  })}
                 </View>
-              ) : (
+              ) : isUfov ? null : (
                 <Animated.Text
                   // adjustsFontSizeToFit + numberOfLines is the React Native
                   // way to guarantee text won't run off the side or land on
@@ -744,6 +841,14 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
                 />
               )}
 
+              {isUfov && (
+                <UfovAnswer
+                  askPeripheral={ufovPeripheral != null}
+                  onAnswer={(a) => commitAnswer(currentIndex, a)}
+                  disabled={phase !== 'question'}
+                />
+              )}
+
               {liveInteraction === 'sequence-recall' && (
                 <SequenceTiles
                   tiles={tiles}
@@ -751,6 +856,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
                   onTap={handleTapTile}
                   onUndo={handleUndoTile}
                   disabled={phase !== 'question'}
+                  symbolColors={symbolColors}
                 />
               )}
             </View>

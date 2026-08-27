@@ -11,6 +11,8 @@ import { ExerciseEngine } from './types';
  * memory-specific knobs from `vector.custom`:
  *   - `recall: 'forward' | 'backward'` — order the user must tap.
  *   - `pool:   'fruits' | 'shapes' | 'digits'` — symbol set (abstraction).
+ *   - `colorCoded: boolean` — render shapes in fixed per-shape colours as a
+ *     redundant cue (see SHAPE_COLORS).
  * Without a vector, falls back to the legacy Difficulty-keyed defaults so
  * non-progression callers (workouts, mistake-replay) keep working.
  */
@@ -22,8 +24,37 @@ const POOLS: Record<SymbolPool, string[]> = {
   fruits: ['🍎', '🍌', '🍇', '🍓', '🍊', '🥝', '🍉', '🫐', '🍒', '🥥', '🍍', '🥭'],
   // Geometric shapes are harder to subvocalise than named fruits — true
   // abstraction load, not just a re-skin.
-  shapes: ['▲', '■', '●', '◆', '★', '✚', '◢', '◐', '▽', '⬢', '◇', '⬟'],
+  //
+  // Every silhouette here is distinguishable at a glance. The old set paired
+  // near-identical glyphs (◆/◇, ⬢/⬟, ▲/▽/◢, ●/◐) which made the exercise a
+  // test of visual discrimination under time pressure rather than of working
+  // memory — players lost sequences they had actually remembered correctly.
+  // Kept to glyphs with near-universal font coverage (geometric block + card
+  // suits + common dingbats) so nothing renders as tofu on Android.
+  shapes: ['▲', '■', '●', '★', '✚', '◆', '⬢', '▬', '➤', '♥', '♠', '♣'],
   digits: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
+};
+
+/**
+ * Fixed colour per shape, used only when a level opts in via
+ * `custom.colorCoded`. Colour is a redundant cue: it never replaces the shape,
+ * it just gives the visual system a second handle on each item so the load
+ * lands on memory instead of on telling glyphs apart. Levels that are meant to
+ * be hard (bosses, the L10+ tier) leave it off and stay monochrome.
+ */
+const SHAPE_COLORS: Record<string, string> = {
+  '▲': '#E53E3E',
+  '■': '#3182CE',
+  '●': '#38A169',
+  '★': '#D69E2E',
+  '✚': '#805AD5',
+  '◆': '#DD6B20',
+  '⬢': '#0D9488',
+  '▬': '#4A5568',
+  '➤': '#2B6CB0',
+  '♥': '#D53F8C',
+  '♠': '#1A365D',
+  '♣': '#276749',
 };
 
 const LENGTH: Record<Difficulty, number> = { beginner: 2, easy: 3, medium: 4, hard: 5 };
@@ -52,6 +83,17 @@ function isRecall(r: unknown): r is RecallDir {
   return r === 'forward' || r === 'backward';
 }
 
+/** Colour map for the tiles in play, or undefined when the level is monochrome. */
+function colorsFor(tiles: string[], enabled: boolean): Record<string, string> | undefined {
+  if (!enabled) return undefined;
+  const map: Record<string, string> = {};
+  for (const t of tiles) {
+    const c = SHAPE_COLORS[t];
+    if (c) map[t] = c;
+  }
+  return Object.keys(map).length > 0 ? map : undefined;
+}
+
 function resolveSpec(
   difficulty: Difficulty,
   vector: DifficultyVector | undefined,
@@ -62,6 +104,7 @@ function resolveSpec(
   parTimeMs: number;
   pool: SymbolPool;
   recall: RecallDir;
+  colorCoded: boolean;
 } {
   const customPool = vector?.custom?.pool;
   const customRecall = vector?.custom?.recall;
@@ -72,6 +115,7 @@ function resolveSpec(
     parTimeMs: vector?.parTimeMs ?? TIME_LIMITS[difficulty],
     pool: isPool(customPool) ? customPool : 'fruits',
     recall: isRecall(customRecall) ? customRecall : 'forward',
+    colorCoded: vector?.custom?.colorCoded === true,
   };
 }
 
@@ -93,7 +137,11 @@ function makeMemoryQuestion(
       spec.recall === 'backward' ? 'Recall the sequence in REVERSE order' : 'Recall the sequence in order',
     prompt: spec.recall === 'backward' ? 'Tap the symbols in REVERSE order' : 'Recall the sequence',
     choices: tiles,
-    payload: { sequence, recall: spec.recall },
+    payload: {
+      sequence,
+      recall: spec.recall,
+      symbolColors: colorsFor(tiles, spec.colorCoded),
+    },
   };
 }
 

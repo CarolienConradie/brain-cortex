@@ -1,5 +1,6 @@
 import { patternEngine } from '../engines/pattern';
 import { patternProgression } from '../engines/levels/pattern.levels';
+import { resetRecentItems } from '../engines/recentItems';
 import { DifficultyVector, validateProgression } from '../engines/levelSpec';
 import { getProgression } from '../engines/progressions';
 
@@ -76,5 +77,66 @@ describe('pattern progression', () => {
   it('marks the last level as a boss', () => {
     const top = patternProgression.levels[patternProgression.levels.length - 1];
     expect(top.isBoss).toBe(true);
+  });
+});
+
+
+describe('patternEngine — question variety', () => {
+  beforeEach(() => resetRecentItems());
+
+  it('every level can produce hundreds of distinct questions', () => {
+    // The original generators drew from tiny parameter spaces: level 1 had
+    // exactly 36 possible questions (start 1–9 × step 1–4) and `geometric`
+    // only 6. A daily 10-question session exhausted the whole universe within
+    // days, so the exercise felt like the same problems on repeat.
+    patternProgression.levels.forEach((lv) => {
+      resetRecentItems();
+      const seen = new Set<string>();
+      for (let i = 0; i < 1500; i++) {
+        seen.add(patternEngine.generateOne('beginner', lv.vector)!.displayText!);
+      }
+      // 250 in 1500 draws is a floor, not the pool size — level 1's universe
+      // is 300 and every other level's runs past 1000.
+      expect({ level: lv.level, atLeast250: seen.size >= 250 }).toEqual({
+        level: lv.level,
+        atLeast250: true,
+      });
+    });
+  });
+
+  it('rotates through every rule a level offers within one session', () => {
+    // Uniform random picking meant a 10-question session could land on the
+    // same rule three times running and never show another.
+    const lv = patternProgression.levels.find((l) => (l.vector.custom?.rules as string[])?.length >= 4)!;
+    const rules = lv.vector.custom?.rules as string[];
+    const seen = new Set<string>();
+    for (let i = 0; i < rules.length; i++) {
+      seen.add(String(patternEngine.generateOne('beginner', lv.vector)!.payload?.rule));
+    }
+    expect(seen.size).toBe(rules.length);
+  });
+
+  it('never repeats a sequence back-to-back within a session', () => {
+    const lv = patternProgression.levels[0];
+    const shown: string[] = [];
+    for (let i = 0; i < 30; i++) {
+      shown.push(patternEngine.generateOne('beginner', lv.vector)!.displayText!);
+    }
+    expect(new Set(shown).size).toBe(shown.length);
+  });
+
+  it('scales distractors with the answer, so big numbers get real decoys', () => {
+    // ±1…6 around an answer of 1024 is a typo check, not a reasoning question.
+    for (let i = 0; i < 40; i++) {
+      const q = patternEngine.generateOne('beginner', {
+        distractorCount: 3,
+        custom: { rules: ['geometric'] },
+      });
+      const answer = Number(q.payload?.answer);
+      if (answer < 200) continue;
+      const others = (q.choices ?? []).map(Number).filter((c) => c !== answer);
+      // Every decoy sits at least 1% away from the answer.
+      others.forEach((c) => expect(Math.abs(c - answer) / answer).toBeGreaterThan(0.01));
+    }
   });
 });

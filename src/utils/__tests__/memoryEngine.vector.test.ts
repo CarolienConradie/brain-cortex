@@ -57,11 +57,40 @@ describe('memoryEngine — vector overrides', () => {
 
   it('draws symbols from the requested pool (abstraction)', () => {
     const v: DifficultyVector = { itemCount: 4, custom: { pool: 'shapes' } };
-    const SHAPES = new Set(['▲', '■', '●', '◆', '★', '✚', '◢', '◐', '▽', '⬢', '◇', '⬟']);
+    const SHAPES = new Set(['▲', '■', '●', '★', '✚', '◆', '⬢', '▬', '➤', '♥', '♠', '♣']);
     for (let i = 0; i < 5; i++) {
       const q = memoryEngine.generateOne('beginner', v);
       (q.choices ?? []).forEach((c) => expect(SHAPES.has(c)).toBe(true));
     }
+  });
+
+  it('shape glyphs are all visually distinct — no near-identical pairs', () => {
+    // Regression guard for the old pool, which paired ◆/◇, ⬢/⬟, ▲/▽/◢ and ●/◐.
+    // Those made the exercise a discrimination test rather than a memory test.
+    const v: DifficultyVector = { itemCount: 12, distractorCount: 0, custom: { pool: 'shapes' } };
+    const q = memoryEngine.generateOne('beginner', v);
+    const pool = q.choices ?? [];
+    const CONFUSABLE = ['◇', '⬟', '▽', '◢', '◐'];
+    CONFUSABLE.forEach((glyph) => expect(pool).not.toContain(glyph));
+  });
+
+  it('emits a colour per shape only when the level opts in', () => {
+    const mono = memoryEngine.generateOne('beginner', {
+      itemCount: 4,
+      custom: { pool: 'shapes' },
+    } as DifficultyVector);
+    expect(mono.payload?.symbolColors).toBeUndefined();
+
+    const colored = memoryEngine.generateOne('beginner', {
+      itemCount: 4,
+      distractorCount: 2,
+      custom: { pool: 'shapes', colorCoded: true },
+    } as DifficultyVector);
+    const colors = colored.payload?.symbolColors as Record<string, string>;
+    // Every tile on screen gets a colour, and no two share one.
+    (colored.choices ?? []).forEach((c) => expect(colors[c]).toMatch(/^#[0-9A-Fa-f]{6}$/));
+    const used = (colored.choices ?? []).map((c) => colors[c]);
+    expect(new Set(used).size).toBe(used.length);
   });
 
   it('caps the sequence length at the pool size for digits', () => {

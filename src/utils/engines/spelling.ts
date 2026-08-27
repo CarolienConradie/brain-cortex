@@ -1,6 +1,7 @@
 import { Difficulty, ExerciseQuestion } from '../../types';
 import { DifficultyVector } from './levelSpec';
 import { ExerciseEngine } from './types';
+import { pickFresh } from './recentItems';
 
 interface SpellEntry {
   correct: string;
@@ -180,9 +181,6 @@ export const BANK: Record<Difficulty, SpellEntry[]> = {
 
 const PAR_TIMES: Record<Difficulty, number> = { beginner: 12_000, easy: 11_000, medium: 10_000, hard: 9_000 };
 
-const recentlyShown: string[] = [];
-const RECENT_WINDOW = 30;
-
 function shuffle<T>(arr: T[]): T[] {
   const r = [...arr];
   for (let i = r.length - 1; i > 0; i--) {
@@ -190,15 +188,6 @@ function shuffle<T>(arr: T[]): T[] {
     [r[i], r[j]] = [r[j], r[i]];
   }
   return r;
-}
-
-function pickFresh(list: SpellEntry[]): SpellEntry {
-  const fresh = list.filter((e) => !recentlyShown.includes(e.correct));
-  const pick = fresh.length > 0 ? fresh : list;
-  const entry = pick[Math.floor(Math.random() * pick.length)];
-  recentlyShown.push(entry.correct);
-  if (recentlyShown.length > RECENT_WINDOW) recentlyShown.shift();
-  return entry;
 }
 
 /**
@@ -215,7 +204,7 @@ function resolveHintLevel(vector: DifficultyVector | undefined): 0 | 1 | 2 {
 }
 
 function makeSpelling(difficulty: Difficulty, vector?: DifficultyVector): ExerciseQuestion {
-  const entry = pickFresh(BANK[difficulty]);
+  const entry = pickFresh(`spelling:${difficulty}`, BANK[difficulty], (e) => e.correct);
   const hintLevel = resolveHintLevel(vector);
   // displayText is what the player reads above the choices. At hintLevel 2
   // that's the meaning hint (original UX). At lower levels we fall back to a

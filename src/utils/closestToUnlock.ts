@@ -8,6 +8,7 @@ import {
   assessUnlock,
 } from './masteryEngine';
 import { getProgression, getProgressedExerciseTypes } from './engines/progressions';
+import { getAvailableEngines } from './engines';
 
 /**
  * The exercise the player is closest to unlocking next.
@@ -48,11 +49,19 @@ export interface ClosestToUnlock {
 export function pickClosestToUnlock(
   sessionHistory: SessionLike[],
   exerciseLevels: Partial<Record<ExerciseType, ExerciseLevelState>>,
-  progressedTypes: ExerciseType[] = getProgressedExerciseTypes(),
+  progressedTypes?: ExerciseType[],
 ): ClosestToUnlock | null {
   let best: ClosestToUnlock | null = null;
 
-  for (const type of progressedTypes) {
+  // Retired engines keep their progression registered so old sessions still
+  // render in Analytics, but prompting the player to unlock a level on an
+  // exercise that isn't in the Train list is a dead end — Home was surfacing
+  // "Times Tables · Grandmaster" for the hidden `multiplication` engine.
+  // An explicit list overrides this: the caller asked for exactly those.
+  const types = progressedTypes
+    ?? getProgressedExerciseTypes().filter((t) => playableTypes().has(t));
+
+  for (const type of types) {
     const progression = getProgression(type);
     if (!progression) continue;
 
@@ -97,6 +106,10 @@ export function summarizeBlockers(blockers: UnlockBlocker[], limit = 2): string 
     .slice(0, limit)
     .map((b) => formatBlocker(b))
     .join(' · ');
+}
+
+function playableTypes(): Set<ExerciseType> {
+  return new Set(getAvailableEngines().map((e) => e.meta.type));
 }
 
 function formatBlocker(b: UnlockBlocker): string {
