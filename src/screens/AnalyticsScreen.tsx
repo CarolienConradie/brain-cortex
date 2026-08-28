@@ -94,6 +94,65 @@ const FACT_BAND_LABEL = {
   unseen: 'Not tried',
 } as const;
 
+/**
+ * A session-over-session trend line.
+ *
+ * Score, accuracy and the Wide Vision threshold were three near-identical
+ * forty-line blocks differing only in colour, y-axis format and domain.
+ * Keeping them separate meant any change to the chart style — or a fix to one
+ * of them — had to be made three times, and was easy to make twice.
+ */
+function TrendChart({
+  points,
+  color,
+  width,
+  formatY,
+  yDomain,
+  filled = true,
+}: {
+  points: { x: number; y: number }[];
+  color: string;
+  width: number;
+  formatY: (t: number) => string;
+  /** Fixed y-range, for measures with natural bounds like a percentage. */
+  yDomain?: [number, number];
+  /**
+   * Shade under the line. Off for response time, where the area under the
+   * curve carries no meaning — the value is a rate, not a quantity.
+   */
+  filled?: boolean;
+}) {
+  return (
+    <VictoryChart
+      width={width}
+      height={CHART_H}
+      padding={CHART_PAD_LINE}
+      domain={yDomain ? { y: yDomain } : undefined}
+    >
+      <VictoryAxis tickFormat={(t: number) => `#${t}`} style={xAxisStyle} />
+      <VictoryAxis dependentAxis tickFormat={formatY} style={yAxisStyle} tickCount={5} />
+      {filled ? (
+        <VictoryArea
+          data={points}
+          style={{ data: { fill: `${color}18`, stroke: color, strokeWidth: 2.5 } }}
+          interpolation="catmullRom"
+        />
+      ) : (
+        <VictoryLine
+          data={points}
+          style={{ data: { stroke: color, strokeWidth: 2.5 } }}
+          interpolation="catmullRom"
+        />
+      )}
+      <VictoryScatter
+        data={points}
+        size={4}
+        style={{ data: { fill: Colors.surface, stroke: color, strokeWidth: 2 } }}
+      />
+    </VictoryChart>
+  );
+}
+
 export default function AnalyticsScreen() {
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
@@ -516,34 +575,12 @@ export default function AnalyticsScreen() {
         emptyText="Play 2+ sessions to unlock the score trend"
       >
         {hasLinear && (
-          <VictoryChart
-            width={cw}
-            height={CHART_H}
-            padding={CHART_PAD_LINE}
-          >
-            <VictoryAxis
-              tickFormat={(t: number) => `#${t}`}
-              style={xAxisStyle}
+          <TrendChart
+              points={scrPoints}
+              color={CHART_COLORS.score}
+              width={cw}
+              formatY={(t: number) => (t >= 1000 ? `${(t / 1000).toFixed(1)}k` : `${t}`)}
             />
-            <VictoryAxis
-              dependentAxis
-              tickFormat={(t: number) => (t >= 1000 ? `${(t / 1000).toFixed(1)}k` : `${t}`)}
-              style={yAxisStyle}
-              tickCount={5}
-            />
-            <VictoryArea
-              data={scrPoints}
-              style={{
-                data: { fill: `${CHART_COLORS.score}18`, stroke: CHART_COLORS.score, strokeWidth: 2.5 },
-              }}
-              interpolation="catmullRom"
-            />
-            <VictoryScatter
-              data={scrPoints}
-              size={4}
-              style={{ data: { fill: Colors.surface, stroke: CHART_COLORS.score, strokeWidth: 2 } }}
-            />
-          </VictoryChart>
         )}
       </ChartCard>
 
@@ -559,33 +596,12 @@ export default function AnalyticsScreen() {
           color={CHART_COLORS.speed}
           badge="ms"
         >
-          <VictoryChart width={cw} height={CHART_H} padding={CHART_PAD_LINE}>
-            <VictoryAxis tickFormat={(t: number) => `#${t}`} style={xAxisStyle} />
-            <VictoryAxis
-              dependentAxis
-              tickFormat={(t: number) => `${Math.round(t)}`}
-              style={yAxisStyle}
-              tickCount={5}
-            />
-            <VictoryArea
-              data={ufovPoints}
-              style={{
-                data: {
-                  fill: `${CHART_COLORS.speed}18`,
-                  stroke: CHART_COLORS.speed,
-                  strokeWidth: 2.5,
-                },
-              }}
-              interpolation="catmullRom"
-            />
-            <VictoryScatter
-              data={ufovPoints}
-              size={4}
-              style={{
-                data: { fill: Colors.surface, stroke: CHART_COLORS.speed, strokeWidth: 2 },
-              }}
-            />
-          </VictoryChart>
+          <TrendChart
+            points={ufovPoints}
+            color={CHART_COLORS.speed}
+            width={cw}
+            formatY={(t: number) => `${Math.round(t)}`}
+          />
         </ChartCard>
       )}
 
@@ -600,35 +616,13 @@ export default function AnalyticsScreen() {
         emptyText="Play 2+ sessions to unlock accuracy tracking"
       >
         {hasLinear && (
-          <VictoryChart
-            width={cw}
-            height={CHART_H}
-            padding={CHART_PAD_LINE}
-            domain={{ y: [0, 100] }}
-          >
-            <VictoryAxis
-              tickFormat={(t: number) => `#${t}`}
-              style={xAxisStyle}
+          <TrendChart
+              points={accPoints}
+              color={CHART_COLORS.accuracy}
+              width={cw}
+              formatY={(t: number) => `${t}%`}
+              yDomain={[0, 100]}
             />
-            <VictoryAxis
-              dependentAxis
-              tickFormat={(t: number) => `${t}%`}
-              style={yAxisStyle}
-              tickCount={5}
-            />
-            <VictoryArea
-              data={accPoints}
-              style={{
-                data: { fill: `${CHART_COLORS.accuracy}18`, stroke: CHART_COLORS.accuracy, strokeWidth: 2.5 },
-              }}
-              interpolation="catmullRom"
-            />
-            <VictoryScatter
-              data={accPoints}
-              size={4}
-              style={{ data: { fill: Colors.surface, stroke: CHART_COLORS.accuracy, strokeWidth: 2 } }}
-            />
-          </VictoryChart>
         )}
       </ChartCard>
 
@@ -643,32 +637,13 @@ export default function AnalyticsScreen() {
         emptyText="Play 2+ sessions to unlock response time tracking"
       >
         {hasLinear && (
-          <VictoryChart
-            width={cw}
-            height={CHART_H}
-            padding={CHART_PAD_LINE}
-          >
-            <VictoryAxis
-              tickFormat={(t: number) => `#${t}`}
-              style={xAxisStyle}
+          <TrendChart
+              points={rspPoints}
+              color={CHART_COLORS.speed}
+              width={cw}
+              formatY={(t: number) => `${t}s`}
+              filled={false}
             />
-            <VictoryAxis
-              dependentAxis
-              tickFormat={(t: number) => `${t}s`}
-              style={yAxisStyle}
-              tickCount={5}
-            />
-            <VictoryLine
-              data={rspPoints}
-              style={{ data: { stroke: CHART_COLORS.speed, strokeWidth: 2.5 } }}
-              interpolation="catmullRom"
-            />
-            <VictoryScatter
-              data={rspPoints}
-              size={4}
-              style={{ data: { fill: Colors.surface, stroke: CHART_COLORS.speed, strokeWidth: 2 } }}
-            />
-          </VictoryChart>
         )}
       </ChartCard>
 
