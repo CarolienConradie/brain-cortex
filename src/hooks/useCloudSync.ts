@@ -3,7 +3,10 @@ import { useAuthStore } from '../store/authStore';
 import { useProgressStore, getProgressSnapshot } from '../store/progressStore';
 import { useWorkoutStore } from '../store/workoutStore';
 import { useEventLogStore } from '../store/eventLogStore';
-import { pullProgress, pushProgress } from '../services/sync';
+import { useFactMasteryStore } from '../store/factMasteryStore';
+import { useCalibrationStore } from '../store/calibrationStore';
+import { useMistakeStore } from '../store/mistakeStore';
+import { pullProgress, pushProgress, CloudSnapshot } from '../services/sync';
 
 const PUSH_DEBOUNCE_MS = 2000;
 
@@ -32,6 +35,19 @@ function errMessage(e: unknown): string {
  * Cloud failures never affect the local-first app, but they ARE surfaced:
  * logged to the console in dev and stored on `authStore.cloudSyncError`.
  */
+/**
+ * The document we actually store: progress, plus the sibling stores whose data
+ * a player would hate to lose on a reinstall.
+ */
+function buildCloudSnapshot(): CloudSnapshot {
+  return {
+    ...getProgressSnapshot(useProgressStore.getState()),
+    factMastery: useFactMasteryStore.getState().stats,
+    calibration: useCalibrationStore.getState().byLevel,
+    mistakes: useMistakeStore.getState().mistakes,
+  };
+}
+
 export function useCloudSync() {
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const isDemo = useAuthStore((s) => s.isDemo);
@@ -58,6 +74,11 @@ export function useCloudSync() {
         useProgressStore.getState().reset();
         useWorkoutStore.getState().reset();
         useEventLogStore.getState().reset();
+        // These are user-scoped too. Leaving them would show the next account
+        // on this device someone else's times-table grid.
+        useFactMasteryStore.getState().clearAll();
+        useCalibrationStore.getState().clearAll();
+        useMistakeStore.getState().clearAll();
         setCloudSyncError(null);
       }
       return;
@@ -78,11 +99,22 @@ export function useCloudSync() {
         const cloud = await pullProgress(userId);
         if (cancelled) return;
 
-        const local = getProgressSnapshot(useProgressStore.getState());
+        const local = buildCloudSnapshot();
         if (cloud && (cloud.updatedAt ?? 0) > (local.updatedAt ?? 0)) {
           // Cloud is ahead (reinstall or another device) → adopt it.
           useProgressStore.getState().hydrateFromCloud(cloud);
-          lastPushedJson = JSON.stringify(getProgressSnapshot(useProgressStore.getState()));
+          // Fact mastery and calibration merge rather than overwrite, so a
+          // session done on another device isn't discarded.
+          if (cloud.factMastery) {
+            useFactMasteryStore.getState().hydrateFromCloud(cloud.factMastery);
+          }
+          if (cloud.calibration) {
+            useCalibrationStore.getState().hydrateFromCloud(cloud.calibration);
+          }
+          if (cloud.mistakes) {
+            useMistakeStore.getState().hydrateFromCloud(cloud.mistakes);
+          }
+          lastPushedJson = JSON.stringify(buildCloudSnapshot());
           if (__DEV__) console.log('[cloudSync] hydrated from cloud');
         } else {
           // Local is ahead or cloud is empty → seed/refresh the cloud.
@@ -104,12 +136,12 @@ export function useCloudSync() {
 
     initialSync();
 
-    // Push (debounced) on any progress change.
-    const unsubscribe = useProgressStore.subscribe(() => {
+    // Push (debounced) on a change to any store the document carries.
+    const schedulePush = () => {
       if (cancelled) return;
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
-        const snapshot = getProgressSnapshot(useProgressStore.getState());
+        const snapshot = buildCloudSnapshot();
         const json = JSON.stringify(snapshot);
         if (json === lastPushedJson) return; // nothing meaningful changed
         lastPushedJson = json;
@@ -123,13 +155,20 @@ export function useCloudSync() {
             if (__DEV__) console.warn('[cloudSync] push FAILED:', errMessage(e));
           });
       }, PUSH_DEBOUNCE_MS);
-    });
+    };
+
+    const unsubscribers = [
+      useProgressStore.subscribe(schedulePush),
+      useFactMasteryStore.subscribe(schedulePush),
+      useCalibrationStore.subscribe(schedulePush),
+      useMistakeStore.subscribe(schedulePush),
+    ];
 
     return () => {
       cancelled = true;
       clearTimeout(safety);
       if (debounceTimer) clearTimeout(debounceTimer);
-      unsubscribe();
+      unsubscribers.forEach((off) => off());
     };
   }, [userId, isDemo]);
 }

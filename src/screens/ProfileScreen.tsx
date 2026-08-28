@@ -15,6 +15,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types';
 import { useAuthStore } from '../store/authStore';
+import { useMistakeStore } from '../store/mistakeStore';
 import { useSettingsStore } from '../store/settingsStore';
 import {
   ensureNotificationPermission,
@@ -67,6 +68,7 @@ export default function ProfileScreen() {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const cloudSyncError = useAuthStore((s) => s.cloudSyncError);
+  const mistakeCount = useMistakeStore((s) => s.mistakes.length);
   const sessions = useEventLogStore((s) => s.sessions);
 
   const handleExport = (format: 'csv' | 'json') => {
@@ -514,6 +516,25 @@ export default function ProfileScreen() {
         </View>
       </Card>
 
+      {/* Questions you've missed. Recorded since day one; until now, never
+          shown to anyone. */}
+      <TouchableOpacity
+        style={styles.mistakesBtn}
+        onPress={() => navigation.navigate('Mistakes')}
+        activeOpacity={0.85}
+      >
+        <Text style={styles.brainHealthIcon}>🔁</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.mistakesTitle}>Your mistakes</Text>
+          <Text style={styles.brainHealthSub}>
+            {mistakeCount === 0
+              ? 'Nothing to review right now'
+              : `${mistakeCount} to work through — recall, then check yourself`}
+          </Text>
+        </View>
+        <Text style={styles.mistakesChevron}>›</Text>
+      </TouchableOpacity>
+
       {/* What helps your brain — the honest evidence section. */}
       <TouchableOpacity
         style={styles.brainHealthBtn}
@@ -661,6 +682,17 @@ const masteryStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  mistakesBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    padding: Spacing.md,
+    backgroundColor: Colors.warningLight,
+    borderRadius: Radius.lg,
+  },
+  mistakesTitle: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: Colors.warning },
+  mistakesChevron: { fontSize: 24, color: Colors.warning },
+
   brainHealthBtn: {
     flexDirection: 'row',
     alignItems: 'center',

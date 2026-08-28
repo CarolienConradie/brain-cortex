@@ -37,6 +37,7 @@ interface CalibrationState {
     level: number,
     update: { intensity: number; questionsAnswered: number },
   ) => void;
+  hydrateFromCloud: (byLevel: Record<string, LevelCalibration>) => void;
   clearAll: () => void;
 }
 
@@ -61,6 +62,19 @@ export const useCalibrationStore = create<CalibrationState>()(
               },
             },
           };
+        });
+      },
+
+      hydrateFromCloud: (byLevel) => {
+        // Keep whichever side has seen more trials at each level — that's the
+        // better-calibrated estimate of where this player sits.
+        set((state) => {
+          const merged = { ...state.byLevel };
+          Object.entries(byLevel).forEach(([k, cal]) => {
+            const mine = merged[k];
+            if (!mine || cal.trials > mine.trials) merged[k] = cal;
+          });
+          return { byLevel: merged };
         });
       },
 

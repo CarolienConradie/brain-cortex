@@ -21,11 +21,10 @@ import PrimaryButton from '../components/PrimaryButton';
 type Props = NativeStackScreenProps<RootStackParamList, 'Puzzle'>;
 type Phase = 'intro' | 'playing' | 'done';
 
-const PUZZLE_LABELS = {
-  'number-cross': { emoji: '🔢', name: 'Number Grid', desc: 'Fill the grid so each row and column adds up to its target.' },
-  anagram: { emoji: '🔤', name: 'Anagram Challenge', desc: 'Unscramble the letters to find the hidden word.' },
-  logic: { emoji: '🧩', name: 'Logic Puzzle', desc: 'Use the clues to figure out the answer.' },
-};
+/* Each generated puzzle carries its own name, icon and one-liner. Six of the
+   eight kinds render through the same logic UI but are entirely different
+   sorts of thinking, so labelling them by UI family would have shown "Logic
+   Puzzle" three days out of four. */
 
 export default function PuzzleScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
@@ -105,7 +104,7 @@ export default function PuzzleScreen({ navigation }: Props) {
   const minutes = Math.floor(secondsLeft / 60);
   const secs = secondsLeft % 60;
   const urgent = remainingMs <= 30_000;
-  const meta = PUZZLE_LABELS[puzzle.type];
+  const meta = { emoji: puzzle.emoji, name: puzzle.title, desc: puzzle.blurb };
 
   if (alreadySolved && phase === 'intro') {
     return (

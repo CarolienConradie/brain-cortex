@@ -204,7 +204,8 @@ function resolveHintLevel(vector: DifficultyVector | undefined): 0 | 1 | 2 {
 }
 
 function makeSpelling(difficulty: Difficulty, vector?: DifficultyVector): ExerciseQuestion {
-  const entry = pickFresh(`spelling:${difficulty}`, BANK[difficulty], (e) => e.correct);
+  const bucket = `spelling:${difficulty}`;
+  const entry = pickFresh(bucket, BANK[difficulty], (e) => e.correct);
   const hintLevel = resolveHintLevel(vector);
   // displayText is what the player reads above the choices. At hintLevel 2
   // that's the meaning hint (original UX). At lower levels we fall back to a
@@ -219,7 +220,12 @@ function makeSpelling(difficulty: Difficulty, vector?: DifficultyVector): Exerci
     // payload.hint + payload.hintLevel let the game screen render the
     // on-demand hint button (level 1) or hide hints entirely (level 0)
     // without needing engine-specific knowledge.
-    payload: { answer: entry.correct, hint: entry.hint, hintLevel },
+    // reviewBucket + reviewKey let the game screen schedule this exact item
+    // for review based on how it was answered. See engines/recentItems.
+    payload: {
+      answer: entry.correct, hint: entry.hint, hintLevel,
+      reviewBucket: bucket, reviewKey: entry.correct,
+    },
   };
 }
 

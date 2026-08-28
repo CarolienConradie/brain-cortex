@@ -5,6 +5,7 @@ import { CognitiveDomain, Difficulty, ExerciseType, SessionResult } from '../typ
 import { getAdaptiveDifficulty } from '../utils/difficultyEngine';
 import { getEngine } from '../utils/engines';
 import { getProgression } from '../utils/engines/progressions';
+import { currentFactStats, masteredCount } from '../utils/factMastery';
 import { getLevelFromXP } from '../constants/levels';
 import type { AchievementId, UnlockedAchievement } from '../constants/achievements';
 import { ExerciseLevelState, migrateProgressStore } from './progressMigration';
@@ -450,6 +451,12 @@ export const useProgressStore = create<ProgressState>()(
             progression,
             prevState: state.exerciseLevels[result.exerciseType],
             historyForType,
+            // Times Tables gates its top levels on the grid itself. Read
+            // through the provider rather than importing the store, so this
+            // stays testable without pulling AsyncStorage in.
+            context: result.exerciseType === 'times-tables'
+              ? { itemsMastered: masteredCount(currentFactStats()) }
+              : undefined,
           });
           newExerciseLevels = {
             ...state.exerciseLevels,

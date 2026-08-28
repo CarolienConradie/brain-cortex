@@ -186,6 +186,34 @@ export function masterySummary(
   return counts;
 }
 
+/**
+ * Combine two fact records, keeping the better-evidenced entry for each fact.
+ *
+ * The cloud document is otherwise last-write-wins, which is fine for a running
+ * XP total but wrong here: train on a tablet in the morning and a phone at
+ * night and a whole session's worth of facts would be thrown away. Merging per
+ * fact means both devices' work survives.
+ */
+export function mergeFactStats(a: FactStats, b: FactStats): FactStats {
+  const out: FactStats = { ...a };
+  Object.entries(b).forEach(([key, stat]) => {
+    const mine = out[key];
+    if (!mine) { out[key] = stat; return; }
+    // More attempts means more recent knowledge of this fact. On a tie, prefer
+    // whichever was seen last.
+    const theirsWins =
+      stat.attempts > mine.attempts ||
+      (stat.attempts === mine.attempts && stat.lastSeen > mine.lastSeen);
+    out[key] = theirsWins ? stat : mine;
+  });
+  return out;
+}
+
+/** How many of the 78 distinct facts are known cold. Feeds unlock criteria. */
+export function masteredCount(stats: FactStats): number {
+  return allFacts().filter((k) => masteryOf(stats[k]) === 'mastered').length;
+}
+
 // ─── Live stats provider ────────────────────────────────────────────────────
 //
 // Engines need the player's real stats to choose a question, but must not

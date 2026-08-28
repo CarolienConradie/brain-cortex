@@ -75,10 +75,22 @@ function speedRatio(avgResponseMs: number, parMs: number | undefined): number {
  * For each criterion present on `unlock`, compute (have, need). The list mirrors
  * the order of fields on UnlockCriteria so reporting is stable.
  */
+/**
+ * Facts about the player that don't come from session history.
+ *
+ * Kept as an injected value rather than read here, so this module stays pure —
+ * it must not know that a fact-mastery store exists, let alone import one.
+ */
+export interface MasteryContext {
+  /** Items the exercise's own mastery model counts as known. */
+  itemsMastered?: number;
+}
+
 function evaluateCriteria(
   unlock: UnlockCriteria,
   current: LevelSpec,
   sessionsAtLevel: MasterySessionLike[],
+  context: MasteryContext,
 ): UnlockBlocker[] {
   const windowSize = unlock.windowSize ?? DEFAULT_WINDOW_SIZE;
   const recent = sessionsAtLevel.slice(-windowSize);
@@ -115,6 +127,14 @@ function evaluateCriteria(
       kind: 'minStreak',
       have: streak,
       need: unlock.minStreak,
+    });
+  }
+
+  if (unlock.minItemsMastered != null) {
+    results.push({
+      kind: 'minItemsMastered',
+      have: context.itemsMastered ?? 0,
+      need: unlock.minItemsMastered,
     });
   }
 
@@ -170,6 +190,7 @@ export function assessUnlock(
   progression: LevelProgression,
   currentLevel: number,
   history: MasterySessionLike[],
+  context: MasteryContext = {},
 ): UnlockResult {
   const current = getLevel(progression, currentLevel);
   const next = getLevel(progression, currentLevel + 1) ?? null;
@@ -199,7 +220,7 @@ export function assessUnlock(
   }
 
   const sessionsAtLevel = history.filter((s) => s.level === currentLevel);
-  const blockers = evaluateCriteria(current.unlock, current, sessionsAtLevel);
+  const blockers = evaluateCriteria(current.unlock, current, sessionsAtLevel, context);
   const unmet = blockers.filter((b) => b.have < b.need);
   const ready = unmet.length === 0 && blockers.length > 0;
 

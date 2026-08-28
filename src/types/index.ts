@@ -9,6 +9,7 @@ export type RootStackParamList = {
   Benchmark: undefined;
   TimesTables: undefined;
   BrainHealth: undefined;
+  Mistakes: undefined;
   ExerciseGame: {
     difficulty: Difficulty;
     exerciseType: ExerciseType;

@@ -150,7 +150,8 @@ function shuffle<T>(arr: T[]): T[] {
 
 function makeSentenceFixQuestion(difficulty: Difficulty): ExerciseQuestion {
   const list = BANK[difficulty];
-  const entry = pickFresh(`sentence-fix:${difficulty}`, list, (e) => e.wrong);
+  const bucket = `sentence-fix:${difficulty}`;
+  const entry = pickFresh(bucket, list, (e) => e.wrong);
 
   const otherCorrects = list
     .filter((e) => e !== entry)
@@ -166,7 +167,7 @@ function makeSentenceFixQuestion(difficulty: Difficulty): ExerciseQuestion {
     prompt: 'Pick the correct version',
     displayText: entry.wrong,
     choices: shuffle([entry.correct, ...distractors]),
-    payload: { answer: entry.correct, rule: entry.rule },
+    payload: { answer: entry.correct, rule: entry.rule, reviewBucket: bucket, reviewKey: entry.wrong },
   };
 }
 

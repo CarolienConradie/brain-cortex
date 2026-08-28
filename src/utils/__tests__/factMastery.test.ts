@@ -7,6 +7,7 @@ import {
   factsForTables,
   masteryOf,
   masterySummary,
+  mergeFactStats,
   parseFactKey,
   selectNextFact,
   selectionWeight,
@@ -151,5 +152,47 @@ describe('masterySummary', () => {
     expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(78);
     expect(counts.shaky).toBe(1);
     expect(counts.unseen).toBe(77);
+  });
+});
+
+describe('mergeFactStats — cloud sync', () => {
+  const at = (attempts: number, lastSeen: string) => ({
+    attempts, correct: attempts, streak: attempts, lastSeen, lastMs: 900, bestMs: 900,
+  });
+
+  it('keeps facts that exist on only one side', () => {
+    const merged = mergeFactStats({ '2x3': at(1, '2026-08-01T00:00:00Z') }, { '7x8': at(1, '2026-08-02T00:00:00Z') });
+    expect(Object.keys(merged).sort()).toEqual(['2x3', '7x8']);
+  });
+
+  it('keeps the better-evidenced entry for a shared fact', () => {
+    // Whole-document last-write-wins would discard a whole session done on
+    // another device. Per-fact, more attempts means more knowledge.
+    const local = { '7x8': at(2, '2026-08-01T00:00:00Z') };
+    const cloud = { '7x8': at(9, '2026-08-02T00:00:00Z') };
+    expect(mergeFactStats(local, cloud)['7x8'].attempts).toBe(9);
+    expect(mergeFactStats(cloud, local)['7x8'].attempts).toBe(9);
+  });
+
+  it('breaks an attempts tie on recency', () => {
+    const older = { '7x8': at(4, '2026-08-01T00:00:00Z') };
+    const newer = { '7x8': at(4, '2026-08-09T00:00:00Z') };
+    expect(mergeFactStats(older, newer)['7x8'].lastSeen).toBe('2026-08-09T00:00:00Z');
+  });
+
+  it('never loses a fact', () => {
+    const local: Record<string, ReturnType<typeof at>> = {};
+    const cloud: Record<string, ReturnType<typeof at>> = {};
+    allFacts().forEach((k, i) => {
+      if (i % 2 === 0) local[k] = at(1, '2026-08-01T00:00:00Z');
+      else cloud[k] = at(1, '2026-08-01T00:00:00Z');
+    });
+    expect(Object.keys(mergeFactStats(local, cloud))).toHaveLength(allFacts().length);
+  });
+
+  it('is a no-op against an empty record', () => {
+    const local = { '7x8': at(3, '2026-08-01T00:00:00Z') };
+    expect(mergeFactStats(local, {})).toEqual(local);
+    expect(mergeFactStats({}, local)).toEqual(local);
   });
 });
