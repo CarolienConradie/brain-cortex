@@ -49,8 +49,8 @@ import { hapticLight, hapticError } from '../../utils/haptics';
 import { playSound, preloadSounds } from '../../utils/sound';
 import ChoiceAnswer from './interactions/ChoiceAnswer';
 import SequenceTiles from './interactions/SequenceTiles';
-import UfovDisplay from './interactions/UfovDisplay';
 import UfovAnswer from './interactions/UfovAnswer';
+import { MemoryStudy, UfovStudy } from './interactions/StudyPhase';
 import { Stopwatch } from './components/Stopwatch';
 import QuitModal from './components/QuitModal';
 
@@ -655,34 +655,16 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
         )}
 
         {isStudy && isUfov ? (
-          <View style={styles.questionArea}>
-            <Text style={styles.studyLabel}>👁️ Eyes on the cross</Text>
-            <UfovDisplay
-              centre={String(question?.payload?.centre ?? 'car')}
-              peripheral={ufovPeripheral}
-              eccentricity={Number(question?.payload?.eccentricity ?? 0.55)}
-              distractors={(question?.payload?.distractors ?? []) as never}
-              exposureMs={Number(question?.payload?.exposureMs ?? 300)}
-              size={UFOV_SIZE}
-            />
-            <Text style={styles.studyHint}>Don't look around — let it come to you</Text>
-          </View>
+          <UfovStudy
+            centre={String(question?.payload?.centre ?? 'car')}
+            peripheral={ufovPeripheral}
+            eccentricity={Number(question?.payload?.eccentricity ?? 0.55)}
+            distractors={(question?.payload?.distractors ?? []) as never}
+            exposureMs={Number(question?.payload?.exposureMs ?? 300)}
+            size={UFOV_SIZE}
+          />
         ) : isStudy ? (
-          <View style={styles.questionArea}>
-            <Text style={styles.studyLabel}>🧠 Memorize the sequence</Text>
-            <View style={styles.studyRow}>
-              {sequence.map((s, i) => (
-                <View key={i} style={styles.studySymbolWrap}>
-                  <Text
-                    style={[styles.studySymbol, symbolColors?.[s] ? { color: symbolColors[s] } : null]}
-                  >
-                    {s}
-                  </Text>
-                </View>
-              ))}
-            </View>
-            <Text style={styles.studyHint}>Tap them back in order next</Text>
-          </View>
+          <MemoryStudy sequence={sequence} symbolColors={symbolColors} />
         ) : (
           <>
             <View style={styles.questionArea}>
@@ -1026,18 +1008,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   slotText: { fontSize: 26 },
-  studyLabel: { fontSize: FontSize.lg, fontWeight: FontWeight.bold, color: Colors.text, marginBottom: Spacing.md },
-  studyRow: { flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap', justifyContent: 'center' },
-  studySymbolWrap: {
-    width: 60,
-    height: 60,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.accentLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  studySymbol: { fontSize: 34 },
-  studyHint: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: Spacing.lg },
   answerArea: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xl, gap: Spacing.md },
   answerInput: {
     height: 72,
