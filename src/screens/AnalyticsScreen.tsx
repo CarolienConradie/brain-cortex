@@ -18,6 +18,10 @@ import {
 import { useProgressStore, totalStarsForExercise } from '../store/progressStore';
 import { getEngineForDomain } from '../utils/engines';
 import { useWorkoutStore } from '../store/workoutStore';
+import { useFactMasteryStore } from '../store/factMasteryStore';
+import { useCalibrationStore } from '../store/calibrationStore';
+import { allFacts, masterySummary } from '../utils/factMastery';
+import { calibrationRows, describeBand } from '../utils/calibrationSummary';
 import {
   getLast7DayStats,
   getAccuracyPoints,
@@ -72,6 +76,22 @@ const CHART_H = 196;
 
 // ─── Main screen ─────────────────────────────────────────────────────────────
 
+const FACT_BAND_COLOR = {
+  mastered: Colors.success,
+  strong: Colors.accent,
+  learning: Colors.warning,
+  shaky: Colors.error,
+  unseen: Colors.surfaceAlt,
+} as const;
+
+const FACT_BAND_LABEL = {
+  mastered: 'Instant',
+  strong: 'Solid',
+  learning: 'Learning',
+  shaky: 'Missed',
+  unseen: 'Not tried',
+} as const;
+
 export default function AnalyticsScreen() {
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
@@ -87,9 +107,31 @@ export default function AnalyticsScreen() {
     domains,
     baselineScores,
     bestPerLevel,
+    exerciseLevels,
   } = useProgressStore();
 
   const { workouts } = useWorkoutStore();
+
+  const factStats = useFactMasteryStore((s) => s.stats);
+  const byLevel = useCalibrationStore((s) => s.byLevel);
+
+  // Times-table grid progress, and where the staircase has settled per exercise.
+  const factSummary = useMemo(() => {
+    const keys = allFacts();
+    const counts = masterySummary(keys, factStats);
+    return {
+      counts,
+      of: keys.length,
+      mastered: counts.mastered,
+      // Nothing to show until at least one fact has been attempted.
+      total: keys.length - counts.unseen,
+    };
+  }, [factStats]);
+
+  const calibration = useMemo(
+    () => calibrationRows({ byLevel, exerciseLevels }),
+    [byLevel, exerciseLevels],
+  );
 
   // ── Derived data (memoised) ─────────────────────────────────────────────────
   const dayStats   = useMemo(() => getLast7DayStats(sessionHistory), [sessionHistory]);
@@ -229,6 +271,86 @@ export default function AnalyticsScreen() {
           ))}
         </View>
       </Card>
+
+      {/* ── Times tables mastery ─────────────────────────────────────────────
+          Analytics knew nothing about the 12 x 12 grid, which is the one
+          number a player working through it actually cares about. */}
+      {factSummary.total > 0 && (
+        <Card variant="elevated" style={styles.domainCard}>
+          <Text style={styles.sectionTitle}>✖️ Times Tables</Text>
+          <Text style={styles.domainSubtitle}>
+            {factSummary.mastered} of {factSummary.of} facts you can recall instantly
+          </Text>
+          <View style={styles.factBar}>
+            {(['mastered', 'strong', 'learning', 'shaky'] as const).map((band) =>
+              factSummary.counts[band] > 0 ? (
+                <View
+                  key={band}
+                  style={{
+                    flex: factSummary.counts[band],
+                    backgroundColor: FACT_BAND_COLOR[band],
+                  }}
+                />
+              ) : null,
+            )}
+            {factSummary.counts.unseen > 0 && (
+              <View style={{ flex: factSummary.counts.unseen, backgroundColor: Colors.surfaceAlt }} />
+            )}
+          </View>
+          <View style={styles.factLegend}>
+            {(['mastered', 'strong', 'learning', 'shaky', 'unseen'] as const).map((band) => (
+              <View key={band} style={styles.factLegendItem}>
+                <View style={[styles.factSwatch, { backgroundColor: FACT_BAND_COLOR[band] }]} />
+                <Text style={styles.factLegendText}>
+                  {FACT_BAND_LABEL[band]} {factSummary.counts[band]}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </Card>
+      )}
+
+      {/* ── Where you're being pitched ───────────────────────────────────────
+          The staircase tunes difficulty every session and never said so.
+          Fine while it's working, confusing when it isn't. */}
+      {calibration.length > 0 && (
+        <Card variant="elevated" style={styles.domainCard}>
+          <Text style={styles.sectionTitle}>🎚 Where you're being pitched</Text>
+          <Text style={styles.domainSubtitle}>
+            Difficulty is tuned to keep you near 85% correct — the accuracy where learning is fastest
+          </Text>
+          <View style={styles.calibrationList}>
+            {calibration.map((row) => (
+              <View key={row.exerciseType} style={styles.calibrationRow}>
+                <View style={styles.calibrationHeader}>
+                  <Text style={styles.calibrationTitle}>
+                    {row.icon} {row.title}
+                  </Text>
+                  <Text style={styles.calibrationLevel}>
+                    Lv {row.level} · {row.levelLabel}
+                  </Text>
+                </View>
+                <View style={styles.calibrationTrack}>
+                  <View
+                    style={[
+                      styles.calibrationFill,
+                      {
+                        width: `${Math.round(row.intensity * 100)}%`,
+                        backgroundColor: row.band === 'topping-out' ? Colors.success : Colors.primary,
+                      },
+                    ]}
+                  />
+                </View>
+                <Text style={styles.calibrationBand}>
+                  {row.provisional
+                    ? `Still calibrating — ${row.trials} answers in`
+                    : describeBand(row.band)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </Card>
+      )}
 
       {/* ── Cognitive domains ───────────────────────────────────────────────── */}
       {playedDomains.length > 0 && (
@@ -679,6 +801,33 @@ function BestStat({ icon, label, value }: { icon: string; label: string; value: 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  factBar: {
+    flexDirection: 'row',
+    height: 12,
+    borderRadius: 6,
+    overflow: 'hidden',
+    marginTop: Spacing.sm,
+    backgroundColor: Colors.surfaceAlt,
+  },
+  factLegend: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginTop: Spacing.sm },
+  factLegendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  factSwatch: { width: 10, height: 10, borderRadius: 3 },
+  factLegendText: { fontSize: FontSize.xs, color: Colors.textSecondary },
+
+  calibrationList: { gap: Spacing.md, marginTop: Spacing.sm },
+  calibrationRow: { gap: 5 },
+  calibrationHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  calibrationTitle: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.text },
+  calibrationLevel: { fontSize: FontSize.xs, color: Colors.textMuted },
+  calibrationTrack: {
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: Colors.surfaceAlt,
+    overflow: 'hidden',
+  },
+  calibrationFill: { height: 8, borderRadius: 4 },
+  calibrationBand: { fontSize: FontSize.xs, color: Colors.textSecondary },
+
   flex: { flex: 1, backgroundColor: Colors.background },
   container: { paddingHorizontal: Spacing.md },
 

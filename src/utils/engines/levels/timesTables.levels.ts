@@ -12,7 +12,8 @@ import { LevelProgression } from '../levelSpec';
  * Par times tighten from 9s to 4.5s across the ladder. That matters more here
  * than in other exercises: knowing a table means *recalling* the answer, not
  * computing it, and the mastery model only marks a fact "mastered" once it's
- * answered inside the fluency window (see FLUENT_MS in utils/factMastery).
+ * answered inside its own fluency window — which scales with the size of the
+ * fact (see fluentMsFor in utils/factMastery).
  */
 const ANCHORS = [1, 2, 5, 10];
 

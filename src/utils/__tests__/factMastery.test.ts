@@ -5,6 +5,8 @@ import {
   applyAttempt,
   factKey,
   factsForTables,
+  fluentMsFor,
+  fluentMsForKey,
   masteryOf,
   masterySummary,
   mergeFactStats,
@@ -65,11 +67,19 @@ describe('mastery states', () => {
 
   it('separates "gets it right" from "knows it" on speed', () => {
     // Consistently correct but slow = still calculating, not recall.
-    const slow = stat(Array(4).fill({ ok: true, ms: FLUENT_MS + 500 }));
+    const slow = stat(Array(4).fill({ ok: true, ms: FLUENT_MS + 1_500 }));
     expect(masteryOf(slow)).toBe('strong');
 
-    const fast = stat(Array(4).fill({ ok: true, ms: FLUENT_MS - 500 }));
+    const fast = stat(Array(4).fill({ ok: true, ms: 1_200 }));
     expect(masteryOf(fast)).toBe('mastered');
+  });
+
+  it('judges each fact against its own fluency window', () => {
+    // 2.8s is fluent for 12 x 12 and still calculating for 2 x 3. A single
+    // global threshold flattered the small facts and penalised the large ones.
+    const s = stat(Array(4).fill({ ok: true, ms: 2_800 }));
+    expect(masteryOf(s, '12x12')).toBe('mastered');
+    expect(masteryOf(s, '2x3')).toBe('strong');
   });
 
   it('records the best time but only counts correct answers', () => {
@@ -194,5 +204,42 @@ describe('mergeFactStats — cloud sync', () => {
     const local = { '7x8': at(3, '2026-08-01T00:00:00Z') };
     expect(mergeFactStats(local, {})).toEqual(local);
     expect(mergeFactStats({}, local)).toEqual(local);
+  });
+});
+
+describe('fluency windows', () => {
+  it('grows with the size of the problem', () => {
+    // The problem-size effect: bigger products genuinely take longer to
+    // retrieve, so demanding the same speed of both is not a fair test.
+    expect(fluentMsFor(12, 12)).toBeGreaterThan(fluentMsFor(6, 6));
+    expect(fluentMsFor(6, 6)).toBeGreaterThan(fluentMsFor(2, 3));
+  });
+
+  it('tightens for the families learned first', () => {
+    // 9 x 10 has a bigger product than 7 x 8 but is far easier, so a bigger
+    // window there would let a slow answer pass as instant recall.
+    expect(fluentMsFor(9, 10)).toBeLessThan(fluentMsFor(7, 8));
+    [1, 2, 5, 10].forEach((n) => {
+      expect(fluentMsFor(n, 9)).toBeLessThan(fluentMsFor(7, 9));
+    });
+  });
+
+  it('stays inside sane bounds for every fact in the grid', () => {
+    allFacts().forEach((k) => {
+      const ms = fluentMsForKey(k);
+      // A floor so a trivial fact still allows reaction time; a ceiling so
+      // nothing counts as instant recall after four and a half seconds.
+      expect({ k, inRange: ms >= 1_500 && ms <= 4_500 }).toEqual({ k, inRange: true });
+    });
+  });
+
+  it('is order-insensitive, like the facts themselves', () => {
+    expect(fluentMsFor(7, 8)).toBe(fluentMsFor(8, 7));
+  });
+
+  it('puts 7 x 8 near the old global threshold', () => {
+    // Sanity anchor: the classic sticking point should land about where the
+    // single global window used to sit, so existing records stay meaningful.
+    expect(Math.abs(fluentMsFor(7, 8) - FLUENT_MS)).toBeLessThan(300);
   });
 });

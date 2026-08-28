@@ -143,7 +143,9 @@ export default function TimesTablesScreen() {
               <Text style={[styles.axisText, { fontSize: cell * 0.38 }]}>{a}</Text>
             </View>
             {range(MAX_TABLE).map((b) => {
-              const state = masteryOf(stats[factKey(a, b)]);
+              const key = factKey(a, b);
+              // Window scales with the fact: 12 x 12 fairly gets longer than 2 x 3.
+              const state = masteryOf(stats[key], key);
               return (
                 <View
                   key={b}
