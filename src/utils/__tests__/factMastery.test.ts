@@ -52,26 +52,26 @@ describe('fact keys', () => {
 
 describe('mastery states', () => {
   it('starts unseen', () => {
-    expect(masteryOf(undefined)).toBe('unseen');
+    expect(masteryOf(undefined, '7x8')).toBe('unseen');
   });
 
   it('drops to shaky the moment a fact is missed', () => {
-    expect(masteryOf(stat([{ ok: true }, { ok: true }, { ok: true }, { ok: false }]))).toBe('shaky');
+    expect(masteryOf(stat([{ ok: true }, { ok: true }, { ok: true }, { ok: false }]), '7x8')).toBe('shaky');
   });
 
   it('needs three in a row before it stops being learning', () => {
-    expect(masteryOf(stat([{ ok: true }]))).toBe('learning');
-    expect(masteryOf(stat([{ ok: true }, { ok: true }]))).toBe('learning');
-    expect(masteryOf(stat([{ ok: true }, { ok: true }, { ok: true }]))).not.toBe('learning');
+    expect(masteryOf(stat([{ ok: true }]), '7x8')).toBe('learning');
+    expect(masteryOf(stat([{ ok: true }, { ok: true }]), '7x8')).toBe('learning');
+    expect(masteryOf(stat([{ ok: true }, { ok: true }, { ok: true }]), '7x8')).not.toBe('learning');
   });
 
   it('separates "gets it right" from "knows it" on speed', () => {
     // Consistently correct but slow = still calculating, not recall.
     const slow = stat(Array(4).fill({ ok: true, ms: FLUENT_MS + 1_500 }));
-    expect(masteryOf(slow)).toBe('strong');
+    expect(masteryOf(slow, '7x8')).toBe('strong');
 
     const fast = stat(Array(4).fill({ ok: true, ms: 1_200 }));
-    expect(masteryOf(fast)).toBe('mastered');
+    expect(masteryOf(fast, '7x8')).toBe('mastered');
   });
 
   it('judges each fact against its own fluency window', () => {

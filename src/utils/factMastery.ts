@@ -19,8 +19,9 @@
 export const MAX_TABLE = 12;
 
 /**
- * Fluency window for a middling fact, used when no specific fact is in hand.
- * Prefer `fluentMsFor`, which scales the window to the fact.
+ * Reference fluency window for a mid-sized fact. Exported for copy and for
+ * tests to anchor against; the live threshold always comes from `fluentMsFor`,
+ * which scales it to the fact in hand.
  */
 export const FLUENT_MS = 3_500;
 
@@ -120,16 +121,18 @@ export function factsForTables(tables: number[], max = MAX_TABLE): FactKey[] {
 }
 
 /**
- * How well a fact is known. Pass the fact's key so the fluency window can be
- * scaled to it — without one this falls back to the middling default, which
- * flatters small facts and penalises large ones.
+ * How well a fact is known.
+ *
+ * The key is required, not optional: the fluency window scales with the size
+ * of the fact, and a caller that omitted it would silently get the middling
+ * default — flattering the small facts and penalising the large ones, with
+ * nothing to show that it had happened.
  */
-export function masteryOf(stat: FactStat | undefined, key?: FactKey): MasteryState {
+export function masteryOf(stat: FactStat | undefined, key: FactKey): MasteryState {
   if (!stat || stat.attempts === 0) return 'unseen';
   if (stat.streak === 0) return 'shaky';
   if (stat.streak < SOLID_STREAK) return 'learning';
-  const window = key ? fluentMsForKey(key) : FLUENT_MS;
-  return (stat.lastMs ?? Infinity) <= window ? 'mastered' : 'strong';
+  return (stat.lastMs ?? Infinity) <= fluentMsForKey(key) ? 'mastered' : 'strong';
 }
 
 /** Apply one answer to a fact's stats. Returns the new stat (does not mutate). */

@@ -24,6 +24,21 @@ export interface QuestionLog {
   parTimeMs: number;
   difficulty: Difficulty;
   pointsEarned: number;
+  /**
+   * The engine that produced this question. Marathon and Mix sessions rotate
+   * engines, so without this every question in them was filed under whichever
+   * exercise happened to open the session — most of the dataset, once the
+   * Marathon became the daily default.
+   */
+  exerciseType?: ExerciseType;
+  /**
+   * Stimulus exposure in ms, for the briefly-flashed Useful Field of View
+   * task. It is the independent variable of that paradigm — the threshold the
+   * exercise exists to measure — so a log without it can't be analysed.
+   */
+  exposureMs?: number;
+  /** Canonical times-table fact, e.g. "7x8". Lets facts be analysed per cell. */
+  factKey?: string;
 }
 
 export interface SessionLog {
@@ -45,6 +60,20 @@ export interface SessionLog {
   totalDurationMs: number;
   questionCount: number;
   correctCount: number;
+  /** Level played, when the exercise has a progression. */
+  level?: number;
+  /** True when this was a boss round. */
+  isBossRound?: boolean;
+  /** Hints surfaced during the session. 0 means a no-hint completion. */
+  hintsUsed?: number;
+  /**
+   * Where the adaptive staircase sat when the session ended, 0–1 within the
+   * level. Without it two sessions at "level 5" aren't comparable: one player
+   * may be at the floor of it and another at the ceiling.
+   */
+  calibration?: number;
+  /** Distinct engines the session drew from — more than one for Marathon/Mix. */
+  engines?: ExerciseType[];
   questions: QuestionLog[];
 }
 
@@ -75,7 +104,9 @@ function newId(startedAtMs: number): string {
 export function buildSessionLog(
   result: SessionResult,
   source: ExerciseSource,
-  startedAtMs: number
+  startedAtMs: number,
+  /** Staircase position when the session ended, if the session was level-driven. */
+  calibration?: number,
 ): SessionLog {
   const meta = getEngine(result.exerciseType).meta;
   const { date, hourOfDay, dayOfWeek } = localParts(new Date(result.completedAt));
@@ -98,6 +129,11 @@ export function buildSessionLog(
     totalDurationMs: result.totalDurationMs,
     questionCount: result.questions.length,
     correctCount: result.questions.filter((q) => q.isCorrect).length,
+    level: result.level,
+    isBossRound: result.isBossRound,
+    hintsUsed: result.hintsUsed,
+    calibration,
+    engines: [...new Set(result.questions.map((q) => q.exerciseType).filter(Boolean))],
     questions: result.questions.map((q, i) => ({
       index: i,
       prompt: q.question.prompt ?? q.question.displayText,
@@ -108,8 +144,20 @@ export function buildSessionLog(
       parTimeMs: q.parTimeMs,
       difficulty: q.difficulty,
       pointsEarned: q.pointsEarned,
+      exerciseType: q.exerciseType,
+      // Exercise-specific measures, present only where they mean something.
+      exposureMs: numberOrUndefined(q.question.payload?.exposureMs),
+      factKey: stringOrUndefined(q.question.payload?.factKey),
     })),
   };
+}
+
+function numberOrUndefined(v: unknown): number | undefined {
+  return typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+}
+
+function stringOrUndefined(v: unknown): string | undefined {
+  return typeof v === 'string' && v.length > 0 ? v : undefined;
 }
 
 /** Build a log entry from a manually-assembled set of questions. */

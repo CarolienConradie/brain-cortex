@@ -143,6 +143,12 @@ export interface MultiplicationQuestion extends ExerciseQuestion {
 
 export interface QuestionResult {
   question: ExerciseQuestion;
+  /**
+   * The engine that produced this question. Not always the session's own
+   * exerciseType: Marathon and Mix sessions rotate engines, so attributing
+   * every question to the session type silently mislabels most of them.
+   */
+  exerciseType: ExerciseType;
   /** Display string of the user's answer; null if unanswered. */
   userAnswerLabel: string | null;
   /** Display string of the correct answer. */

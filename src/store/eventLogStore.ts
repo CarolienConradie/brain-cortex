@@ -34,7 +34,13 @@ function maybeUploadSession(log: SessionLog) {
 
 interface EventLogState {
   sessions: SessionLog[];
-  logSession: (result: SessionResult, source: ExerciseSource, startedAtMs: number) => void;
+  logSession: (
+    result: SessionResult,
+    source: ExerciseSource,
+    startedAtMs: number,
+    /** Staircase position at session end, for level-driven sessions. */
+    calibration?: number,
+  ) => void;
   logManualSession: (input: ManualSessionInput) => void;
   clear: () => void;
   reset: () => void;
@@ -44,8 +50,8 @@ export const useEventLogStore = create<EventLogState>()(
   persist(
     (set) => ({
       sessions: [],
-      logSession: (result, source, startedAtMs) => {
-        const log = buildSessionLog(result, source, startedAtMs);
+      logSession: (result, source, startedAtMs, calibration) => {
+        const log = buildSessionLog(result, source, startedAtMs, calibration);
         set((state) => ({ sessions: [...state.sessions, log].slice(-CAP) }));
         maybeUploadSession(log);
       },

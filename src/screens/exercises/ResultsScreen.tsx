@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -31,6 +31,7 @@ import { playSound, preloadSounds } from '../../utils/sound';
 import Card from '../../components/Card';
 import ProgressBar from '../../components/ProgressBar';
 import { describeChallenge } from '../../utils/adaptiveDifficulty';
+import { describeExposure, ufovThresholdMs } from '../../utils/engines/ufov';
 import { useCalibrationStore } from '../../store/calibrationStore';
 import PrimaryButton from '../../components/PrimaryButton';
 
@@ -226,6 +227,17 @@ export default function ResultsScreen({ navigation, route }: Props) {
   const grade = gradeSession(accuracy, totalScore, difficulty);
   // Framing depends on how long they've been at this level: a clean sweep on
   // a brand-new level is a good start, not a mis-pitch. See describeChallenge.
+  // Only meaningful for the briefly-flashed task; null everywhere else.
+  const ufovThreshold = useMemo(
+    () => ufovThresholdMs(
+      questions.map((q) => ({
+        isCorrect: q.isCorrect,
+        exposureMs: q.question.payload?.exposureMs as number | undefined,
+      })),
+    ),
+    [questions],
+  );
+
   const challenge = describeChallenge(accuracy, {
     sessionsAtLevel: level == null ? 0 : getCalibration(exerciseType, level).sessions,
     atTopOfLadder:
@@ -412,6 +424,25 @@ export default function ResultsScreen({ navigation, route }: Props) {
             <Text style={styles.challengeDetail}>{challenge.detail}</Text>
           </View>
         </Card>
+
+        {/* Wide Vision reports a threshold, not a score. Accuracy alone can't
+            say it — 80% at 500ms and 80% at 160ms are different performances. */}
+        {ufovThreshold != null && (
+          <Card variant="elevated" style={styles.card}>
+            <View style={styles.cardHeader}>
+              <Text style={styles.cardTitle}>Your glance</Text>
+              <Text style={styles.accuracyFraction}>{describeExposure(ufovThreshold)}</Text>
+            </View>
+            <Text style={styles.thresholdValue}>
+              {ufovThreshold}
+              <Text style={styles.thresholdUnit}>ms</Text>
+            </Text>
+            <Text style={styles.thresholdCaption}>
+              The briefest flash you read correctly. Lower is sharper — this is the
+              number that actually improves with practice.
+            </Text>
+          </Card>
+        )}
 
         {/* Key stats grid */}
         <View style={styles.statsGrid}>
@@ -744,6 +775,14 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.semibold,
     color: Colors.text,
   },
+  thresholdValue: {
+    fontSize: 44,
+    fontWeight: FontWeight.bold,
+    color: Colors.primary,
+    marginTop: Spacing.xs,
+  },
+  thresholdUnit: { fontSize: FontSize.lg, color: Colors.textMuted, fontWeight: FontWeight.semibold },
+  thresholdCaption: { fontSize: FontSize.sm, color: Colors.textSecondary, lineHeight: 19 },
   challengeRow: {
     marginTop: Spacing.md,
     padding: Spacing.sm,
