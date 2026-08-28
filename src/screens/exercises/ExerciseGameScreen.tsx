@@ -21,9 +21,9 @@ import {
   RootStackParamList,
 } from '../../types';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../constants/theme';
-import { scoreQuestion, buildSessionResult } from '../../utils/scoringEngine';
-import { stepWithinSession } from '../../utils/difficultyEngine';
-import { adaptiveVectorFor, stepIntensity } from '../../utils/adaptiveDifficulty';
+import { buildSessionResult } from '../../utils/scoringEngine';
+import { resolveAnswer } from './answerPipeline';
+import { adaptiveVectorFor } from '../../utils/adaptiveDifficulty';
 import { useCalibrationStore } from '../../store/calibrationStore';
 import { getProgression } from '../../utils/engines/progressions';
 import { ExerciseEngine } from '../../utils/engines';
@@ -350,68 +350,56 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     const question = currentQuestionRef.current;
     if (!question) return;
     const qEngine = currentEngineRef.current;
-    const parTimeMs = currentParTimeRef.current;
+
     // No time limit — record the true time taken (capped only to keep an
     // accidental "walked away" answer from skewing the speed data).
     const responseTime = Math.min(timer.getQuestionElapsed(), RESPONSE_TIME_CAP_MS);
-    const isCorrect = rawAnswer !== null && qEngine.isCorrect(question, rawAnswer);
-    if (isCorrect) { hapticLight(); playSound('correct'); } else if (rawAnswer !== null) { hapticError(); playSound('wrong'); }
 
-    const newStreak = isCorrect ? streakRef.current + 1 : 0;
-    streakRef.current = newStreak;
+    // Every decision about this answer is made in one place. See
+    // answerPipeline — the screen's job here is only to apply the result.
+    const outcome = resolveAnswer({
+      engine: qEngine,
+      question,
+      rawAnswer,
+      responseTimeMs: responseTime,
+      parTimeMs: currentParTimeRef.current,
+      difficulty: liveDiffRef.current,
+      streak: streakRef.current,
+      useVector,
+      marathon: Boolean(marathon),
+      intensity: intensityRef.current,
+      trials: trialsRef.current,
+      recent: recentRef.current,
+    });
+
+    const { isCorrect } = outcome;
+    if (isCorrect) { hapticLight(); playSound('correct'); }
+    else if (rawAnswer !== null) { hapticError(); playSound('wrong'); }
+
+    streakRef.current = outcome.streak;
     if (isMounted.current) {
-      setStreak(newStreak);
+      setStreak(outcome.streak);
       setLastIsCorrect(isCorrect);
     }
 
-    // Times Tables tags each question with the fact it drew, so the 12 x 12
-    // mastery grid updates from the same answer the score comes from.
-    const factKey = question.payload?.factKey;
-    if (typeof factKey === 'string' && rawAnswer !== null) {
-      recordFactAttempt(factKey, isCorrect, responseTime);
+    if (outcome.factAttempt) {
+      const { key, correct, responseMs } = outcome.factAttempt;
+      recordFactAttempt(key, correct, responseMs);
     }
-
-    // Bank-backed engines (spelling, vocabulary, analogies, sentence-fix) tag
-    // each question with the item it drew, so a missed word comes back on an
-    // expanding schedule instead of waiting for chance to surface it again.
-    const reviewBucket = question.payload?.reviewBucket;
-    const reviewKey = question.payload?.reviewKey;
-    if (typeof reviewBucket === 'string' && typeof reviewKey === 'string' && rawAnswer !== null) {
-      recordOutcome(reviewBucket, reviewKey, isCorrect);
+    if (outcome.reviewOutcome) {
+      const { bucket, key, correct } = outcome.reviewOutcome;
+      recordOutcome(bucket, key, correct);
     }
+    if (outcome.mistake) recordMistake(outcome.mistake);
 
-    if (!isCorrect && rawAnswer !== null) {
-      recordMistake({
-        // Carried through so a later review in the Mistakes screen can update
-        // this item's spaced schedule too.
-        reviewBucket: typeof reviewBucket === 'string' ? reviewBucket : undefined,
-        reviewKey: typeof reviewKey === 'string' ? reviewKey : undefined,
-        exerciseType: qEngine.meta.type,
-        difficulty: liveDiffRef.current,
-        prompt: question.prompt ?? question.displayText,
-        displayText: question.displayText,
-        correctAnswer: qEngine.correctAnswerLabel(question),
-        userAnswer: qEngine.formatUserAnswer(rawAnswer),
-      });
-    }
+    if (outcome.nextIntensity != null) intensityRef.current = outcome.nextIntensity;
+    if (outcome.nextTrials != null) trialsRef.current = outcome.nextTrials;
+    if (outcome.nextDifficulty != null) liveDiffRef.current = outcome.nextDifficulty;
+    if (outcome.nextRecent != null) recentRef.current = outcome.nextRecent;
 
-    const points = scoreQuestion(isCorrect, responseTime, parTimeMs, newStreak);
-
-    const result: QuestionResult = {
-      question,
-      // The rotating pool means this is not necessarily the session's type.
-      exerciseType: qEngine.meta.type,
-      userAnswerLabel: rawAnswer === null ? null : qEngine.formatUserAnswer(rawAnswer),
-      correctAnswerLabel: qEngine.correctAnswerLabel(question),
-      isCorrect,
-      responseTimeMs: responseTime,
-      pointsEarned: points,
-      parTimeMs,
-      difficulty: liveDiffRef.current, // CAT difficulty for this question (before any step)
-    };
-
-    const newResults = [...resultsRef.current, result];
+    const newResults = [...resultsRef.current, outcome.result];
     resultsRef.current = newResults;
+    const points = outcome.result.pointsEarned;
 
     track({
       type: 'question_answered',
@@ -421,30 +409,6 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       responseMs: responseTime,
       questionIndex: index,
     });
-
-    // ── Difficulty sweet spot: one staircase step per answer ──
-    // Runs for level-driven sessions, which is the main path. Correct nudges
-    // the load up a little; a miss eases it back ~5.7x as far, which is the
-    // ratio that converges on 85% accuracy.
-    if (useVector && !marathon && rawAnswer !== null) {
-      intensityRef.current = stepIntensity(intensityRef.current, isCorrect, trialsRef.current);
-      trialsRef.current += 1;
-    }
-
-    // ── Real-time adaptive difficulty (CAT) ──
-    // Level-driven sessions hold the chosen tier all the way through. For
-    // legacy (workout) sessions we still adapt the *internal* difficulty so
-    // generation tracks the player, but we no longer show a "leveled up /
-    // eased to easy" banner — surfacing demotions mid-session was the exact
-    // thing that made people feel like they were going backwards.
-    if (!useVector) {
-      recentRef.current = [...recentRef.current, isCorrect];
-      const nextDiff = stepWithinSession(liveDiffRef.current, recentRef.current);
-      if (nextDiff !== liveDiffRef.current) {
-        liveDiffRef.current = nextDiff;
-        recentRef.current = [];
-      }
-    }
 
     if (isMounted.current) {
       setResults(newResults);
