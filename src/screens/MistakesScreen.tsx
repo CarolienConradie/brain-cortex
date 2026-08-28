@@ -8,6 +8,7 @@ import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../consta
 import Card from '../components/Card';
 import { MistakeEntry, useMistakeStore } from '../store/mistakeStore';
 import { getEngine, isExerciseAvailable } from '../utils/engines';
+import { recordOutcome } from '../utils/engines/recentItems';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -146,6 +147,16 @@ function ReviewRun({ queue, onDone }: { queue: MistakeEntry[]; onDone: () => voi
   const isLast = index >= items.length - 1;
 
   const advance = (gotIt: boolean) => {
+    // Feed the exercise's own spaced schedule, so a word you've just worked
+    // through stops coming straight back in the next session — and one you're
+    // still losing comes back sooner.
+    //
+    // Deliberately not fed into times-table fact mastery: a fact only counts
+    // as mastered there once it's answered *fast*, and an untimed self-graded
+    // review is not that evidence.
+    if (entry.reviewBucket && entry.reviewKey) {
+      recordOutcome(entry.reviewBucket, entry.reviewKey, gotIt);
+    }
     if (gotIt) {
       recordCorrectReview(entry.exerciseType, entry.prompt);
       setKnew((k) => k + 1);

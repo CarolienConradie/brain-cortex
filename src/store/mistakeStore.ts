@@ -12,6 +12,14 @@ export interface MistakeEntry {
   userAnswer: string;
   consecutiveCorrect: number;
   lastSeen: string;
+  /**
+   * Which bank item this question drew, when it came from one. Lets a review
+   * done here feed the same spaced schedule the exercise itself uses, so
+   * working through your mistakes actually changes what you get asked next.
+   * Absent for generated exercises, which have no fixed item to schedule.
+   */
+  reviewBucket?: string;
+  reviewKey?: string;
 }
 
 const GRADUATE_THRESHOLD = 3;
