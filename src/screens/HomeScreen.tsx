@@ -32,6 +32,7 @@ import { getEngine, getEnginesForDomain, getAvailableEngines } from '../utils/en
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
 import { pickClosestToUnlock, summarizeBlockers } from '../utils/closestToUnlock';
 import { useFactMasteryStore } from '../store/factMasteryStore';
+import { useMistakeStore } from '../store/mistakeStore';
 import { masteredCount } from '../utils/factMastery';
 import { levelToLegacyDifficulty } from '../utils/engines/levelSpec';
 import { getProgression } from '../utils/engines/progressions';
@@ -86,6 +87,7 @@ export default function HomeScreen() {
   // Times Tables gates its top levels on how much of the 12 x 12 grid is
   // actually known, so the scan needs that number to report honest progress.
   const factsMastered = useFactMasteryStore((s) => masteredCount(s.stats));
+  const mistakeCount = useMistakeStore((s) => s.mistakes.length);
   const closest = pickClosestToUnlock(sessionHistory, exerciseLevels, undefined, (type) =>
     type === 'times-tables' ? { itemsMastered: factsMastered } : {},
   );
@@ -221,6 +223,29 @@ export default function HomeScreen() {
             )}
           </View>
           <Text style={styles.closestChevron}>›</Text>
+        </TouchableOpacity>
+      )}
+
+      {/* Questions you've missed. Sits in the daily loop rather than buried in
+          Profile — retrieval practice on your own errors only helps if you
+          actually come back to it. */}
+      {mistakeCount > 0 && (
+        <TouchableOpacity
+          style={styles.mistakesCard}
+          onPress={() => navigation.navigate('Mistakes')}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={`Review ${mistakeCount} missed questions`}
+        >
+          <Text style={styles.mistakesEmoji}>🔁</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.mistakesEyebrow}>WORTH A SECOND LOOK</Text>
+            <Text style={styles.mistakesTitle}>
+              {mistakeCount} {mistakeCount === 1 ? 'question' : 'questions'} you've missed
+            </Text>
+            <Text style={styles.mistakesSub}>Recall it, then check yourself</Text>
+          </View>
+          <Text style={styles.mistakesChevron}>›</Text>
         </TouchableOpacity>
       )}
 
@@ -815,6 +840,26 @@ const styles = StyleSheet.create({
   domainChipScore: { fontSize: FontSize.sm, fontWeight: FontWeight.extrabold },
   domainTrack: { height: 5, backgroundColor: Colors.surfaceAlt, borderRadius: 3, overflow: 'hidden' },
   domainFill: { height: 5, borderRadius: 3 },
+
+  mistakesCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+    backgroundColor: Colors.warningLight,
+    borderRadius: Radius.lg,
+  },
+  mistakesEmoji: { fontSize: 26 },
+  mistakesEyebrow: {
+    fontSize: FontSize.xs,
+    fontWeight: FontWeight.bold,
+    letterSpacing: 0.8,
+    color: Colors.warning,
+  },
+  mistakesTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.bold, color: Colors.text },
+  mistakesSub: { fontSize: FontSize.sm, color: Colors.textSecondary },
+  mistakesChevron: { fontSize: 24, color: Colors.warning },
 
   rustySection: { marginBottom: Spacing.md },
   rustyTitle: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.warning, letterSpacing: 0.3, marginBottom: Spacing.sm },

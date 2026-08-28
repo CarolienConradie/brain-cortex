@@ -382,6 +382,10 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
 
     if (!isCorrect && rawAnswer !== null) {
       recordMistake({
+        // Carried through so a later review in the Mistakes screen can update
+        // this item's spaced schedule too.
+        reviewBucket: typeof reviewBucket === 'string' ? reviewBucket : undefined,
+        reviewKey: typeof reviewKey === 'string' ? reviewKey : undefined,
         exerciseType: qEngine.meta.type,
         difficulty: liveDiffRef.current,
         prompt: question.prompt ?? question.displayText,

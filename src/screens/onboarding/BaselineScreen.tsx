@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CognitiveDomain, ExerciseQuestion, ExerciseType, InteractionKind } from '../../types';
+import { baselineEngines } from './baselineScript';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../constants/theme';
 import { getAvailableEngines, ExerciseEngine } from '../../utils/engines';
 import { useProgressStore } from '../../store/progressStore';
@@ -36,7 +37,7 @@ export default function BaselineScreen() {
 
   const script = useMemo(() => {
     const items: { engine: ExerciseEngine; question: ExerciseQuestion }[] = [];
-    getAvailableEngines().forEach((engine) => {
+    baselineEngines().forEach((engine) => {
       engine.generate('beginner', QUESTIONS_PER_DOMAIN).forEach((question) => {
         items.push({ engine, question });
       });
