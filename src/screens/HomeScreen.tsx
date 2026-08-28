@@ -30,10 +30,7 @@ import ProgressBar from '../components/ProgressBar';
 import { getTodayDateStr } from '../utils/workoutScheduler';
 import { getEngine, getEnginesForDomain, getAvailableEngines } from '../utils/engines';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
-import { pickClosestToUnlock, summarizeBlockers } from '../utils/closestToUnlock';
-import { useFactMasteryStore } from '../store/factMasteryStore';
 import { useMistakeStore } from '../store/mistakeStore';
-import { masteredCount } from '../utils/factMastery';
 import { levelToLegacyDifficulty } from '../utils/engines/levelSpec';
 import { getProgression } from '../utils/engines/progressions';
 import { findRustySkills, RustySkill } from '../utils/rustySkills';
@@ -83,23 +80,7 @@ export default function HomeScreen() {
     return days >= 7;
   })();
 
-  // Closest exercise to unlocking its next level (cross-progression scan).
-  // Times Tables gates its top levels on how much of the 12 x 12 grid is
-  // actually known, so the scan needs that number to report honest progress.
-  const factsMastered = useFactMasteryStore((s) => masteredCount(s.stats));
   const mistakeCount = useMistakeStore((s) => s.mistakes.length);
-  const closest = pickClosestToUnlock(sessionHistory, exerciseLevels, undefined, (type) =>
-    type === 'times-tables' ? { itemsMastered: factsMastered } : {},
-  );
-  const handleStartClosest = () => {
-    if (!closest) return;
-    setExerciseLevel(closest.exerciseType, closest.currentLevel);
-    navigation.navigate('ExerciseGame', {
-      exerciseType: closest.exerciseType,
-      difficulty: levelToLegacyDifficulty(closest.progression, closest.currentLevel),
-      level: closest.currentLevel,
-    });
-  };
 
   const rustySkills = findRustySkills(sessionHistory, exerciseLevels, todayKey);
   const handleStartRusty = (skill: RustySkill) => {
@@ -203,28 +184,6 @@ export default function HomeScreen() {
           retention and transfer, so it earns the hero slot rather than sitting
           in a card below the single-exercise banner. */}
       <MarathonBanner navigation={navigation} />
-
-      {/* Closest to unlocking the next level — cross-progression scan. */}
-      {closest && (
-        <TouchableOpacity style={styles.closestCard} onPress={handleStartClosest} activeOpacity={0.85}>
-          <Text style={styles.closestEmoji}>{closest.nextLevel.isBoss ? '👑' : '🔓'}</Text>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.closestEyebrow}>CLOSEST TO UNLOCK</Text>
-            <Text style={styles.closestTitle} numberOfLines={1}>
-              {getEngine(closest.exerciseType).meta.title} · {closest.nextLevel.label}
-            </Text>
-            <View style={styles.closestProgressTrack}>
-              <View style={[styles.closestProgressFill, { width: `${Math.round(closest.progressToNext * 100)}%` }]} />
-            </View>
-            {closest.blockers.length > 0 && (
-              <Text style={styles.closestBlockers} numberOfLines={1}>
-                {summarizeBlockers(closest.blockers)}
-              </Text>
-            )}
-          </View>
-          <Text style={styles.closestChevron}>›</Text>
-        </TouchableOpacity>
-      )}
 
       {/* Questions you've missed. Sits in the daily loop rather than buried in
           Profile — retrieval practice on your own errors only helps if you
@@ -654,36 +613,6 @@ const styles = StyleSheet.create({
     color: Colors.warning,
     fontWeight: FontWeight.bold,
   },
-  closestCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    backgroundColor: Colors.successLight,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    marginBottom: Spacing.md,
-    borderWidth: 1.5,
-    borderColor: `${Colors.success}40`,
-  },
-  closestEmoji: { fontSize: 28 },
-  closestEyebrow: {
-    fontSize: 10,
-    fontWeight: FontWeight.bold,
-    color: Colors.success,
-    letterSpacing: 0.6,
-    marginBottom: 2,
-  },
-  closestTitle: { fontSize: FontSize.md, fontWeight: FontWeight.extrabold, color: Colors.text },
-  closestProgressTrack: {
-    marginTop: 6,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: Colors.surface,
-    overflow: 'hidden',
-  },
-  closestProgressFill: { height: 5, backgroundColor: Colors.success },
-  closestBlockers: { fontSize: FontSize.xs, color: Colors.textSecondary, marginTop: 4 },
-  closestChevron: { fontSize: 28, color: Colors.success, fontWeight: FontWeight.bold },
   puzzleCard: {
     backgroundColor: '#FFF7ED',
     borderRadius: Radius.lg,
