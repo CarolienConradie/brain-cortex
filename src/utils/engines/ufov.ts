@@ -134,6 +134,34 @@ function humanize(answer: string): string {
   return `${name}, ${SPOKE_LABELS[idx] ?? spoke}`;
 }
 
+/**
+ * The briefest exposure the player actually read correctly, in ms.
+ *
+ * This is the measure the whole paradigm exists to produce — a Useful Field of
+ * View result is a *threshold*, not a score. Accuracy alone can't say it:
+ * 80% at 500ms and 80% at 160ms are wildly different performances, and the
+ * staircase means a single session spans several exposures.
+ *
+ * Returns null when nothing was answered correctly — no threshold was
+ * established, and inventing one would be worse than saying so.
+ */
+export function ufovThresholdMs(
+  questions: { isCorrect: boolean; exposureMs?: number }[],
+): number | null {
+  const cleared = questions
+    .filter((q) => q.isCorrect && typeof q.exposureMs === 'number')
+    .map((q) => q.exposureMs as number);
+  return cleared.length > 0 ? Math.min(...cleared) : null;
+}
+
+/** Plain-language sense of scale for an exposure time. */
+export function describeExposure(ms: number): string {
+  if (ms <= 200) return 'Faster than a blink';
+  if (ms <= 350) return 'About as long as a blink';
+  if (ms <= 600) return 'Around half a second';
+  return 'A comfortable look';
+}
+
 export const ufovEngine: ExerciseEngine = {
   meta: {
     type: 'ufov',

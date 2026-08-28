@@ -98,3 +98,104 @@ describe('manualToSessionLog', () => {
     expect(empty.questionCount).toBe(0);
   });
 });
+
+describe('sessionLog — research completeness', () => {
+  const q = (over: Partial<QuestionResult> = {}): QuestionResult => ({
+    question: { id: 'q', displayText: '2 + 2', payload: {} },
+    exerciseType: 'mental-math',
+    userAnswerLabel: '4',
+    correctAnswerLabel: '4',
+    isCorrect: true,
+    responseTimeMs: 900,
+    pointsEarned: 100,
+    parTimeMs: 5_000,
+    difficulty: 'easy',
+    ...over,
+  });
+
+  const session = (over: Partial<SessionResult> = {}): SessionResult => ({
+    exerciseType: 'mental-math',
+    difficulty: 'easy',
+    questions: [q()],
+    totalScore: 100,
+    accuracy: 1,
+    avgResponseTimeMs: 900,
+    totalDurationMs: 9_000,
+    xpEarned: 20,
+    completedAt: new Date().toISOString(),
+    ...over,
+  });
+
+  it('attributes each question to the engine that produced it', () => {
+    // Marathon and Mix rotate engines. Filing every question under the session
+    // type mislabelled most of the dataset once the Marathon became the daily
+    // default.
+    const log = buildSessionLog(
+      session({
+        questions: [
+          q({ exerciseType: 'mental-math' }),
+          q({ exerciseType: 'stroop' }),
+          q({ exerciseType: 'analogies' }),
+        ],
+      }),
+      'marathon',
+      Date.now(),
+    );
+    expect(log.questions.map((x) => x.exerciseType)).toEqual([
+      'mental-math', 'stroop', 'analogies',
+    ]);
+    expect(log.engines).toEqual(['mental-math', 'stroop', 'analogies']);
+  });
+
+  it('carries the level a session was played at', () => {
+    // Without it a session can not be placed on the ladder at all.
+    const log = buildSessionLog(
+      session({ level: 5, isBossRound: true, hintsUsed: 0 }),
+      'train',
+      Date.now(),
+    );
+    expect(log).toMatchObject({ level: 5, isBossRound: true, hintsUsed: 0 });
+  });
+
+  it('records where the staircase sat, so two "level 5" sessions are comparable', () => {
+    const log = buildSessionLog(session({ level: 5 }), 'train', Date.now(), 0.82);
+    expect(log.calibration).toBe(0.82);
+  });
+
+  it('captures the UFOV exposure — the measure that paradigm exists to produce', () => {
+    const log = buildSessionLog(
+      session({
+        exerciseType: 'ufov',
+        questions: [q({
+          exerciseType: 'ufov',
+          question: { id: 'u', displayText: '', payload: { exposureMs: 220 } },
+        })],
+      }),
+      'train',
+      Date.now(),
+    );
+    expect(log.questions[0].exposureMs).toBe(220);
+  });
+
+  it('captures the times-table fact so cells can be analysed individually', () => {
+    const log = buildSessionLog(
+      session({
+        questions: [q({
+          exerciseType: 'times-tables',
+          question: { id: 't', displayText: '7 × 8', payload: { factKey: '7x8' } },
+        })],
+      }),
+      'train',
+      Date.now(),
+    );
+    expect(log.questions[0].factKey).toBe('7x8');
+  });
+
+  it('leaves exercise-specific measures out where they mean nothing', () => {
+    // An exposure time on an analogies question would be noise in the dataset.
+    const log = buildSessionLog(session(), 'train', Date.now());
+    expect(log.questions[0].exposureMs).toBeUndefined();
+    expect(log.questions[0].factKey).toBeUndefined();
+    expect(log.calibration).toBeUndefined();
+  });
+});

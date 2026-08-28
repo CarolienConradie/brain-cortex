@@ -3,8 +3,10 @@ import {
   FIXATION_MS,
   MASK_MS,
   SPOKES,
+  describeExposure,
   expectedAnswer,
   ufovEngine,
+  ufovThresholdMs,
 } from '../engines/ufov';
 import { ufovProgression } from '../engines/levels/ufov.levels';
 import { validateProgression, DifficultyVector } from '../engines/levelSpec';
@@ -167,6 +169,51 @@ describe('ufov progression', () => {
         level: l.level,
         easier: true,
       });
+    });
+  });
+});
+
+describe('ufovThresholdMs', () => {
+  it('reports the briefest exposure actually read correctly', () => {
+    // A UFOV result is a threshold, not a score: 80% at 500ms and 80% at 160ms
+    // are wildly different performances, and accuracy alone cannot tell them
+    // apart. The staircase means one session spans several exposures.
+    expect(ufovThresholdMs([
+      { isCorrect: true, exposureMs: 500 },
+      { isCorrect: true, exposureMs: 220 },
+      { isCorrect: true, exposureMs: 380 },
+    ])).toBe(220);
+  });
+
+  it('ignores exposures the player did not actually clear', () => {
+    // Being shown a 120ms flash proves nothing if you got it wrong.
+    expect(ufovThresholdMs([
+      { isCorrect: false, exposureMs: 120 },
+      { isCorrect: true, exposureMs: 400 },
+    ])).toBe(400);
+  });
+
+  it('returns null rather than inventing a threshold', () => {
+    expect(ufovThresholdMs([{ isCorrect: false, exposureMs: 200 }])).toBeNull();
+    expect(ufovThresholdMs([])).toBeNull();
+  });
+
+  it('ignores questions from exercises that have no exposure', () => {
+    // A Marathon session mixes engines; only the UFOV questions carry one.
+    expect(ufovThresholdMs([
+      { isCorrect: true },
+      { isCorrect: true, exposureMs: 300 },
+    ])).toBe(300);
+  });
+
+  it('gives a plain sense of scale at every level of the ladder', () => {
+    ufovProgression.levels.forEach((lv) => {
+      const text = describeExposure(lv.vector.studyMs!);
+      expect({ level: lv.level, described: text.length > 5 }).toEqual({
+        level: lv.level, described: true,
+      });
+      // No milliseconds or jargon in the human-facing line.
+      expect(text).not.toMatch(/\d|ms|frame/i);
     });
   });
 });

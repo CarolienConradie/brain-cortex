@@ -399,6 +399,8 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
 
     const result: QuestionResult = {
       question,
+      // The rotating pool means this is not necessarily the session's type.
+      exerciseType: qEngine.meta.type,
       userAnswerLabel: rawAnswer === null ? null : qEngine.formatUserAnswer(rawAnswer),
       correctAnswerLabel: qEngine.correctAnswerLabel(question),
       isCorrect,
@@ -491,7 +493,14 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     );
     recordExercise(sessionResult);
     // Rich per-question logging for the data-science dataset.
-    logSession(sessionResult, source ?? (workoutDate ? 'workout' : 'train'), timer.getSessionStartMs());
+    logSession(
+      sessionResult,
+      source ?? (workoutDate ? 'workout' : 'train'),
+      timer.getSessionStartMs(),
+      // Where the staircase settled — two sessions at "level 5" aren't
+      // comparable without it.
+      useVector && !marathon ? intensityRef.current : undefined,
+    );
     if (workoutDate && workoutExerciseId) {
       markExerciseComplete(workoutDate, workoutExerciseId, sessionResult);
     }
