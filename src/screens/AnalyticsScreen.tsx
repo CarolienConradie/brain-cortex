@@ -22,6 +22,8 @@ import { useFactMasteryStore } from '../store/factMasteryStore';
 import { useCalibrationStore } from '../store/calibrationStore';
 import { allFacts, masterySummary } from '../utils/factMastery';
 import { calibrationRows, describeBand } from '../utils/calibrationSummary';
+import { useEventLogStore } from '../store/eventLogStore';
+import { ufovThresholdSeries } from '../utils/engines/ufov';
 import {
   getLast7DayStats,
   getAccuracyPoints,
@@ -111,6 +113,7 @@ export default function AnalyticsScreen() {
   } = useProgressStore();
 
   const { workouts } = useWorkoutStore();
+  const eventSessions = useEventLogStore((s) => s.sessions);
 
   const factStats = useFactMasteryStore((s) => s.stats);
   const byLevel = useCalibrationStore((s) => s.byLevel);
@@ -131,6 +134,13 @@ export default function AnalyticsScreen() {
   const calibration = useMemo(
     () => calibrationRows({ byLevel, exerciseLevels }),
     [byLevel, exerciseLevels],
+  );
+
+  // Threshold trend for Wide Vision. Drawn from the event log rather than
+  // session history — it's the only place per-question exposure is kept.
+  const ufovPoints = useMemo(
+    () => ufovThresholdSeries(eventSessions).map((p, i) => ({ x: i + 1, y: p.thresholdMs })),
+    [eventSessions],
   );
 
   // ── Derived data (memoised) ─────────────────────────────────────────────────
@@ -536,6 +546,48 @@ export default function AnalyticsScreen() {
           </VictoryChart>
         )}
       </ChartCard>
+
+      {/* ── Wide Vision threshold ────────────────────────────────────────────
+          The one measure in the app with durable transfer evidence behind it,
+          and what improves is the threshold rather than the score. Lower is
+          better here, which is the opposite of every other chart — hence the
+          explicit label. */}
+      {ufovPoints.length >= 2 && (
+        <ChartCard
+          title="Wide Vision Threshold"
+          subtitle={`Last ${ufovPoints.length} sessions · lower is sharper`}
+          color={CHART_COLORS.speed}
+          badge="ms"
+        >
+          <VictoryChart width={cw} height={CHART_H} padding={CHART_PAD_LINE}>
+            <VictoryAxis tickFormat={(t: number) => `#${t}`} style={xAxisStyle} />
+            <VictoryAxis
+              dependentAxis
+              tickFormat={(t: number) => `${Math.round(t)}`}
+              style={yAxisStyle}
+              tickCount={5}
+            />
+            <VictoryArea
+              data={ufovPoints}
+              style={{
+                data: {
+                  fill: `${CHART_COLORS.speed}18`,
+                  stroke: CHART_COLORS.speed,
+                  strokeWidth: 2.5,
+                },
+              }}
+              interpolation="catmullRom"
+            />
+            <VictoryScatter
+              data={ufovPoints}
+              size={4}
+              style={{
+                data: { fill: Colors.surface, stroke: CHART_COLORS.speed, strokeWidth: 2 },
+              }}
+            />
+          </VictoryChart>
+        </ChartCard>
+      )}
 
       {/* ── Accuracy trend ─────────────────────────────────────────────────── */}
       <ChartCard

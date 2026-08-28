@@ -68,17 +68,11 @@ describe('mistakeStore', () => {
     expect(entries()).toHaveLength(0);
   });
 
-  it('returns only matching mistakes for a type and difficulty', () => {
+  it('keeps mistakes from different exercises and difficulties side by side', () => {
     record('a');
     record('b', { difficulty: 'hard' });
     record('c', { exerciseType: 'pattern' });
-    const got = useMistakeStore.getState().getMistakesForType('analogies', 'medium', 10);
-    expect(got.map((m) => m.prompt)).toEqual(['a']);
-  });
-
-  it('caps how many it returns', () => {
-    ['a', 'b', 'c', 'd'].forEach((p) => record(p));
-    expect(useMistakeStore.getState().getMistakesForType('analogies', 'medium', 2)).toHaveLength(2);
+    expect(entries()).toHaveLength(3);
   });
 });
 

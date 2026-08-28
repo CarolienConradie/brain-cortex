@@ -3,6 +3,17 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ExerciseType, Difficulty } from '../types';
 
+/**
+ * A question the player got wrong, kept so it can be reviewed.
+ *
+ * This store is the *record* of what went wrong. It deliberately does not
+ * schedule anything: biasing a live session toward missed items is handled
+ * where the questions are actually generated — Leitner boxes for bank-backed
+ * exercises (see engines/recentItems) and per-fact weighting for the times
+ * tables (see factMastery). A read method here for in-session replay sat
+ * unused for the app's whole life and was removed rather than left looking
+ * like a feature.
+ */
 export interface MistakeEntry {
   exerciseType: ExerciseType;
   difficulty: Difficulty;
@@ -29,7 +40,6 @@ interface MistakeState {
   mistakes: MistakeEntry[];
   recordMistake: (entry: Omit<MistakeEntry, 'consecutiveCorrect' | 'lastSeen'>) => void;
   recordCorrectReview: (exerciseType: ExerciseType, prompt: string) => void;
-  getMistakesForType: (exerciseType: ExerciseType, difficulty: Difficulty, count: number) => MistakeEntry[];
   /** Merge a cloud record in, keeping the more-recent entry per question. */
   hydrateFromCloud: (entries: MistakeEntry[]) => void;
   clearAll: () => void;
@@ -37,7 +47,7 @@ interface MistakeState {
 
 export const useMistakeStore = create<MistakeState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       mistakes: [],
 
       recordMistake: (entry) => {
@@ -77,14 +87,6 @@ export const useMistakeStore = create<MistakeState>()(
           }).filter(Boolean) as MistakeEntry[];
           return { mistakes: updated };
         });
-      },
-
-      getMistakesForType: (exerciseType, difficulty, count) => {
-        const all = get().mistakes.filter(
-          (m) => m.exerciseType === exerciseType && m.difficulty === difficulty
-        );
-        const shuffled = [...all].sort(() => Math.random() - 0.5);
-        return shuffled.slice(0, count);
       },
 
       hydrateFromCloud: (entries) => {
