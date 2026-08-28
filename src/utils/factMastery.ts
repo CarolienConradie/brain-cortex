@@ -18,8 +18,42 @@
 
 export const MAX_TABLE = 12;
 
-/** Answering within this window counts as recall rather than calculation. */
+/**
+ * Fluency window for a middling fact, used when no specific fact is in hand.
+ * Prefer `fluentMsFor`, which scales the window to the fact.
+ */
 export const FLUENT_MS = 3_500;
+
+/**
+ * How fast an answer has to be to count as recall rather than calculation —
+ * for this particular fact.
+ *
+ * A single global threshold was wrong in both directions: it let 2 x 3 pass as
+ * "known cold" at a speed that is really still counting, while calling a
+ * perfectly fluent 12 x 12 merely "solid". Retrieval time for multiplication
+ * facts grows with the size of the problem (the long-established problem-size
+ * effect), roughly with the log of the product — so the window does too.
+ *
+ * The families learned first and retrieved fastest — anything times 1, 2, 5 or
+ * 10 — get a tighter window still, because a big product there (9 x 10) says
+ * nothing about how hard the fact is.
+ */
+export function fluentMsFor(a: number, b: number): number {
+  const base = 800 + 670 * Math.log(Math.max(1, a * b));
+  const easyFamily = EASY_FAMILIES.has(a) || EASY_FAMILIES.has(b);
+  const scaled = easyFamily ? base * 0.8 : base;
+  // Floor so a trivial fact still allows a moment's reaction time; ceiling so
+  // nothing counts as instant recall after four and a half seconds.
+  return Math.round(Math.min(4_500, Math.max(1_500, scaled)));
+}
+
+const EASY_FAMILIES = new Set([1, 2, 5, 10]);
+
+/** Fluency window for a fact given its canonical key. */
+export function fluentMsForKey(key: FactKey): number {
+  const { a, b } = parseFactKey(key);
+  return fluentMsFor(a, b);
+}
 
 /** Consecutive correct answers before a fact stops being "still learning". */
 const SOLID_STREAK = 3;
@@ -85,11 +119,17 @@ export function factsForTables(tables: number[], max = MAX_TABLE): FactKey[] {
   return keys;
 }
 
-export function masteryOf(stat: FactStat | undefined): MasteryState {
+/**
+ * How well a fact is known. Pass the fact's key so the fluency window can be
+ * scaled to it — without one this falls back to the middling default, which
+ * flatters small facts and penalises large ones.
+ */
+export function masteryOf(stat: FactStat | undefined, key?: FactKey): MasteryState {
   if (!stat || stat.attempts === 0) return 'unseen';
   if (stat.streak === 0) return 'shaky';
   if (stat.streak < SOLID_STREAK) return 'learning';
-  return (stat.lastMs ?? Infinity) <= FLUENT_MS ? 'mastered' : 'strong';
+  const window = key ? fluentMsForKey(key) : FLUENT_MS;
+  return (stat.lastMs ?? Infinity) <= window ? 'mastered' : 'strong';
 }
 
 /** Apply one answer to a fact's stats. Returns the new stat (does not mutate). */
@@ -141,7 +181,7 @@ export function selectionWeight(
   now: Date = new Date(),
 ): number {
   const stat = stats[key];
-  const state = masteryOf(stat);
+  const state = masteryOf(stat, key);
   const base = { unseen: 6, shaky: 10, learning: 4, strong: 2, mastered: 1 }[state];
   const overdue = daysSince(stat?.lastSeen, now) >= REVIEW_AFTER_DAYS[state];
   return overdue ? base * 2 : base;
@@ -182,7 +222,7 @@ export function masterySummary(
   const counts: Record<MasteryState, number> = {
     unseen: 0, shaky: 0, learning: 0, strong: 0, mastered: 0,
   };
-  keys.forEach((k) => { counts[masteryOf(stats[k])] += 1; });
+  keys.forEach((k) => { counts[masteryOf(stats[k], k)] += 1; });
   return counts;
 }
 
@@ -211,7 +251,7 @@ export function mergeFactStats(a: FactStats, b: FactStats): FactStats {
 
 /** How many of the 78 distinct facts are known cold. Feeds unlock criteria. */
 export function masteredCount(stats: FactStats): number {
-  return allFacts().filter((k) => masteryOf(stats[k]) === 'mastered').length;
+  return allFacts().filter((k) => masteryOf(stats[k], k) === 'mastered').length;
 }
 
 // ─── Live stats provider ────────────────────────────────────────────────────
