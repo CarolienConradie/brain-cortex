@@ -5,6 +5,7 @@ import {
   FactKey,
   FactStats,
   applyAttempt,
+  mergeFactStats,
   setFactStatsProvider,
 } from '../utils/factMastery';
 
@@ -19,6 +20,8 @@ import {
 interface FactMasteryState {
   stats: FactStats;
   recordAttempt: (key: FactKey, correct: boolean, responseMs: number) => void;
+  /** Merge a cloud record in, keeping the better-evidenced entry per fact. */
+  hydrateFromCloud: (stats: FactStats) => void;
   clearAll: () => void;
 }
 
@@ -34,6 +37,10 @@ export const useFactMasteryStore = create<FactMasteryState>()(
             [key]: applyAttempt(state.stats[key], correct, responseMs),
           },
         }));
+      },
+
+      hydrateFromCloud: (stats) => {
+        set((state) => ({ stats: mergeFactStats(state.stats, stats) }));
       },
 
       clearAll: () => set({ stats: {} }),

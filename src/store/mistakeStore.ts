@@ -22,6 +22,8 @@ interface MistakeState {
   recordMistake: (entry: Omit<MistakeEntry, 'consecutiveCorrect' | 'lastSeen'>) => void;
   recordCorrectReview: (exerciseType: ExerciseType, prompt: string) => void;
   getMistakesForType: (exerciseType: ExerciseType, difficulty: Difficulty, count: number) => MistakeEntry[];
+  /** Merge a cloud record in, keeping the more-recent entry per question. */
+  hydrateFromCloud: (entries: MistakeEntry[]) => void;
   clearAll: () => void;
 }
 
@@ -75,6 +77,21 @@ export const useMistakeStore = create<MistakeState>()(
         );
         const shuffled = [...all].sort(() => Math.random() - 0.5);
         return shuffled.slice(0, count);
+      },
+
+      hydrateFromCloud: (entries) => {
+        set((state) => {
+          const byKey = new Map<string, MistakeEntry>();
+          // Local first, then let a fresher cloud entry win. Whole-document
+          // last-write-wins would drop a session's worth of corrections made
+          // on another device.
+          [...state.mistakes, ...entries].forEach((m) => {
+            const key = `${m.exerciseType}::${m.prompt}`;
+            const existing = byKey.get(key);
+            if (!existing || m.lastSeen > existing.lastSeen) byKey.set(key, m);
+          });
+          return { mistakes: [...byKey.values()].slice(-MAX_ENTRIES) };
+        });
       },
 
       clearAll: () => set({ mistakes: [] }),

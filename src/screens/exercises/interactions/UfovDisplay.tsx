@@ -7,6 +7,7 @@ import {
   SPOKES,
   UfovDistractor,
 } from '../../../utils/engines/ufov';
+import { DistractorMark, Vehicle, VehicleKind } from './UfovShapes';
 
 /**
  * The Useful Field of View stimulus: a fixation cross, a brief flash, a mask.
@@ -21,8 +22,76 @@ import {
  * than a 500 ms one.
  */
 
-const VEHICLES: Record<string, string> = { car: '🚗', truck: '🚚' };
-const DISTRACTOR = '▲';
+export interface UfovStimulusProps {
+  centre: string;
+  peripheral: number | null;
+  eccentricity: number;
+  distractors: UfovDistractor[];
+  /** Side length of the square display area, in px. */
+  size: number;
+}
+
+/**
+ * The stimulus frame on its own — no timers, no sequencing.
+ *
+ * Split out from the sequencer below so the thing that is only ever on screen
+ * for a few frames can still be rendered, inspected and reviewed statically
+ * (see the dev Component Gallery). A visual you cannot look at is a visual
+ * nobody can check.
+ */
+export function UfovStimulus({
+  centre,
+  peripheral,
+  eccentricity,
+  distractors,
+  size,
+}: UfovStimulusProps) {
+  const radius = size / 2;
+  const kind: VehicleKind = centre === 'truck' ? 'truck' : 'car';
+  const targetSize = Math.round(size * 0.17);
+  const distractorSize = Math.round(size * 0.075);
+
+  /** Convert a spoke index + radial fraction into a top/left offset. */
+  const place = (angle: number, r: number, glyphSize: number) => {
+    // Spoke 0 points straight up, then clockwise in 45° steps.
+    const theta = (angle / SPOKES) * 2 * Math.PI - Math.PI / 2;
+    // Keep the glyph fully inside the box. Inset by half its width, which is
+    // exactly enough — the previous 0.75x was over-cautious and quietly
+    // compressed the whole scale: level 7's nominal 0.85 eccentricity landed
+    // at only ~0.63 of the actual radius. Pushing the target outward is the
+    // trained outcome here, so losing a quarter of the range mattered.
+    const usable = radius - glyphSize * 0.5;
+    return {
+      left: radius + Math.cos(theta) * usable * r - glyphSize / 2,
+      top: radius + Math.sin(theta) * usable * r - glyphSize / 2,
+    };
+  };
+
+  return (
+    <>
+      <View style={styles.centred}>
+        <Vehicle kind={kind} size={targetSize} />
+      </View>
+
+      {distractors.map((d, i) => (
+        <View key={i} style={[styles.placed, place(d.angle, d.radius, distractorSize)]}>
+          <DistractorMark size={distractorSize} />
+        </View>
+      ))}
+
+      {peripheral != null && (
+        <View style={[styles.placed, place(peripheral, eccentricity, targetSize)]}>
+          <Vehicle kind={kind} size={targetSize} />
+        </View>
+      )}
+    </>
+  );
+}
+
+/** The square frame the stimulus and mask are drawn inside. */
+export function UfovStage({ size, children }: { size: number; children: React.ReactNode }) {
+  return <View style={[styles.stage, { width: size, height: size }]}>{children}</View>;
+}
 
 export default function UfovDisplay({
   centre,
@@ -31,15 +100,7 @@ export default function UfovDisplay({
   distractors,
   exposureMs,
   size,
-}: {
-  centre: string;
-  peripheral: number | null;
-  eccentricity: number;
-  distractors: UfovDistractor[];
-  exposureMs: number;
-  /** Side length of the square display area, in px. */
-  size: number;
-}) {
+}: UfovStimulusProps & { exposureMs: number }) {
   const [stage, setStage] = useState<'fixation' | 'stimulus' | 'mask'>('fixation');
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
@@ -53,60 +114,20 @@ export default function UfovDisplay({
     return () => timers.current.forEach(clearTimeout);
   }, [exposureMs, centre, peripheral]);
 
-  const radius = size / 2;
-  const glyph = VEHICLES[centre] ?? '🚗';
-  const targetFont = Math.round(size * 0.13);
-  const distractorFont = Math.round(size * 0.075);
-
-  /** Convert a spoke index + radial fraction into a top/left offset. */
-  const place = (angle: number, r: number, glyphSize: number) => {
-    // Spoke 0 points straight up, then clockwise in 45° steps.
-    const theta = (angle / SPOKES) * 2 * Math.PI - Math.PI / 2;
-    // Keep the glyph fully inside the box.
-    const usable = radius - glyphSize * 0.75;
-    return {
-      left: radius + Math.cos(theta) * usable * r - glyphSize / 2,
-      top: radius + Math.sin(theta) * usable * r - glyphSize / 2,
-    };
-  };
-
   return (
-    <View style={[styles.stage, { width: size, height: size }]}>
+    <UfovStage size={size}>
       {stage === 'fixation' && <Text style={styles.fixation}>+</Text>}
-
       {stage === 'stimulus' && (
-        <>
-          <Text style={[styles.target, { fontSize: targetFont }]}>{glyph}</Text>
-
-          {distractors.map((d, i) => (
-            <Text
-              key={i}
-              style={[
-                styles.distractor,
-                { fontSize: distractorFont },
-                place(d.angle, d.radius, distractorFont),
-              ]}
-            >
-              {DISTRACTOR}
-            </Text>
-          ))}
-
-          {peripheral != null && (
-            <Text
-              style={[
-                styles.peripheral,
-                { fontSize: targetFont },
-                place(peripheral, eccentricity, targetFont),
-              ]}
-            >
-              {glyph}
-            </Text>
-          )}
-        </>
+        <UfovStimulus
+          centre={centre}
+          peripheral={peripheral}
+          eccentricity={eccentricity}
+          distractors={distractors}
+          size={size}
+        />
       )}
-
       {stage === 'mask' && <Mask size={size} />}
-    </View>
+    </UfovStage>
   );
 }
 
@@ -154,8 +175,7 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.bold,
     color: Colors.textMuted,
   },
-  target: { position: 'absolute' },
-  peripheral: { position: 'absolute' },
-  distractor: { position: 'absolute', color: Colors.textMuted, opacity: 0.85 },
+  centred: { position: 'absolute' },
+  placed: { position: 'absolute' },
   mask: { flexDirection: 'row', flexWrap: 'wrap' },
 });

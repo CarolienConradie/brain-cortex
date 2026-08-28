@@ -1,6 +1,6 @@
 import type { ExerciseType } from '../../types';
 import type { LevelProgression } from '../../utils/engines/levelSpec';
-import { assessUnlock, MasterySessionLike } from '../../utils/masteryEngine';
+import { assessUnlock, MasteryContext, MasterySessionLike } from '../../utils/masteryEngine';
 import type { ExerciseLevelState } from '../progressMigration';
 import type { SessionRecord, PendingExerciseUnlock } from '../progressStore';
 
@@ -28,6 +28,13 @@ export function evaluateLevelUnlock(input: {
   progression: LevelProgression;
   prevState: ExerciseLevelState | undefined;
   historyForType: readonly Pick<SessionRecord, 'level' | 'accuracy' | 'avgResponseTimeMs' | 'hintsUsed' | 'isBossRound'>[];
+  /**
+   * Mastery facts that don't live in session history — for Times Tables, how
+   * much of the 12 x 12 grid is known. This is the path that actually *grants*
+   * an unlock, so a criterion the caller forgets to feed here would be
+   * cosmetic: shown as a blocker on the ladder but never enforced.
+   */
+  context?: MasteryContext;
 }): LevelUnlockResult {
   const prev = input.prevState ?? { highestUnlocked: 1, currentLevel: 1 };
   const playedLevel = input.playedLevel ?? prev.currentLevel;
@@ -40,7 +47,7 @@ export function evaluateLevelUnlock(input: {
     isBossRound: r.isBossRound,
   }));
 
-  const assessment = assessUnlock(input.progression, playedLevel, masterySessions);
+  const assessment = assessUnlock(input.progression, playedLevel, masterySessions, input.context ?? {});
   const nextHighest = Math.max(prev.highestUnlocked, assessment.highestUnlocked);
   const nextCurrent =
     nextHighest > prev.highestUnlocked && prev.currentLevel === prev.highestUnlocked

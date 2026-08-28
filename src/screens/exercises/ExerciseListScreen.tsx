@@ -20,7 +20,7 @@ import { getProgression } from '../../utils/engines/progressions';
 import { LevelProgression, humanizeMechanic, levelToLegacyDifficulty, getLevel } from '../../utils/engines/levelSpec';
 import { DOMAIN_META, DOMAIN_ORDER } from '../../constants/domains';
 import { useFactMasteryStore } from '../../store/factMasteryStore';
-import { allFacts, masterySummary } from '../../utils/factMastery';
+import { allFacts, masteredCount, masterySummary } from '../../utils/factMastery';
 import { CognitiveDomain } from '../../types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -202,6 +202,7 @@ function LevelLadder({
 }) {
   const highestUnlocked = levelState?.highestUnlocked ?? 1;
   const currentLevel = levelState?.currentLevel ?? 1;
+  const factsMastered = useFactMasteryStore((s) => masteredCount(s.stats));
 
   // Build the mastery session view assessUnlock expects, scoped to this
   // exercise so other exercises don't contribute to the unlock signal.
@@ -215,7 +216,11 @@ function LevelLadder({
       isBossRound: r.isBossRound,
     }));
 
-  const assessment = assessUnlock(progression, currentLevel, masteryHistory);
+  // Times Tables gates its top levels on the grid itself, not just on sessions
+  // played — see minItemsMastered in its progression.
+  const assessment = assessUnlock(progression, currentLevel, masteryHistory, {
+    itemsMastered: progression.exerciseType === 'times-tables' ? factsMastered : undefined,
+  });
   const nextLevel = assessment.nextLevel;
   const blockers = assessment.blockers;
   const progressPct = Math.round(assessment.progressToNext * 100);

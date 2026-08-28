@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../../constants/theme';
 import { SPOKES, SPOKE_LABELS } from '../../../utils/engines/ufov';
+import { Vehicle, VehicleKind } from './UfovShapes';
 
 /**
  * Answering a Useful Field of View trial: what was at fixation, and — when the
@@ -13,9 +14,10 @@ import { SPOKES, SPOKE_LABELS } from '../../../utils/engines/ufov';
  * the same format as the question.
  */
 
-const VEHICLES = [
-  { key: 'car', glyph: '🚗', label: 'Car' },
-  { key: 'truck', glyph: '🚚', label: 'Truck' },
+/** Same silhouettes as the stimulus, so the answer matches what you saw. */
+const VEHICLES: { key: VehicleKind; label: string }[] = [
+  { key: 'car', label: 'Car' },
+  { key: 'truck', label: 'Truck' },
 ];
 
 export default function UfovAnswer({
@@ -65,7 +67,7 @@ export default function UfovAnswer({
               accessibilityRole="button"
               accessibilityLabel={v.label}
             >
-              <Text style={styles.vehicleGlyph}>{v.glyph}</Text>
+              <Vehicle kind={v.key} size={64} />
               <Text style={styles.vehicleLabel}>{v.label}</Text>
             </TouchableOpacity>
           ))}
@@ -73,9 +75,7 @@ export default function UfovAnswer({
       ) : (
         <View style={[styles.ring, { width: ring, height: ring }]}>
           <View style={styles.ringCentre}>
-            <Text style={styles.ringCentreGlyph}>
-              {VEHICLES.find((v) => v.key === centre)?.glyph}
-            </Text>
+            <Vehicle kind={centre === 'truck' ? 'truck' : 'car'} size={30} />
           </View>
           {Array.from({ length: SPOKES }, (_, i) => {
             const theta = (i / SPOKES) * 2 * Math.PI - Math.PI / 2;
@@ -132,7 +132,6 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     ...Shadow.sm,
   },
-  vehicleGlyph: { fontSize: 40 },
   vehicleLabel: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: Colors.text },
 
   ring: { alignSelf: 'center' },
@@ -148,7 +147,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
     backgroundColor: Colors.surfaceAlt,
   },
-  ringCentreGlyph: { fontSize: 22 },
   dot: {
     position: 'absolute',
     alignItems: 'center',

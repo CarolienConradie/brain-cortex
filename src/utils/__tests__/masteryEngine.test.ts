@@ -265,3 +265,39 @@ describe('deriveHighestUnlocked', () => {
     expect(deriveHighestUnlocked(prog, [session({ level: 1 })])).toBe(2);
   });
 });
+
+describe('minItemsMastered — gating on the body of facts, not the session count', () => {
+  const prog = progressionWith({ minSessions: 1, minItemsMastered: 52 });
+  const hist = [session({ level: 1, accuracy: 1 })];
+
+  it('blocks the unlock while the grid is unlearned, however many sessions you play', () => {
+    // The point of the criterion: turning up and scoring well on whichever
+    // facts you happened to be asked is not the same as knowing all of them.
+    const many = Array.from({ length: 30 }, () => session({ level: 1, accuracy: 1 }));
+    const r = assessUnlock(prog, 1, many, { itemsMastered: 10 });
+    expect(r.ready).toBe(false);
+    expect(r.blockers.map((b) => b.kind)).toContain('minItemsMastered');
+  });
+
+  it('reports honest progress toward the bar', () => {
+    const r = assessUnlock(prog, 1, hist, { itemsMastered: 26 });
+    const blocker = r.blockers.find((b) => b.kind === 'minItemsMastered')!;
+    expect(blocker.have).toBe(26);
+    expect(blocker.need).toBe(52);
+  });
+
+  it('opens once enough facts are genuinely known', () => {
+    expect(assessUnlock(prog, 1, hist, { itemsMastered: 52 }).ready).toBe(true);
+  });
+
+  it('treats a missing context as nothing mastered rather than as a pass', () => {
+    // A caller that forgets to supply the count must not accidentally unlock
+    // the level — fail closed.
+    expect(assessUnlock(prog, 1, hist).ready).toBe(false);
+  });
+
+  it('is ignored by levels that do not set it', () => {
+    const plain = progressionWith({ minSessions: 1 });
+    expect(assessUnlock(plain, 1, hist, { itemsMastered: 0 }).ready).toBe(true);
+  });
+});

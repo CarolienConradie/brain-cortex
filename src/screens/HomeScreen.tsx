@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -12,7 +12,8 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuthStore } from '../store/authStore';
 import { useWorkoutStore, DAILY_WORKOUT_COUNT } from '../store/workoutStore';
-import { getPuzzleType } from '../utils/puzzleGenerator';
+import { generateDailyPuzzle } from '../utils/puzzleGenerator';
+import { pickMarathonAnchors } from './exercises/gameSetup';
 import { useProgressStore, getLevelProgress, ACHIEVEMENTS, RARITY_COLORS } from '../store/progressStore';
 import { ExerciseType, RootStackParamList } from '../types';
 import { AssignedExercise } from '../types/workout';
@@ -30,11 +31,13 @@ import { getTodayDateStr } from '../utils/workoutScheduler';
 import { getEngine, getEnginesForDomain, getAvailableEngines } from '../utils/engines';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
 import { pickClosestToUnlock, summarizeBlockers } from '../utils/closestToUnlock';
+import { useFactMasteryStore } from '../store/factMasteryStore';
+import { masteredCount } from '../utils/factMastery';
 import { levelToLegacyDifficulty } from '../utils/engines/levelSpec';
 import { getProgression } from '../utils/engines/progressions';
 import { findRustySkills, RustySkill } from '../utils/rustySkills';
 import { hapticSelection } from '../utils/haptics';
-import { useEntranceAnimation, useBounceAnimation } from '../utils/animations';
+import { useEntranceAnimation } from '../utils/animations';
 import { preloadSounds } from '../utils/sound';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -67,8 +70,6 @@ export default function HomeScreen() {
 
   const completedCount = workout.exercises.filter((e) => e.completed).length;
   const totalCount = workout.exercises.length;
-  const allDone = completedCount === totalCount;
-  const xpTotal = workout.exercises.reduce((sum, e) => sum + e.xpReward, 0);
   const levelProgress = getLevelProgress(xp);
 
   const todayKey = getTodayDateStr();
@@ -82,7 +83,12 @@ export default function HomeScreen() {
   })();
 
   // Closest exercise to unlocking its next level (cross-progression scan).
-  const closest = pickClosestToUnlock(sessionHistory, exerciseLevels);
+  // Times Tables gates its top levels on how much of the 12 x 12 grid is
+  // actually known, so the scan needs that number to report honest progress.
+  const factsMastered = useFactMasteryStore((s) => masteredCount(s.stats));
+  const closest = pickClosestToUnlock(sessionHistory, exerciseLevels, undefined, (type) =>
+    type === 'times-tables' ? { itemsMastered: factsMastered } : {},
+  );
   const handleStartClosest = () => {
     if (!closest) return;
     setExerciseLevel(closest.exerciseType, closest.currentLevel);
@@ -190,23 +196,11 @@ export default function HomeScreen() {
         </View>
       </Card>
 
-      {/* Daily Workout banner */}
-      {allDone ? (
-        <WorkoutCompleteBanner totalXp={xpTotal} exerciseCount={totalCount} />
-      ) : (
-        <WorkoutProgressBanner
-          completed={completedCount}
-          total={totalCount}
-          xpTotal={xpTotal}
-          onStartNext={() => {
-            const next = workout.exercises.find((e) => !e.completed);
-            if (next) handleStartExercise(next);
-          }}
-        />
-      )}
-
-      {/* Daily Skill Marathon — cross-anchor challenge, once per day. */}
-      <MarathonCard navigation={navigation} />
+      {/* The day's training is the Marathon: one session interleaving all five
+          domains. Mixed practice beats drilling one exercise at a time for
+          retention and transfer, so it earns the hero slot rather than sitting
+          in a card below the single-exercise banner. */}
+      <MarathonBanner navigation={navigation} />
 
       {/* Closest to unlocking the next level — cross-progression scan. */}
       {closest && (
@@ -257,11 +251,16 @@ export default function HomeScreen() {
       {/* Puzzle of the Day */}
       <PuzzleCard solved={puzzleSolved} onOpen={() => navigation.navigate('Puzzle')} />
 
-      {/* Today's Workout list */}
+      {/* Optional extra: focused single-exercise sessions, picked for the
+          domains you're weakest in. The Marathon above is the day's training;
+          these are for when you want more. */}
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Today's Workouts</Text>
+        <Text style={styles.sectionTitle}>Extra practice</Text>
         <Text style={styles.sectionCount}>{completedCount}/{totalCount}</Text>
       </View>
+      <Text style={styles.sectionSub}>
+        Single exercises aimed at your weaker domains.
+      </Text>
 
       {workout.exercises.map((exercise, i) => (
         <ExerciseItem
@@ -328,73 +327,6 @@ export default function HomeScreen() {
     </ScrollView>
   );
 }
-
-// ─── Sub-components ──────────────────────────────────────────────────────────
-
-function WorkoutProgressBanner({
-  completed,
-  total,
-  xpTotal,
-  onStartNext,
-}: {
-  completed: number;
-  total: number;
-  xpTotal: number;
-  onStartNext: () => void;
-}) {
-  const progress = total > 0 ? completed / total : 0;
-  const pulseAnim = useRef(new Animated.Value(1)).current;
-
-  useEffect(() => {
-    const anim = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 1.05, duration: 1000, useNativeDriver: true }),
-        Animated.timing(pulseAnim, { toValue: 1, duration: 1000, useNativeDriver: true }),
-      ]),
-    );
-    anim.start();
-    return () => anim.stop();
-  }, []);
-
-  return (
-    <TouchableOpacity style={styles.workoutBanner} activeOpacity={0.9} onPress={onStartNext}>
-      <View style={styles.workoutBannerLeft}>
-        <Text style={styles.workoutKicker}>💪 DAILY TRAINING</Text>
-        <Text style={styles.workoutBannerTitle}>
-          {completed === 0 ? "Start today's exercises" : 'Continue training'}
-        </Text>
-        <Text style={styles.workoutBannerSub}>
-          {completed === 0
-            ? `${total} mixed sessions · ${xpTotal} XP up for grabs`
-            : `${completed}/${total} done · ${xpTotal} XP available`}
-        </Text>
-        <View style={styles.workoutProgressTrack}>
-          <View style={[styles.workoutProgressFill, { width: `${Math.round(progress * 100)}%` }]} />
-        </View>
-      </View>
-      <Animated.View style={[styles.workoutBannerBtn, { transform: [{ scale: pulseAnim }] }]}>
-        <Text style={styles.workoutBannerBtnText}>▶</Text>
-      </Animated.View>
-    </TouchableOpacity>
-  );
-}
-
-function WorkoutCompleteBanner({ totalXp, exerciseCount }: { totalXp: number; exerciseCount: number }) {
-  const bounceStyle = useBounceAnimation(true, 1.1);
-  return (
-    <Animated.View style={[styles.completeBanner, bounceStyle]}>
-      <Text style={styles.completeEmoji}>🎉</Text>
-      <View style={styles.completeBannerText}>
-        <Text style={styles.completeBannerTitle}>Workout Complete!</Text>
-        <Text style={styles.completeBannerSub}>{exerciseCount} exercises · +{totalXp} XP earned</Text>
-      </View>
-      <View style={styles.completeCheck}>
-        <Text style={{ fontSize: 18, color: Colors.success }}>✓</Text>
-      </View>
-    </Animated.View>
-  );
-}
-
 function ExerciseItem({
   exercise,
   onPress,
@@ -475,27 +407,38 @@ function StatCard({
   );
 }
 
-const PUZZLE_NAMES: Record<string, string> = { 'number-cross': 'Number Grid', anagram: 'Anagram Challenge', logic: 'Logic Puzzle' };
-const PUZZLE_EMOJIS: Record<string, string> = { 'number-cross': '🔢', anagram: '🔤', logic: '🧩' };
 
 /**
- * Daily Skill Marathon card — a once-per-day cross-anchor challenge. Rotates
- * through all 5 anchors at each engine's current level. The player's "come
- * back daily" hook: one big cross-domain workout that ties the whole app
- * together and grows the streak.
+ * The day's training: one session that interleaves all five cognitive domains,
+ * each at that engine's own current level.
+ *
+ * This is the hero action on Home rather than a card below the fold. Mixed
+ * (interleaved) practice reliably beats blocked practice — drilling one
+ * exercise at a time — for retention and transfer, even though it feels harder
+ * while you're doing it. Which exercise represents each domain rotates by day.
  */
-function MarathonCard({ navigation }: { navigation: Nav }) {
+function MarathonBanner({ navigation }: { navigation: Nav }) {
   const { lastMarathonDate, marathonStreak, exerciseLevels } = useProgressStore();
   const today = getTodayDateStr();
   const doneToday = lastMarathonDate === today;
-  // A streak is "live" as long as the last marathon was today or yesterday.
-  // Once you miss a day the store resets to 0 on the next completion, so
-  // we simply gate the display on the streak value itself.
   const streakBadge = marathonStreak > 1 ? `🔥 ${marathonStreak}-day streak` : null;
 
-  // Build a per-engine level lookup so the game screen knows what level to
-  // launch each anchor at. When the player hasn't touched an anchor yet, we
-  // default to level 1 for that engine.
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (doneToday) return;
+    const anim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 1.05, duration: 1000, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 1, duration: 1000, useNativeDriver: true }),
+      ]),
+    );
+    anim.start();
+    return () => anim.stop();
+  }, [doneToday]);
+
+  // Today's line-up, so the player can see what they're walking into.
+  const anchors = pickMarathonAnchors(today);
+
   const marathonLevels = Object.fromEntries(
     getAvailableEngines().map((e) => [
       e.meta.type,
@@ -504,14 +447,9 @@ function MarathonCard({ navigation }: { navigation: Nav }) {
   ) as Partial<Record<ExerciseType, number>>;
 
   const handleStart = () => {
-    if (doneToday) return;
-    const anchors = getAvailableEngines();
-    if (anchors.length === 0) return;
-    // First anchor is the nominal exerciseType (analytics + engine pool
-    // ordering). The game screen expands to all anchors when marathon=true.
-    const first = anchors[0];
+    if (doneToday || anchors.length === 0) return;
     navigation.navigate('ExerciseGame', {
-      exerciseType: first.meta.type,
+      exerciseType: anchors[0].meta.type,
       difficulty: 'medium',
       marathon: true,
       marathonLevels,
@@ -521,43 +459,45 @@ function MarathonCard({ navigation }: { navigation: Nav }) {
 
   if (doneToday) {
     return (
-      <View style={styles.marathonCardDone}>
-        <Text style={styles.marathonEmoji}>🏁</Text>
-        <View style={{ flex: 1 }}>
-          <View style={styles.marathonHeaderRow}>
-            <Text style={styles.marathonEyebrow}>DAILY MARATHON</Text>
-            {streakBadge && <Text style={styles.marathonStreakBadge}>{streakBadge}</Text>}
-          </View>
-          <Text style={styles.marathonDoneText}>
-            Completed today — come back tomorrow to keep the streak alive.
+      <View style={styles.completeBanner}>
+        <Text style={styles.completeEmoji}>🎉</Text>
+        <View style={styles.completeBannerText}>
+          <Text style={styles.completeBannerTitle}>Today's training is done</Text>
+          <Text style={styles.completeBannerSub}>
+            {streakBadge ? `${streakBadge} · come back tomorrow` : 'Come back tomorrow to start a streak'}
           </Text>
+        </View>
+        <View style={styles.completeCheck}>
+          <Text style={{ fontSize: 18, color: Colors.success }}>✓</Text>
         </View>
       </View>
     );
   }
 
   return (
-    <TouchableOpacity style={styles.marathonCard} onPress={handleStart} activeOpacity={0.9}>
-      <Text style={styles.marathonEmoji}>🏁</Text>
-      <View style={{ flex: 1 }}>
+    <TouchableOpacity style={styles.workoutBanner} activeOpacity={0.9} onPress={handleStart}>
+      <View style={styles.workoutBannerLeft}>
         <View style={styles.marathonHeaderRow}>
-          <Text style={styles.marathonEyebrow}>DAILY MARATHON</Text>
+          <Text style={styles.workoutKicker}>🏁 TODAY'S TRAINING</Text>
           {streakBadge && <Text style={styles.marathonStreakBadge}>{streakBadge}</Text>}
         </View>
-        <Text style={styles.marathonTitle}>All 5 anchors · your current level</Text>
-        <Text style={styles.marathonSub}>
-          {marathonStreak > 0
-            ? `Keep the ${marathonStreak}-day streak going · Math, Memory, Attention, Reasoning, Language.`
-            : 'One round each of Math, Memory, Attention, Reasoning, Language.'}
+        <Text style={styles.workoutBannerTitle}>Start today's session</Text>
+        <Text style={styles.workoutBannerSub}>
+          {anchors.map((e) => e.meta.title).join(' · ')}
         </Text>
       </View>
-      <Text style={styles.marathonChevron}>▶</Text>
+      <Animated.View style={[styles.workoutBannerBtn, { transform: [{ scale: pulseAnim }] }]}>
+        <Text style={styles.workoutBannerBtnText}>▶</Text>
+      </Animated.View>
     </TouchableOpacity>
   );
 }
 
 function PuzzleCard({ solved, onOpen }: { solved: boolean; onOpen: () => void }) {
-  const todayType = getPuzzleType(getTodayDateStr());
+  // Ask the puzzle itself what it is. Labelling by UI family showed "Logic
+  // Puzzle" for six different kinds of thinking, which made the daily puzzle
+  // look far more repetitive than it is.
+  const today = useMemo(() => generateDailyPuzzle(getTodayDateStr()), []);
   if (solved) {
     return (
       <View style={styles.puzzleCard}>
@@ -569,11 +509,9 @@ function PuzzleCard({ solved, onOpen }: { solved: boolean; onOpen: () => void })
 
   return (
     <TouchableOpacity style={styles.puzzleCard} onPress={onOpen} activeOpacity={0.85}>
-      <Text style={styles.puzzleKicker}>{PUZZLE_EMOJIS[todayType] ?? '🧩'} PUZZLE OF THE DAY</Text>
-      <Text style={styles.puzzlePrompt}>{PUZZLE_NAMES[todayType] ?? 'Daily Puzzle'}</Text>
-      <Text style={styles.puzzleQuestion}>
-        A unique brain teaser every day — 3 minutes on the clock, 50 XP if you solve it.
-      </Text>
+      <Text style={styles.puzzleKicker}>{today.emoji} PUZZLE OF THE DAY</Text>
+      <Text style={styles.puzzlePrompt}>{today.title}</Text>
+      <Text style={styles.puzzleQuestion}>{today.blurb} 3 minutes, 50 XP.</Text>
       <View style={styles.puzzleCta}>
         <Text style={styles.puzzleCtaText}>Take the challenge →</Text>
       </View>
@@ -584,6 +522,13 @@ function PuzzleCard({ solved, onOpen }: { solved: boolean; onOpen: () => void })
 // ─── Styles ──────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  sectionSub: {
+    fontSize: FontSize.sm,
+    color: Colors.textMuted,
+    marginTop: -Spacing.xs,
+    marginBottom: Spacing.xs,
+  },
+
   flex: { flex: 1, backgroundColor: Colors.background },
   container: { paddingHorizontal: Spacing.md },
 

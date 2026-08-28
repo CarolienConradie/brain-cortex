@@ -92,6 +92,16 @@ export interface UnlockCriteria {
   bossWinsRequired?: number;
   /** Average speed ratio over window (0–1, 1 = instant relative to par). */
   minSpeedRatio?: number;
+  /**
+   * Items the exercise's own mastery model counts as known — for Times Tables,
+   * cells of the 12 x 12 grid answered correctly and fast enough to be recall.
+   *
+   * Session counts and accuracy say you turned up and did well on the questions
+   * you happened to be asked. For an exercise whose whole point is covering a
+   * fixed body of facts, that isn't the same as knowing them, so the top levels
+   * gate on the grid itself.
+   */
+  minItemsMastered?: number;
 }
 
 /** A single level within an exercise's progression. */

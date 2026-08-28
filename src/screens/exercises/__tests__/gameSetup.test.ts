@@ -5,7 +5,9 @@ import {
   resolveQuestionVector,
   generateNonDuplicateQuestion,
 } from '../gameSetup';
+import { pickMarathonAnchors } from '../gameSetup';
 import { getEngine, getAvailableEngines } from '../../../utils/engines';
+import { DOMAIN_ORDER } from '../../../constants/domains';
 
 describe('getQuestionCount', () => {
   it('boss rounds run 15 questions', () => {
@@ -43,9 +45,58 @@ describe('resolveEnginePool', () => {
     expect(pool.every((e) => e.meta.domain === primary.meta.domain)).toBe(true);
   });
 
-  it('marathon: every available engine', () => {
+  it('marathon: exactly one anchor per domain', () => {
+    // The Marathon promises "one round each of Math, Memory, Attention,
+    // Reasoning, Language". Handing it every available engine broke that the
+    // moment a domain gained a second exercise — that domain got double the
+    // airtime, and the pool stopped dividing evenly into the question count.
     const pool = resolveEnginePool({ primary, marathon: true });
-    expect(pool.length).toBe(getAvailableEngines().length);
+    const domains = pool.map((e) => e.meta.domain);
+    expect(new Set(domains).size).toBe(domains.length);
+    expect(pool.length).toBe(DOMAIN_ORDER.length);
+  });
+
+  it('marathon: divides evenly into the session length', () => {
+    // 10 questions across 5 anchors is 2 each. An uneven split would silently
+    // give the first domains in the pool more turns than the last.
+    const pool = resolveEnginePool({ primary, marathon: true });
+    expect(getQuestionCount(undefined, false) % pool.length).toBe(0);
+  });
+});
+
+describe('pickMarathonAnchors', () => {
+  it('covers every domain that has an engine', () => {
+    const domains = pickMarathonAnchors('2026-08-27').map((e) => e.meta.domain);
+    expect([...domains].sort()).toEqual([...DOMAIN_ORDER].sort());
+  });
+
+  it('is stable for a given day', () => {
+    expect(pickMarathonAnchors('2026-08-27').map((e) => e.meta.type))
+      .toEqual(pickMarathonAnchors('2026-08-27').map((e) => e.meta.type));
+  });
+
+  it('does not serve an identical line-up every day', () => {
+    // Regression: a sum-of-char-codes seed changed by a fixed even amount from
+    // one date to the next, so `% 2` never flipped and a two-engine domain
+    // showed the same exercise forever.
+    const lineups = new Set<string>();
+    for (let d = 1; d <= 7; d++) {
+      lineups.add(
+        pickMarathonAnchors(`2026-09-0${d}`).map((e) => e.meta.type).join(','),
+      );
+    }
+    expect(lineups.size).toBeGreaterThan(1);
+  });
+
+  it('rotates which engine represents a domain across days', () => {
+    // Every exercise should get its turn in the Marathon over a week, rather
+    // than one being the permanent stand-in for its domain.
+    const seen = new Set<string>();
+    for (let d = 1; d <= 28; d++) {
+      pickMarathonAnchors(`2026-09-${String(d).padStart(2, '0')}`)
+        .forEach((e) => seen.add(e.meta.type));
+    }
+    expect(seen.size).toBe(getAvailableEngines().length);
   });
 });
 

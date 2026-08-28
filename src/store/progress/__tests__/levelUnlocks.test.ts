@@ -93,3 +93,59 @@ describe('evaluateLevelUnlock', () => {
     expect(r.newUnlock).toBeNull();
   });
 });
+
+describe('evaluateLevelUnlock — mastery context is enforced, not just displayed', () => {
+  const progression: LevelProgression = {
+    exerciseType: 'times-tables',
+    levels: [
+      {
+        level: 1,
+        label: 'One',
+        mechanics: [],
+        vector: {},
+        unlock: { minSessions: 1, minItemsMastered: 52 },
+      },
+      { level: 2, label: 'Two', mechanics: [], vector: {}, unlock: {} },
+    ],
+  };
+  const history = [{ level: 1, accuracy: 1, avgResponseTimeMs: 800 }];
+
+  it('withholds the unlock when too few facts are known', () => {
+    // This is the path that actually grants levels. If the context were
+    // dropped here the criterion would show on the ladder but never bite.
+    const r = evaluateLevelUnlock({
+      exerciseType: 'times-tables',
+      playedLevel: 1,
+      progression,
+      prevState: undefined,
+      historyForType: history,
+      context: { itemsMastered: 12 },
+    });
+    expect(r.levelState.highestUnlocked).toBe(1);
+    expect(r.newUnlock).toBeNull();
+  });
+
+  it('grants it once the grid is known', () => {
+    const r = evaluateLevelUnlock({
+      exerciseType: 'times-tables',
+      playedLevel: 1,
+      progression,
+      prevState: undefined,
+      historyForType: history,
+      context: { itemsMastered: 60 },
+    });
+    expect(r.levelState.highestUnlocked).toBe(2);
+    expect(r.newUnlock).toEqual({ type: 'times-tables', fromLevel: 1, toLevel: 2 });
+  });
+
+  it('fails closed when no context is supplied', () => {
+    const r = evaluateLevelUnlock({
+      exerciseType: 'times-tables',
+      playedLevel: 1,
+      progression,
+      prevState: undefined,
+      historyForType: history,
+    });
+    expect(r.levelState.highestUnlocked).toBe(1);
+  });
+});

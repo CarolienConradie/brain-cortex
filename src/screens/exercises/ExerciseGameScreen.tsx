@@ -44,6 +44,7 @@ import { useProgressStore } from '../../store/progressStore';
 import { useEventLogStore } from '../../store/eventLogStore';
 import { useMistakeStore } from '../../store/mistakeStore';
 import { useFactMasteryStore } from '../../store/factMasteryStore';
+import { recordOutcome } from '../../utils/engines/recentItems';
 import { hapticLight, hapticError } from '../../utils/haptics';
 import { playSound, preloadSounds } from '../../utils/sound';
 import ChoiceAnswer from './interactions/ChoiceAnswer';
@@ -368,6 +369,15 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     const factKey = question.payload?.factKey;
     if (typeof factKey === 'string' && rawAnswer !== null) {
       recordFactAttempt(factKey, isCorrect, responseTime);
+    }
+
+    // Bank-backed engines (spelling, vocabulary, analogies, sentence-fix) tag
+    // each question with the item it drew, so a missed word comes back on an
+    // expanding schedule instead of waiting for chance to surface it again.
+    const reviewBucket = question.payload?.reviewBucket;
+    const reviewKey = question.payload?.reviewKey;
+    if (typeof reviewBucket === 'string' && typeof reviewKey === 'string' && rawAnswer !== null) {
+      recordOutcome(reviewBucket, reviewKey, isCorrect);
     }
 
     if (!isCorrect && rawAnswer !== null) {

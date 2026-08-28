@@ -1,5 +1,7 @@
-import type { Difficulty, ExerciseQuestion, ExerciseType } from '../../types';
+import type { CognitiveDomain, Difficulty, ExerciseQuestion, ExerciseType } from '../../types';
 import { getAvailableEngines, getEngine, getEnginesForDomain, ExerciseEngine } from '../../utils/engines';
+import { DOMAIN_ORDER } from '../../constants/domains';
+import { getTodayDateStr } from '../../utils/workoutScheduler';
 import { getProgression } from '../../utils/engines/progressions';
 import { DifficultyVector, LevelSpec, getLevel } from '../../utils/engines/levelSpec';
 
@@ -22,9 +24,46 @@ export function getQuestionCount(level: number | undefined, isBoss: boolean): nu
 }
 
 /**
+ * One anchor per cognitive domain — the Daily Marathon's line-up.
+ *
+ * Not simply "every available engine": the Marathon promises one round of each
+ * of the five domains, and a domain with two engines in it would otherwise get
+ * double the airtime while another got a single question. It also has to keep
+ * dividing evenly into the session's question count.
+ *
+ * Which engine represents a domain rotates by day, so every exercise gets its
+ * turn in the Marathon over a week rather than the same one being picked
+ * forever — variety across days is the point of the format.
+ */
+export function pickMarathonAnchors(seed: string = getTodayDateStr()): ExerciseEngine[] {
+  const engines = getAvailableEngines();
+  const anchors: ExerciseEngine[] = [];
+  DOMAIN_ORDER.forEach((domain: CognitiveDomain) => {
+    const inDomain = engines.filter((e) => e.meta.domain === domain);
+    // Hash the domain in alongside the date so domains rotate independently
+    // rather than all flipping on the same day.
+    if (inDomain.length > 0) anchors.push(inDomain[hash(`${seed}:${domain}`) % inDomain.length]);
+  });
+  return anchors;
+}
+
+/**
+ * FNV-1a. A plain sum-of-char-codes doesn't avalanche: consecutive dates
+ * differ by a fixed even amount, so `% 2` never flipped and a two-engine
+ * domain showed the same exercise every single day.
+ */
+function hash(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
  * The pool of engines a session rotates through. Rules:
- *   - `marathon` mode: every available (non-hidden) engine — the Daily Skill
- *     Marathon, one question per game.
+ *   - `marathon` mode: one anchor per domain — see pickMarathonAnchors.
  *   - `mix` mode: rotate through every engine in this engine's domain, with
  *     the launched engine first.
  *   - default: just the launched engine.
@@ -33,8 +72,10 @@ export function resolveEnginePool(input: {
   primary: ExerciseEngine;
   marathon?: boolean;
   mix?: boolean;
+  /** Rotation seed for marathon anchors. Defaults to today. */
+  marathonSeed?: string;
 }): ExerciseEngine[] {
-  if (input.marathon) return getAvailableEngines();
+  if (input.marathon) return pickMarathonAnchors(input.marathonSeed);
   if (input.mix) {
     const siblings = getEnginesForDomain(input.primary.meta.domain);
     return [

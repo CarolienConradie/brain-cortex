@@ -16,6 +16,7 @@ import PuzzleScreen from '../screens/PuzzleScreen';
 import BenchmarkScreen from '../screens/BenchmarkScreen';
 import TimesTablesScreen from '../screens/exercises/TimesTablesScreen';
 import BrainHealthScreen from '../screens/BrainHealthScreen';
+import MistakesScreen from '../screens/MistakesScreen';
 import ComponentGalleryScreen from '../screens/dev/ComponentGalleryScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -95,6 +96,11 @@ export default function RootNavigator() {
           <Stack.Screen
             name="BrainHealth"
             component={BrainHealthScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="Mistakes"
+            component={MistakesScreen}
             options={{ animation: 'slide_from_right' }}
           />
           {__DEV__ && (

@@ -1,9 +1,27 @@
 import { getTodayDateStr } from './workoutScheduler';
+import {
+  REASONING_VARIANTS,
+  ReasoningPuzzle,
+  ReasoningVariant,
+  generateReasoning,
+} from './puzzles/reasoning';
 
 export type PuzzleType = 'number-cross' | 'anagram' | 'logic';
 
+/**
+ * The specific puzzle shown on a given day. Broader than PuzzleType: the six
+ * reasoning variants all render through the same UI but are entirely different
+ * kinds of thinking, and the rotation treats them as separate days.
+ */
+export type PuzzleKind = 'number-cross' | 'anagram' | ReasoningVariant;
+
+export const PUZZLE_KINDS: PuzzleKind[] = ['number-cross', 'anagram', ...REASONING_VARIANTS];
+
 export interface NumberCrossPuzzle {
   type: 'number-cross';
+  title: string;
+  emoji: string;
+  blurb: string;
   grid: (number | null)[][]; // null = blocked cell
   rowTargets: (number | null)[];
   colTargets: (number | null)[];
@@ -13,17 +31,13 @@ export interface NumberCrossPuzzle {
 
 export interface AnagramPuzzle {
   type: 'anagram';
+  title: string;
+  emoji: string;
+  blurb: string;
   rounds: { scrambled: string; answer: string; hint: string }[];
 }
 
-export interface LogicPuzzle {
-  type: 'logic';
-  scenario: string;
-  clues: string[];
-  question: string;
-  choices: string[];
-  answer: string;
-}
+export type LogicPuzzle = ReasoningPuzzle;
 
 export type DailyPuzzleData = NumberCrossPuzzle | AnagramPuzzle | LogicPuzzle;
 
@@ -52,10 +66,30 @@ function seededShuffle<T>(arr: T[], rand: () => number): T[] {
   return r;
 }
 
+/**
+ * Which puzzle a date gets.
+ *
+ * Uses FNV-1a rather than a running sum: consecutive dates differ by a fixed
+ * amount under a plain sum, so `% n` marched through the list in lockstep and
+ * the "rotation" was really just a repeating cycle you could set your watch by.
+ */
+export function getPuzzleKind(date: string): PuzzleKind {
+  return PUZZLE_KINDS[fnv1a(date) % PUZZLE_KINDS.length];
+}
+
+/** The UI family a date's puzzle renders with. */
 export function getPuzzleType(date: string): PuzzleType {
-  const types: PuzzleType[] = ['number-cross', 'anagram', 'logic'];
-  const seed = dateSeed(date);
-  return types[seed % 3];
+  const kind = getPuzzleKind(date);
+  return kind === 'number-cross' || kind === 'anagram' ? kind : 'logic';
+}
+
+function fnv1a(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
 }
 
 function generateNumberCross(rand: () => number): NumberCrossPuzzle {
@@ -89,6 +123,9 @@ function generateNumberCross(rand: () => number): NumberCrossPuzzle {
 
   return {
     type: 'number-cross',
+    title: 'Number Grid',
+    emoji: '🔢',
+    blurb: 'Fill the grid so every row and column hits its target.',
     grid,
     rowTargets,
     colTargets: colTargets.map((v) => v),
@@ -155,6 +192,9 @@ function generateAnagram(rand: () => number): AnagramPuzzle {
   const selected = seededShuffle(ANAGRAM_WORDS, rand).slice(0, 5);
   return {
     type: 'anagram',
+    title: 'Anagram Challenge',
+    emoji: '🔤',
+    blurb: 'Unscramble the letters to find the hidden word.',
     rounds: selected.map((w) => ({
       scrambled: scrambleWord(w.word, rand),
       answer: w.word,
@@ -163,172 +203,14 @@ function generateAnagram(rand: () => number): AnagramPuzzle {
   };
 }
 
-interface LogicTemplate {
-  scenario: string;
-  clues: string[];
-  question: string;
-  choices: string[];
-  answer: string;
-}
-
-const LOGIC_TEMPLATES: LogicTemplate[] = [
-  {
-    scenario: 'Three friends — Alex, Blake, and Casey — each have a different pet: a cat, a dog, and a fish.',
-    clues: [
-      'Alex does not have the dog.',
-      'Blake does not have the cat.',
-      'Casey has the fish.',
-    ],
-    question: 'Who has the dog?',
-    choices: ['Alex', 'Blake', 'Casey'],
-    answer: 'Blake',
-  },
-  {
-    scenario: 'Three houses in a row are painted red, blue, and yellow. Three people — Dana, Eli, and Fran — each live in one.',
-    clues: [
-      'Dana lives in the middle house.',
-      'The red house is on the left end.',
-      'Fran does not live in the yellow house.',
-    ],
-    question: 'What colour is Eli\'s house?',
-    choices: ['Red', 'Blue', 'Yellow'],
-    answer: 'Red',
-  },
-  {
-    scenario: 'Three students each scored differently on a test: 70, 85, and 100. The students are Gina, Hugo, and Ivy.',
-    clues: [
-      'Hugo scored higher than Gina.',
-      'Ivy did not get the highest score.',
-      'Gina did not score 85.',
-    ],
-    question: 'What did Ivy score?',
-    choices: ['70', '85', '100'],
-    answer: '85',
-  },
-  {
-    scenario: 'Three people — Jo, Kim, and Leo — each drank a different beverage: coffee, tea, and juice.',
-    clues: [
-      'Jo does not drink coffee or juice.',
-      'Kim does not drink tea.',
-      'The juice drinker sits next to Jo.',
-    ],
-    question: 'What does Kim drink?',
-    choices: ['Coffee', 'Tea', 'Juice'],
-    answer: 'Coffee',
-  },
-  {
-    scenario: 'Three athletes — Mia, Noah, and Olive — compete in swimming, running, and cycling.',
-    clues: [
-      'Mia does not run or cycle.',
-      'Noah does not swim.',
-      'Olive is not the runner.',
-    ],
-    question: 'What sport does Noah do?',
-    choices: ['Swimming', 'Running', 'Cycling'],
-    answer: 'Cycling',
-  },
-  {
-    scenario: 'Three coworkers — Pat, Quinn, and Rosa — each took a different day off: Monday, Wednesday, and Friday.',
-    clues: [
-      'Pat took a day off later in the week than Quinn.',
-      'Rosa did not take Friday off.',
-      'Quinn did not take Wednesday off.',
-    ],
-    question: 'When did Rosa take off?',
-    choices: ['Monday', 'Wednesday', 'Friday'],
-    answer: 'Wednesday',
-  },
-  {
-    scenario: 'Three chefs — Sam, Tara, and Uma — each made a different dish: pasta, soup, and salad.',
-    clues: [
-      'Sam did not make pasta or salad.',
-      'Tara did not make soup.',
-      'The pasta chef finished first.',
-    ],
-    question: 'What did Tara make?',
-    choices: ['Pasta', 'Soup', 'Salad'],
-    answer: 'Salad',
-  },
-  {
-    scenario: 'Three books on a shelf are by authors Green, Hill, and Jones. The genres are mystery, romance, and sci-fi.',
-    clues: [
-      'Green\'s book is not a mystery.',
-      'Hill\'s book is sci-fi.',
-      'The romance novel is on the left.',
-    ],
-    question: 'What genre is Green\'s book?',
-    choices: ['Mystery', 'Romance', 'Sci-fi'],
-    answer: 'Romance',
-  },
-  {
-    scenario: 'Three musicians — Val, Will, and Xena — play piano, guitar, and drums.',
-    clues: [
-      'Val does not play guitar or drums.',
-      'Will does not play piano.',
-      'Xena is not the guitarist.',
-    ],
-    question: 'What does Will play?',
-    choices: ['Piano', 'Guitar', 'Drums'],
-    answer: 'Guitar',
-  },
-  {
-    scenario: 'Three hikers — Yuki, Zara, and Ava — each carried a different snack: trail mix, an apple, and a granola bar.',
-    clues: [
-      'Yuki does not have trail mix.',
-      'Zara has the apple.',
-      'Ava did not bring a granola bar.',
-    ],
-    question: 'What did Yuki carry?',
-    choices: ['Trail mix', 'Apple', 'Granola bar'],
-    answer: 'Granola bar',
-  },
-  {
-    scenario: 'Three siblings — Ben, Cora, and Drew — are aged 8, 12, and 16.',
-    clues: [
-      'Ben is older than Cora.',
-      'Drew is not the youngest.',
-      'Cora is not 12.',
-    ],
-    question: 'How old is Drew?',
-    choices: ['8', '12', '16'],
-    answer: '12',
-  },
-  {
-    scenario: 'Three friends — Eve, Finn, and Grace — each chose a different ice cream flavour: vanilla, chocolate, and strawberry.',
-    clues: [
-      'Eve did not pick chocolate.',
-      'Finn chose strawberry.',
-      'Grace does not like vanilla.',
-    ],
-    question: 'What did Eve choose?',
-    choices: ['Vanilla', 'Chocolate', 'Strawberry'],
-    answer: 'Vanilla',
-  },
-];
-
-function generateLogic(rand: () => number): LogicPuzzle {
-  const idx = Math.floor(rand() * LOGIC_TEMPLATES.length);
-  const t = LOGIC_TEMPLATES[idx];
-  return {
-    type: 'logic',
-    scenario: t.scenario,
-    clues: t.clues,
-    question: t.question,
-    choices: seededShuffle(t.choices, rand),
-    answer: t.answer,
-  };
-}
-
 export function generateDailyPuzzle(date?: string): DailyPuzzleData {
   const d = date ?? getTodayDateStr();
-  const puzzleType = getPuzzleType(d);
+  const kind = getPuzzleKind(d);
   const rand = seededRandom(dateSeed(d));
 
-  switch (puzzleType) {
-    case 'number-cross': return generateNumberCross(rand);
-    case 'anagram': return generateAnagram(rand);
-    case 'logic': return generateLogic(rand);
-  }
+  if (kind === 'number-cross') return generateNumberCross(rand);
+  if (kind === 'anagram') return generateAnagram(rand);
+  return generateReasoning(kind, rand);
 }
 
 export const PUZZLE_TIME_MS = 180_000; // 3 minutes

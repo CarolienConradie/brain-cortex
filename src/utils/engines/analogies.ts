@@ -178,7 +178,8 @@ function resolveParams(difficulty: Difficulty, vector?: DifficultyVector) {
 function makeAnalogyQuestion(difficulty: Difficulty, vector?: DifficultyVector): ExerciseQuestion {
   const { pool, distractorCount, useClose, hintLevel } = resolveParams(difficulty, vector);
   const list = BANK[pool] ?? BANK.beginner;
-  const entry = pickFresh(`analogies:${pool}`, list, (e) => `${e.a}|${e.c}`);
+  const bucket = `analogies:${pool}`;
+  const entry = pickFresh(bucket, list, (e) => `${e.a}|${e.c}`);
 
   const distractorSource = useClose
     ? shuffle(
@@ -200,7 +201,10 @@ function makeAnalogyQuestion(difficulty: Difficulty, vector?: DifficultyVector):
     prompt: `${entry.a} → ${entry.b},  ${entry.c} → ?`,
     displayText,
     choices: shuffle([entry.d, ...distractors]),
-    payload: { answer: entry.d, hintLevel, hint },
+    payload: {
+      answer: entry.d, hintLevel, hint,
+      reviewBucket: bucket, reviewKey: `${entry.a}|${entry.c}`,
+    },
   };
 }
 

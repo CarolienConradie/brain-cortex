@@ -2,6 +2,7 @@ import { ExerciseType } from '../types';
 import { ExerciseLevelState } from '../store/progressMigration';
 import { LevelProgression, LevelSpec } from './engines/levelSpec';
 import {
+  MasteryContext,
   MasterySessionLike,
   UnlockBlocker,
   UnlockResult,
@@ -50,6 +51,8 @@ export function pickClosestToUnlock(
   sessionHistory: SessionLike[],
   exerciseLevels: Partial<Record<ExerciseType, ExerciseLevelState>>,
   progressedTypes?: ExerciseType[],
+  /** Per-exercise mastery context — e.g. how much of the times-table grid is known. */
+  contextFor: (type: ExerciseType) => MasteryContext = () => ({}),
 ): ClosestToUnlock | null {
   let best: ClosestToUnlock | null = null;
 
@@ -76,7 +79,7 @@ export function pickClosestToUnlock(
         isBossRound: s.isBossRound,
       }));
 
-    const assessment = assessUnlock(progression, currentLevel, masteryHistory);
+    const assessment = assessUnlock(progression, currentLevel, masteryHistory, contextFor(type));
     if (!assessment.nextLevel) continue; // already at the top of the ladder
 
     const candidate: ClosestToUnlock = {
@@ -120,6 +123,7 @@ function formatBlocker(b: UnlockBlocker): string {
     case 'noHintCompletions': return `no-hint ${b.have}/${b.need}`;
     case 'bossWinsRequired':  return `boss wins ${b.have}/${b.need}`;
     case 'minSpeedRatio':     return `speed ${Math.round(b.have * 100)}/${Math.round(b.need * 100)}%`;
+    case 'minItemsMastered':  return `${b.have}/${b.need} facts known`;
     default:                  return `${b.kind} ${b.have}/${b.need}`;
   }
 }

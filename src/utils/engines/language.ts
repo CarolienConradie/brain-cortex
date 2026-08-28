@@ -195,7 +195,8 @@ function shuffle<T>(arr: T[]): T[] {
 
 function makeWordQuestion(difficulty: Difficulty): ExerciseQuestion {
   const list = BANK[difficulty];
-  const entry = pickFresh(`word-match:${difficulty}`, list, (e) => e.word);
+  const bucket = `word-match:${difficulty}`;
+  const entry = pickFresh(bucket, list, (e) => e.word);
 
   const distractors = shuffle(DISTRACTORS.filter((w) => w !== entry.match)).slice(0, 3);
   return {
@@ -203,7 +204,7 @@ function makeWordQuestion(difficulty: Difficulty): ExerciseQuestion {
     prompt: 'Closest in meaning to',
     displayText: entry.word,
     choices: shuffle([entry.match, ...distractors]),
-    payload: { answer: entry.match },
+    payload: { answer: entry.match, reviewBucket: bucket, reviewKey: entry.word },
   };
 }
 

@@ -17,6 +17,9 @@ import ChoiceAnswer from '../exercises/interactions/ChoiceAnswer';
 import SequenceTiles from '../exercises/interactions/SequenceTiles';
 import { humanizeMechanic, Mechanic } from '../../utils/engines/levelSpec';
 import { multiplicationProgression } from '../../utils/engines/levels/multiplication.levels';
+import { ufovProgression } from '../../utils/engines/levels/ufov.levels';
+import { ufovEngine } from '../../utils/engines/ufov';
+import { UfovStage, UfovStimulus } from '../exercises/interactions/UfovDisplay';
 import { buildWeeklyProgress, WeekPoint } from '../../utils/progressChart';
 import { findRustySkills, RustySkill } from '../../utils/rustySkills';
 import { buildMasterySummary } from '../../utils/masterySummary';
@@ -165,6 +168,33 @@ export default function ComponentGalleryScreen() {
         <Text style={styles.devNote}>Dev-only catalog · every component in its key states</Text>
 
         {/* ── Design tokens ─────────────────────────────────────────────── */}
+        {/* Every UFOV level's stimulus, rendered statically. On a real trial
+            these are on screen for 160–500 ms behind a mask, so this is the
+            only practical way to check the layout — that distractors stay
+            inside the frame, that the peripheral target sits where the
+            eccentricity says, and that a car reads as a car at that size. */}
+        <Section title="Wide Vision (UFOV) stimuli">
+          {ufovProgression.levels.map((lv) => {
+            const q = ufovEngine.generateOne('medium', lv.vector);
+            return (
+              <Variant
+                key={lv.level}
+                label={`L${lv.level} ${lv.label} · ${lv.vector.studyMs}ms · ${lv.vector.distractorCount ?? 0} distractors`}
+              >
+                <UfovStage size={220}>
+                  <UfovStimulus
+                    centre={String(q.payload?.centre)}
+                    peripheral={(q.payload?.peripheral ?? null) as number | null}
+                    eccentricity={Number(q.payload?.eccentricity ?? 0.55)}
+                    distractors={(q.payload?.distractors ?? []) as never}
+                    size={220}
+                  />
+                </UfovStage>
+              </Variant>
+            );
+          })}
+        </Section>
+
         <Section title="Colors">
           <View style={styles.swatchGrid}>
             {Object.entries(Colors).map(([name, value]) => (

@@ -82,7 +82,10 @@ export const timesTablesProgression: LevelProgression = {
           tables: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
         },
       },
-      unlock: { minSessions: 5, minAccuracy: 0.9, minStreak: 3 },
+      // Sessions and accuracy alone would let you reach the boss having never
+      // been asked 7 x 8. Two thirds of the 78 distinct facts has to be known
+      // — answered right, three times running, inside the fluency window.
+      unlock: { minSessions: 5, minAccuracy: 0.9, minStreak: 3, minItemsMastered: 52 },
     },
     {
       level: 7,
