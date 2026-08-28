@@ -7,6 +7,7 @@ import {
   expectedAnswer,
   ufovEngine,
   ufovThresholdMs,
+  ufovThresholdSeries,
 } from '../engines/ufov';
 import { ufovProgression } from '../engines/levels/ufov.levels';
 import { validateProgression, DifficultyVector } from '../engines/levelSpec';
@@ -215,5 +216,53 @@ describe('ufovThresholdMs', () => {
       // No milliseconds or jargon in the human-facing line.
       expect(text).not.toMatch(/\d|ms|frame/i);
     });
+  });
+});
+
+describe('ufovThresholdSeries', () => {
+  const session = (completedAt: string, qs: { isCorrect: boolean; exposureMs?: number }[]) =>
+    ({ completedAt, questions: qs });
+
+  it('gives one threshold per session, oldest first', () => {
+    const series = ufovThresholdSeries([
+      session('2026-08-03T00:00:00Z', [{ isCorrect: true, exposureMs: 300 }]),
+      session('2026-08-01T00:00:00Z', [{ isCorrect: true, exposureMs: 500 }]),
+      session('2026-08-02T00:00:00Z', [{ isCorrect: true, exposureMs: 400 }]),
+    ]);
+    expect(series.map((p) => p.thresholdMs)).toEqual([500, 400, 300]);
+  });
+
+  it('drops sessions where no threshold was established', () => {
+    // A failed session establishes nothing. Plotting it as zero would read as
+    // a spectacular result on a chart where lower is better.
+    const series = ufovThresholdSeries([
+      session('2026-08-01T00:00:00Z', [{ isCorrect: false, exposureMs: 200 }]),
+      session('2026-08-02T00:00:00Z', [{ isCorrect: true, exposureMs: 350 }]),
+    ]);
+    expect(series).toHaveLength(1);
+    expect(series[0].thresholdMs).toBe(350);
+  });
+
+  it('ignores sessions from other exercises entirely', () => {
+    expect(ufovThresholdSeries([
+      session('2026-08-01T00:00:00Z', [{ isCorrect: true }, { isCorrect: true }]),
+    ])).toEqual([]);
+  });
+
+  it('picks the UFOV questions out of a mixed Marathon session', () => {
+    // A Marathon rotates engines, so the session type is not a reliable filter.
+    const series = ufovThresholdSeries([
+      session('2026-08-01T00:00:00Z', [
+        { isCorrect: true },                        // mental math, no exposure
+        { isCorrect: true, exposureMs: 260 },       // ufov
+        { isCorrect: false, exposureMs: 180 },      // ufov, missed
+      ]),
+    ]);
+    expect(series).toHaveLength(1);
+    expect(series[0].thresholdMs).toBe(260);
+  });
+
+  it('handles an empty log', () => {
+    expect(ufovThresholdSeries([])).toEqual([]);
   });
 });

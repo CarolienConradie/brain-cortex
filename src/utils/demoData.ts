@@ -5,16 +5,20 @@ import {
   ExerciseLevelState,
   ProgressSnapshot,
 } from '../store/progressStore';
+import { useFactMasteryStore } from '../store/factMasteryStore';
+import { useCalibrationStore, LevelCalibration } from '../store/calibrationStore';
+import { useMistakeStore, MistakeEntry } from '../store/mistakeStore';
+import { FactStats, allFacts, parseFactKey } from './factMastery';
 
 /**
  * Demo data factory.
  *
  * Builds a realistic progress snapshot that showcases the level system:
  *   - User is at app level 3 with a 5-day streak.
- *   - Multiplication: cleared L1–L3, currently grinding L4 Master (partway
- *     to L5 unlock — accuracy bar met, streak bar not).
+ *   - Times Tables: cleared L1–L3, currently grinding L4 (partway to the L5
+ *     unlock — accuracy bar met, streak bar not).
  *   - Memory-sequence: cleared L1–L2, sitting on L3 Investigator.
- *   - Addition: cleared L1, sitting on L2.
+ *   - Wide Vision: cleared L1, sitting on L2.
  *   - Pattern: cleared nothing yet, sitting on L1.
  *   - Every other registered engine: untouched (L1, locked-feeling but
  *     tappable so the demo can also show a fresh ladder).
@@ -75,32 +79,32 @@ export function buildDemoSnapshot(): ProgressSnapshot {
   const sessionHistory = [
     // ── Multiplication: through L3, grinding L4 ────────────────────────────
     session({
-      daysAgo: 6, exerciseType: 'multiplication', domain: 'speed',
+      daysAgo: 6, exerciseType: 'times-tables', domain: 'speed',
       level: 1, difficulty: 'beginner', accuracy: 0.9, avgResponseTimeMs: 3200,
       totalScore: 1080, xpEarned: 165,
     }),
     session({
-      daysAgo: 5, exerciseType: 'multiplication', domain: 'speed',
+      daysAgo: 5, exerciseType: 'times-tables', domain: 'speed',
       level: 2, difficulty: 'easy', accuracy: 0.95, avgResponseTimeMs: 3500,
       totalScore: 1240, xpEarned: 192,
     }),
     session({
-      daysAgo: 4, exerciseType: 'multiplication', domain: 'speed',
+      daysAgo: 4, exerciseType: 'times-tables', domain: 'speed',
       level: 3, difficulty: 'medium', accuracy: 0.9, avgResponseTimeMs: 4100,
       totalScore: 1390, xpEarned: 244,
     }),
     session({
-      daysAgo: 3, exerciseType: 'multiplication', domain: 'speed',
+      daysAgo: 3, exerciseType: 'times-tables', domain: 'speed',
       level: 3, difficulty: 'medium', accuracy: 0.95, avgResponseTimeMs: 3800,
       totalScore: 1450, xpEarned: 258,
     }),
     session({
-      daysAgo: 2, exerciseType: 'multiplication', domain: 'speed',
+      daysAgo: 2, exerciseType: 'times-tables', domain: 'speed',
       level: 4, difficulty: 'hard', accuracy: 0.85, avgResponseTimeMs: 5200,
       totalScore: 1310, xpEarned: 295,
     }),
     session({
-      daysAgo: 1, exerciseType: 'multiplication', domain: 'speed',
+      daysAgo: 1, exerciseType: 'times-tables', domain: 'speed',
       level: 4, difficulty: 'hard', accuracy: 0.9, avgResponseTimeMs: 4800,
       totalScore: 1420, xpEarned: 312,
     }),
@@ -122,12 +126,12 @@ export function buildDemoSnapshot(): ProgressSnapshot {
     }),
     // ── Addition: through L1, sitting on L2 ───────────────────────────────
     session({
-      daysAgo: 6, exerciseType: 'addition', domain: 'speed',
+      daysAgo: 6, exerciseType: 'ufov', domain: 'attention',
       level: 1, difficulty: 'beginner', accuracy: 0.95, avgResponseTimeMs: 2400,
       totalScore: 1100, xpEarned: 178,
     }),
     session({
-      daysAgo: 3, exerciseType: 'addition', domain: 'speed',
+      daysAgo: 3, exerciseType: 'ufov', domain: 'attention',
       level: 2, difficulty: 'easy', accuracy: 0.85, avgResponseTimeMs: 3100,
       totalScore: 1040, xpEarned: 169,
     }),
@@ -140,9 +144,9 @@ export function buildDemoSnapshot(): ProgressSnapshot {
   ];
 
   const exerciseLevels: Partial<Record<ExerciseType, ExerciseLevelState>> = {
-    multiplication:    { highestUnlocked: 4, currentLevel: 4 },
+    'times-tables':    { highestUnlocked: 4, currentLevel: 4 },
     'memory-sequence': { highestUnlocked: 3, currentLevel: 3 },
-    addition:          { highestUnlocked: 2, currentLevel: 2 },
+    ufov:              { highestUnlocked: 2, currentLevel: 2 },
     pattern:           { highestUnlocked: 1, currentLevel: 1 },
   };
 
@@ -189,9 +193,88 @@ export function buildDemoSnapshot(): ProgressSnapshot {
   };
 }
 
-/** Hydrate the live progress store from the demo snapshot. */
+/**
+ * Per-fact demo record for the 12 x 12 grid.
+ *
+ * Shaped to look like someone genuinely partway through: the small tables and
+ * the anchors are cold, the middle of the grid is coming along, and the
+ * classic hard corner is still shaky. Deterministic, so the demo looks the
+ * same every time.
+ */
+export function buildDemoFactStats(): FactStats {
+  const stats: FactStats = {};
+  const seen = isoMinusDays(1);
+
+  allFacts().forEach((key) => {
+    const { a, b } = parseFactKey(key);
+    const anchored = [1, 2, 5, 10].includes(a) || [1, 2, 5, 10].includes(b);
+    const hard = a >= 6 && b >= 6;
+
+    if (hard && (a + b) % 3 === 0) {
+      // Still losing these.
+      stats[key] = { attempts: 5, correct: 2, streak: 0, lastSeen: seen, lastMs: 6_200, bestMs: 4_100 };
+    } else if (anchored) {
+      // Known cold — fast enough to count as recall.
+      stats[key] = { attempts: 6, correct: 6, streak: 4, lastSeen: seen, lastMs: 1_100, bestMs: 900 };
+    } else if (!hard) {
+      // Right but still visibly working it out.
+      stats[key] = { attempts: 4, correct: 4, streak: 3, lastSeen: seen, lastMs: 4_400, bestMs: 3_900 };
+    }
+    // The hard corner that isn't shaky is simply left unseen.
+  });
+
+  return stats;
+}
+
+/** Where the staircase has settled for the exercises the demo has played. */
+export function buildDemoCalibration(): Record<string, LevelCalibration> {
+  return {
+    // Comfortably on top of this level — the ladder should read "ready to move up".
+    'times-tables:4': { intensity: 0.86, trials: 72, sessions: 6 },
+    'memory-sequence:3': { intensity: 0.48, trials: 44, sessions: 4 },
+    // Barely started, so the UI should say it's still calibrating.
+    'ufov:2': { intensity: 0.18, trials: 8, sessions: 1 },
+  };
+}
+
+/** A couple of missed questions, so the review surfaces aren't empty. */
+export function buildDemoMistakes(): MistakeEntry[] {
+  return [
+    {
+      exerciseType: 'times-tables',
+      difficulty: 'medium',
+      prompt: '7 × 8',
+      displayText: '7 × 8',
+      correctAnswer: '56',
+      userAnswer: '54',
+      consecutiveCorrect: 1,
+      lastSeen: isoMinusDays(2),
+    },
+    {
+      exerciseType: 'analogies',
+      difficulty: 'medium',
+      prompt: 'ember → fire',
+      displayText: 'ember is to fire as drop is to …',
+      correctAnswer: 'ocean',
+      userAnswer: 'rain',
+      consecutiveCorrect: 0,
+      lastSeen: isoMinusDays(1),
+    },
+  ];
+}
+
+/**
+ * Hydrate the live stores from the demo snapshot.
+ *
+ * Covers the sibling stores too. The demo used to seed progress alone, which
+ * meant every surface built on fact mastery, calibration or mistakes showed up
+ * empty — the demo was quietly advertising a smaller app than the real one.
+ */
 export function applyDemoSnapshot(): void {
   useProgressStore.getState().hydrateFromCloud(buildDemoSnapshot());
+  useFactMasteryStore.getState().hydrateFromCloud(buildDemoFactStats());
+  useCalibrationStore.getState().hydrateFromCloud(buildDemoCalibration());
+  useMistakeStore.getState().hydrateFromCloud(buildDemoMistakes());
 }
 
 // Re-export the snapshot type for callers that want to inspect what they got.

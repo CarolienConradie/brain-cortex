@@ -154,6 +154,38 @@ export function ufovThresholdMs(
   return cleared.length > 0 ? Math.min(...cleared) : null;
 }
 
+/**
+ * One threshold per session, oldest first — the trend that matters for this
+ * exercise.
+ *
+ * Speed-of-processing training is the one paradigm with durable real-world
+ * transfer behind it, and what improves is the threshold: the briefest display
+ * you can still read. A single session's number says little on its own, so
+ * this is the series worth plotting.
+ *
+ * Sessions where nothing was cleared are dropped rather than plotted as zero —
+ * a failed session establishes no threshold, and a zero would read as a
+ * spectacular result.
+ */
+export function ufovThresholdSeries(
+  sessions: {
+    exerciseType?: string;
+    completedAt: string;
+    questions: { isCorrect: boolean; exposureMs?: number; exerciseType?: string }[];
+  }[],
+): { completedAt: string; thresholdMs: number }[] {
+  return sessions
+    .map((s) => {
+      // Marathon sessions mix engines, so filter to the UFOV questions rather
+      // than relying on the session's own type.
+      const ufovQuestions = s.questions.filter((q) => typeof q.exposureMs === 'number');
+      const threshold = ufovThresholdMs(ufovQuestions);
+      return threshold == null ? null : { completedAt: s.completedAt, thresholdMs: threshold };
+    })
+    .filter((p): p is { completedAt: string; thresholdMs: number } => p !== null)
+    .sort((a, b) => a.completedAt.localeCompare(b.completedAt));
+}
+
 /** Plain-language sense of scale for an exposure time. */
 export function describeExposure(ms: number): string {
   if (ms <= 200) return 'Faster than a blink';
