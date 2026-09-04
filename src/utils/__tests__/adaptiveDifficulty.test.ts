@@ -76,7 +76,9 @@ describe('the 85% staircase', () => {
 
 describe('vector blending', () => {
   const base = { itemCount: 4, distractorCount: 2, studyMs: 4_000, parTimeMs: 20_000, custom: { pool: 'fruits' } };
-  const next = { itemCount: 6, distractorCount: 4, studyMs: 5_000, parTimeMs: 24_000, custom: { pool: 'shapes' } };
+  // Per-knob "intensity 1" values — each in the direction that is *harder*,
+  // which is not always the next level's value. See hardTargetFor.
+  const next = { itemCount: 6, distractorCount: 4, studyMs: 5_000, parTimeMs: 24_000 };
 
   it('returns the base vector untouched at intensity 0', () => {
     expect(blendVectors(base, next, 0)).toMatchObject({
@@ -105,8 +107,13 @@ describe('vector blending', () => {
     });
   });
 
-  it('falls back to the base vector at the top of a ladder', () => {
-    expect(blendVectors(base, undefined, 0.7)).toBe(base);
+  it('holds a knob still when nothing above is harder on it', () => {
+    // At the top of a ladder, or where every level above relaxes this knob,
+    // there is no harder value to move toward — so it must not move.
+    const held = blendVectors(base, {}, 0.7);
+    expect(held).toMatchObject({
+      itemCount: 4, distractorCount: 2, studyMs: 4_000, parTimeMs: 20_000,
+    });
   });
 });
 

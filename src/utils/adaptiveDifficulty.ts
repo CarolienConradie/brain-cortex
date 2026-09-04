@@ -92,6 +92,58 @@ export function replayIntensity(start: number, answers: boolean[], trialsSoFar =
 }
 
 /**
+ * Which way each knob has to move to make the exercise harder.
+ *
+ * The staircase cannot assume "toward the next level" means "harder". Levels
+ * deliberately relax a knob when they introduce a new mechanic — one new thing
+ * at a time — and study time grows with item count. Blending toward the next
+ * level then hands the player the relaxation without the mechanic that paid
+ * for it, so success made the exercise *easier* and the staircase ran away
+ * instead of converging. On Wide Vision that inverted the whole measure: the
+ * weakest simulated observer was given the shortest exposure and the sharpest
+ * the longest.
+ */
+const HARDER_DIRECTION = {
+  itemCount: 'higher',
+  distractorCount: 'higher',
+  studyMs: 'lower',
+  parTimeMs: 'lower',
+} as const;
+
+type BlendKnob = keyof typeof HARDER_DIRECTION;
+
+/** How far up the ladder to look for a level that is harder on a knob. */
+const HARD_TARGET_LOOKAHEAD = 8;
+
+/**
+ * What "intensity 1" means for one knob at one level: the value from the next
+ * level up the ladder that is genuinely harder on it.
+ *
+ * Skipping over levels that relax the knob is what keeps the scale honest —
+ * Wide Vision level 4 runs 300 ms down toward level 6's 240 ms rather than up
+ * toward level 5's eased 380 ms.
+ *
+ * Returns undefined when nothing above is harder, in which case the knob stays
+ * put and the staircase tunes whatever else it can.
+ */
+export function hardTargetFor(
+  progression: LevelProgression,
+  level: number,
+  knob: BlendKnob,
+): number | undefined {
+  const base = getLevel(progression, level)?.vector[knob];
+  if (base == null) return undefined;
+  const wantHigher = HARDER_DIRECTION[knob] === 'higher';
+
+  for (let l = level + 1; l <= level + HARD_TARGET_LOOKAHEAD; l++) {
+    const value = getLevel(progression, l)?.vector[knob];
+    if (value == null) continue;
+    if (wantHigher ? value > base : value < base) return value;
+  }
+  return undefined;
+}
+
+/**
  * Blend the continuous load knobs of two adjacent level vectors.
  *
  * `custom` is deliberately taken wholesale from `base`: it holds discrete
@@ -101,14 +153,14 @@ export function replayIntensity(start: number, answers: boolean[], trialsSoFar =
  */
 export function blendVectors(
   base: DifficultyVector,
-  next: DifficultyVector | undefined,
+  /** Per-knob "intensity 1" values — see hardTargetFor. */
+  hardTargets: Partial<Record<BlendKnob, number>>,
   intensity: number,
 ): DifficultyVector {
-  if (!next) return base;
   const t = clamp01(intensity);
   const lerp = (a: number | undefined, b: number | undefined): number | undefined => {
-    if (a == null) return b == null ? undefined : b;
-    if (b == null) return a;
+    if (a == null) return undefined;
+    if (b == null) return a; // nothing harder above — hold this knob still
     return a + (b - a) * t;
   };
   const lerpInt = (a: number | undefined, b: number | undefined): number | undefined => {
@@ -118,10 +170,10 @@ export function blendVectors(
 
   return {
     ...base,
-    itemCount: lerpInt(base.itemCount, next.itemCount),
-    distractorCount: lerpInt(base.distractorCount, next.distractorCount),
-    studyMs: lerp(base.studyMs, next.studyMs),
-    parTimeMs: lerp(base.parTimeMs, next.parTimeMs),
+    itemCount: lerpInt(base.itemCount, hardTargets.itemCount),
+    distractorCount: lerpInt(base.distractorCount, hardTargets.distractorCount),
+    studyMs: lerp(base.studyMs, hardTargets.studyMs),
+    parTimeMs: lerp(base.parTimeMs, hardTargets.parTimeMs),
     // Mechanics stay put — see the note above.
     custom: base.custom,
   };
@@ -143,8 +195,12 @@ export function adaptiveVectorFor(input: {
   if (!progression || level == null) return undefined;
   const base = getLevel(progression, level)?.vector;
   if (!base) return undefined;
-  const next = getLevel(progression, level + 1)?.vector;
-  return blendVectors(base, next, intensity);
+  const hardTargets: Partial<Record<BlendKnob, number>> = {};
+  (Object.keys(HARDER_DIRECTION) as BlendKnob[]).forEach((knob) => {
+    const target = hardTargetFor(progression, level, knob);
+    if (target != null) hardTargets[knob] = target;
+  });
+  return blendVectors(base, hardTargets, intensity);
 }
 
 /**

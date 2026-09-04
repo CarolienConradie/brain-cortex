@@ -175,7 +175,7 @@ describe('ufov progression', () => {
 });
 
 describe('ufovThresholdMs', () => {
-  it('reports the briefest exposure actually read correctly', () => {
+  it('reports the exposure the player is operating at', () => {
     // A UFOV result is a threshold, not a score: 80% at 500ms and 80% at 160ms
     // are wildly different performances, and accuracy alone cannot tell them
     // apart. The staircase means one session spans several exposures.
@@ -183,7 +183,21 @@ describe('ufovThresholdMs', () => {
       { isCorrect: true, exposureMs: 500 },
       { isCorrect: true, exposureMs: 220 },
       { isCorrect: true, exposureMs: 380 },
-    ])).toBe(220);
+    ])).toBe(380);
+  });
+
+  it('is not dragged down by one lucky short flash', () => {
+    // It used to take the minimum. The central task is a two-way choice, so
+    // you are right half the time having seen nothing — a simulated observer
+    // at 28% accuracy was still credited with a 237ms threshold picked up from
+    // whichever short flash they guessed.
+    const withLuckyGuess = ufovThresholdMs([
+      { isCorrect: true, exposureMs: 400 },
+      { isCorrect: true, exposureMs: 420 },
+      { isCorrect: true, exposureMs: 380 },
+      { isCorrect: true, exposureMs: 90 },
+    ]);
+    expect(withLuckyGuess).toBeGreaterThan(200);
   });
 
   it('ignores exposures the player did not actually clear', () => {
@@ -191,7 +205,20 @@ describe('ufovThresholdMs', () => {
     expect(ufovThresholdMs([
       { isCorrect: false, exposureMs: 120 },
       { isCorrect: true, exposureMs: 400 },
+      { isCorrect: true, exposureMs: 400 },
+      { isCorrect: true, exposureMs: 400 },
     ])).toBe(400);
+  });
+
+  it('refuses to report a threshold from a session spent guessing', () => {
+    // Below about two thirds correct the number would be describing luck, and
+    // saying nothing is better than saying something meaningless.
+    expect(ufovThresholdMs([
+      { isCorrect: true, exposureMs: 200 },
+      { isCorrect: false, exposureMs: 200 },
+      { isCorrect: false, exposureMs: 200 },
+      { isCorrect: false, exposureMs: 200 },
+    ])).toBeNull();
   });
 
   it('returns null rather than inventing a threshold', () => {
@@ -254,6 +281,7 @@ describe('ufovThresholdSeries', () => {
     const series = ufovThresholdSeries([
       session('2026-08-01T00:00:00Z', [
         { isCorrect: true },                        // mental math, no exposure
+        { isCorrect: true, exposureMs: 260 },       // ufov
         { isCorrect: true, exposureMs: 260 },       // ufov
         { isCorrect: false, exposureMs: 180 },      // ufov, missed
       ]),
