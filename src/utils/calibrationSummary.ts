@@ -90,3 +90,68 @@ export function calibrationRows(input: {
   // Closest to moving up first — that's the most actionable end of the list.
   return rows.sort((a, b) => b.intensity - a.intensity);
 }
+
+/**
+ * A level the player has outgrown and could leave.
+ */
+export interface PlateauNudge {
+  exerciseType: ExerciseType;
+  /** The level they keep playing. */
+  currentLevel: number;
+  /** The highest level already open to them. */
+  suggestedLevel: number;
+  /** Label of the level being suggested, for the prompt. */
+  suggestedLabel: string;
+}
+
+/**
+ * Minimum answers at a level before "you've outgrown this" is a fair thing to
+ * say. The staircase takes large steps while it is still finding its feet, so
+ * a high position after a handful of questions means little.
+ */
+const PLATEAU_MIN_TRIALS = 25;
+
+/** Position within a level at or above which it has nothing left to give. */
+const PLATEAU_INTENSITY = 0.8;
+
+/**
+ * Spot a player stuck on a level they have finished with.
+ *
+ * Two things have to be true at once, and the app already knew both without
+ * ever putting them together. The staircase has pushed difficulty to the top
+ * of this level, meaning the level itself has no harder setting left; and a
+ * higher level is already unlocked. `currentLevel` deliberately does not
+ * auto-advance when someone revisited an earlier level on purpose — that
+ * choice is respected — but nothing ever told them the way on was open, so
+ * the two facts sat in the store unnoticed.
+ *
+ * Returns null when a nudge would be premature or wrong: too few answers to
+ * judge, still mid-level, or nothing unlocked to move up to.
+ */
+export function plateauNudge(input: {
+  exerciseType: ExerciseType;
+  levelState: ExerciseLevelState | undefined;
+  byLevel: Record<string, LevelCalibration>;
+}): PlateauNudge | null {
+  const progression = getProgression(input.exerciseType);
+  if (!progression || !input.levelState) return null;
+
+  const { currentLevel, highestUnlocked } = input.levelState;
+  // Nothing to move up to.
+  if (highestUnlocked <= currentLevel) return null;
+
+  const calibration = input.byLevel[`${input.exerciseType}:${currentLevel}`];
+  if (!calibration) return null;
+  if (calibration.trials < PLATEAU_MIN_TRIALS) return null;
+  if (calibration.intensity < PLATEAU_INTENSITY) return null;
+
+  const suggested = getLevel(progression, highestUnlocked);
+  if (!suggested) return null;
+
+  return {
+    exerciseType: input.exerciseType,
+    currentLevel,
+    suggestedLevel: highestUnlocked,
+    suggestedLabel: suggested.label,
+  };
+}

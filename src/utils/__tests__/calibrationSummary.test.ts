@@ -1,4 +1,4 @@
-import { bandFor, calibrationRows, describeBand } from '../calibrationSummary';
+import { bandFor, calibrationRows, describeBand, plateauNudge } from '../calibrationSummary';
 
 const cal = (intensity: number, trials = 40) => ({ intensity, trials, sessions: 4 });
 
@@ -77,5 +77,74 @@ describe('calibrationRows', () => {
       exerciseLevels: {},
     });
     expect(rows[0].level).toBe(1);
+  });
+});
+
+describe('plateauNudge', () => {
+  const settled = (intensity: number, trials = 60) => ({ intensity, trials, sessions: 8 });
+
+  const nudge = (over: {
+    currentLevel?: number;
+    highestUnlocked?: number;
+    byLevel?: Record<string, ReturnType<typeof settled>>;
+  } = {}) =>
+    plateauNudge({
+      exerciseType: 'memory-sequence',
+      levelState: {
+        currentLevel: over.currentLevel ?? 2,
+        highestUnlocked: over.highestUnlocked ?? 5,
+      },
+      byLevel: over.byLevel ?? { 'memory-sequence:2': settled(0.95) },
+    });
+
+  it('spots a level that has been outgrown while a higher one sits open', () => {
+    // The two halves of this were both in the store already and nothing put
+    // them together: the staircase is pegged, and level 5 is unlocked.
+    expect(nudge()).toMatchObject({
+      currentLevel: 2,
+      suggestedLevel: 5,
+      suggestedLabel: 'Abstractor',
+    });
+  });
+
+  it('stays quiet when there is nowhere to move up to', () => {
+    expect(nudge({ currentLevel: 5, highestUnlocked: 5 })).toBeNull();
+  });
+
+  it('stays quiet mid-level, where the difficulty still has room', () => {
+    expect(nudge({ byLevel: { 'memory-sequence:2': settled(0.5) } })).toBeNull();
+  });
+
+  it('waits for enough answers before calling it a plateau', () => {
+    // The staircase takes big steps while warming up, so a high position after
+    // a handful of questions means nothing.
+    expect(nudge({ byLevel: { 'memory-sequence:2': settled(0.95, 6) } })).toBeNull();
+  });
+
+  it('stays quiet with no calibration for the level being played', () => {
+    expect(nudge({ byLevel: { 'memory-sequence:4': settled(0.95) } })).toBeNull();
+  });
+
+  it('handles a player with no level state at all', () => {
+    expect(plateauNudge({
+      exerciseType: 'memory-sequence',
+      levelState: undefined,
+      byLevel: {},
+    })).toBeNull();
+  });
+
+  it('suggests the highest level open, not merely the next one', () => {
+    // Someone who unlocked several levels while replaying an early one should
+    // be pointed at the top of what they have earned.
+    expect(nudge({ currentLevel: 1, highestUnlocked: 4, byLevel: { 'memory-sequence:1': settled(0.9) } }))
+      .toMatchObject({ suggestedLevel: 4 });
+  });
+
+  it('returns nothing for an exercise with no progression', () => {
+    expect(plateauNudge({
+      exerciseType: 'word-list-recall',
+      levelState: { currentLevel: 1, highestUnlocked: 3 },
+      byLevel: { 'word-list-recall:1': settled(0.95) },
+    })).not.toMatchObject({ suggestedLevel: 0 });
   });
 });
