@@ -21,6 +21,8 @@ import { LevelProgression, humanizeMechanic, levelToLegacyDifficulty, getLevel }
 import { DOMAIN_META, DOMAIN_ORDER } from '../../constants/domains';
 import { useFactMasteryStore } from '../../store/factMasteryStore';
 import { allFacts, masteredCount, masterySummary } from '../../utils/factMastery';
+import { useCalibrationStore } from '../../store/calibrationStore';
+import { plateauNudge } from '../../utils/calibrationSummary';
 import { CognitiveDomain } from '../../types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -204,6 +206,15 @@ function LevelLadder({
   const currentLevel = levelState?.currentLevel ?? 1;
   const factsMastered = useFactMasteryStore((s) => masteredCount(s.stats));
 
+  // The app already knew both halves of this — the staircase pegged at the top
+  // of the level, and a higher level unlocked — and never put them together.
+  const byLevel = useCalibrationStore((s) => s.byLevel);
+  const plateau = plateauNudge({
+    exerciseType: progression.exerciseType,
+    levelState,
+    byLevel,
+  });
+
   // Build the mastery session view assessUnlock expects, scoped to this
   // exercise so other exercises don't contribute to the unlock signal.
   const masteryHistory: MasterySessionLike[] = sessionHistory
@@ -346,7 +357,33 @@ function LevelLadder({
         );
       })}
 
-      {nextLevel && (
+      {plateau && (
+        <TouchableOpacity
+          style={styles.plateauCard}
+          onPress={() => onStartLevel(progression.exerciseType, plateau.suggestedLevel, progression)}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={`You've outgrown level ${plateau.currentLevel}. Move up to level ${plateau.suggestedLevel}, ${plateau.suggestedLabel}.`}
+        >
+          <Text style={styles.plateauIcon}>↗</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.plateauTitle}>
+              You&apos;ve outgrown Lv {plateau.currentLevel}
+            </Text>
+            <Text style={styles.plateauSub}>
+              Difficulty here is maxed out — Lv {plateau.suggestedLevel} · {plateau.suggestedLabel} is already open
+            </Text>
+          </View>
+          <Text style={styles.plateauChevron}>›</Text>
+        </TouchableOpacity>
+      )}
+
+      {/* Only while the next level is genuinely locked. `assessUnlock` measures
+          from whichever level is current, so a player who dropped back below
+          their ceiling was shown "Next: The Sixes · 1/3 sessions" for a level
+          they had already unlocked — and, now, directly under a nudge telling
+          them to jump two levels past it. */}
+      {nextLevel && nextLevel.level > highestUnlocked && (
         <View style={styles.unlockProgress}>
           <View style={styles.unlockHeader}>
             <Text style={styles.unlockTitle}>Next: {nextLevel.label}</Text>
@@ -382,6 +419,20 @@ function formatBlocker(b: { kind: string; have: number; need: number }): string 
 }
 
 const styles = StyleSheet.create({
+  plateauCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginTop: Spacing.md,
+    padding: Spacing.md,
+    backgroundColor: Colors.successLight,
+    borderRadius: Radius.md,
+  },
+  plateauIcon: { fontSize: 20, color: Colors.success, fontWeight: FontWeight.bold },
+  plateauTitle: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: Colors.success },
+  plateauSub: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 1 },
+  plateauChevron: { fontSize: 22, color: Colors.success },
+
   gridLink: {
     flexDirection: 'row',
     alignItems: 'center',
