@@ -135,23 +135,43 @@ function humanize(answer: string): string {
 }
 
 /**
- * The briefest exposure the player actually read correctly, in ms.
+ * Below this accuracy no threshold has been established, however fast a flash
+ * the player happened to get right. Guessing alone scores 50% on the central
+ * task and 6% when a direction is also required.
+ */
+const THRESHOLD_MIN_ACCURACY = 0.65;
+
+/**
+ * The exposure this player is actually operating at, in ms.
  *
  * This is the measure the whole paradigm exists to produce — a Useful Field of
  * View result is a *threshold*, not a score. Accuracy alone can't say it:
- * 80% at 500ms and 80% at 160ms are wildly different performances, and the
- * staircase means a single session spans several exposures.
+ * 80% at 500 ms and 80% at 160 ms are wildly different performances, and the
+ * staircase means one session spans several exposures.
  *
- * Returns null when nothing was answered correctly — no threshold was
- * established, and inventing one would be worse than saying so.
+ * It was the *briefest* exposure answered correctly, which a simulated
+ * observer showed to be badly biased: the central task is a two-way choice, so
+ * you are right half the time having seen nothing at all. An observer sitting
+ * at 28% accuracy was still credited with a 237 ms threshold, picked up from
+ * whichever short flash they happened to guess. The median of correct answers
+ * ignores that tail.
+ *
+ * Returns null when no threshold was established — nothing answered correctly,
+ * or accuracy low enough that the number would be describing luck. Saying so
+ * is better than reporting a figure that means nothing.
  */
 export function ufovThresholdMs(
   questions: { isCorrect: boolean; exposureMs?: number }[],
 ): number | null {
-  const cleared = questions
-    .filter((q) => q.isCorrect && typeof q.exposureMs === 'number')
-    .map((q) => q.exposureMs as number);
-  return cleared.length > 0 ? Math.min(...cleared) : null;
+  const timed = questions.filter((q) => typeof q.exposureMs === 'number');
+  if (timed.length === 0) return null;
+
+  const correct = timed.filter((q) => q.isCorrect);
+  if (correct.length === 0) return null;
+  if (correct.length / timed.length < THRESHOLD_MIN_ACCURACY) return null;
+
+  const sorted = correct.map((q) => q.exposureMs as number).sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
 }
 
 /**
