@@ -137,3 +137,81 @@ describe('planWorkout', () => {
     expect(planWorkout(p)).toEqual(planWorkout(p));
   });
 });
+
+describe('within-domain rotation', () => {
+  const domains = DOMAIN_ORDER.reduce((acc, d) => {
+    acc[d] = { score: 50, sessions: 4, bestAccuracy: 0.8, lastPlayed: null, adaptiveDifficulty: 'easy' as const };
+    return acc;
+  }, {} as Record<CognitiveDomain, DomainStat>);
+
+  const plan = (dateStr: string, lastPlayedByType: Partial<Record<ExerciseType, string>>) =>
+    planWorkout({
+      dateStr,
+      count: 5,
+      domains,
+      baselineScores: {},
+      recentDomains: [],
+      exerciseLevels: {},
+      lastPlayedByType,
+    });
+
+  /**
+   * Speed holds two engines, so it is where the choice actually matters.
+   * AssignedExercise carries the exercise type, not the domain, so resolve
+   * the domain through the engine registry.
+   */
+  const speedPick = (exercises: ReturnType<typeof plan>) =>
+    exercises.find((e) => getEngine(e.exerciseType).meta.domain === 'speed')?.exerciseType;
+
+  it('reaches for the exercise gone longest without practice', () => {
+    // Mental Math is a week stale, Times Tables was yesterday.
+    expect(speedPick(plan('2026-08-20', {
+      'mental-math': '2026-08-13',
+      'times-tables': '2026-08-19',
+    }))).toBe('mental-math');
+
+    // Flip which is stale and the pick flips with it.
+    expect(speedPick(plan('2026-08-20', {
+      'mental-math': '2026-08-19',
+      'times-tables': '2026-08-13',
+    }))).toBe('times-tables');
+  });
+
+  it('prefers an exercise never played over one played last week', () => {
+    // Meeting an exercise for the first time beats returning to an old one.
+    expect(speedPick(plan('2026-08-20', { 'times-tables': '2026-08-13' })))
+      .toBe('mental-math');
+  });
+
+  it('cannot stall on one engine while the other goes untouched', () => {
+    // The bug this fixes: a random pick could serve the same engine for days
+    // while the domain still counted as recently played.
+    let lastPlayed: Partial<Record<ExerciseType, string>> = {};
+    const picks: string[] = [];
+    for (let day = 1; day <= 8; day++) {
+      const date = `2026-08-${String(day).padStart(2, '0')}`;
+      const chosen = speedPick(plan(date, lastPlayed))!;
+      picks.push(chosen);
+      lastPlayed = { ...lastPlayed, [chosen]: date };
+    }
+    // Both engines appear, and neither runs away with it.
+    expect(new Set(picks).size).toBe(2);
+    picks.forEach((_, i) => {
+      if (i > 0) expect(picks[i]).not.toBe(picks[i - 1]);
+    });
+  });
+
+  it('still produces a plan with no history at all', () => {
+    const exercises = plan('2026-08-20', {});
+    expect(exercises).toHaveLength(5);
+    exercises.forEach((e) => expect(e.exerciseType).toBeTruthy());
+  });
+
+  it('is unchanged for domains holding a single engine', () => {
+    const exercises = plan('2026-08-20', {});
+    const byDomain = (d: string) =>
+      exercises.find((e) => getEngine(e.exerciseType).meta.domain === d)?.exerciseType;
+    expect(byDomain('reasoning')).toBe('pattern');
+    expect(byDomain('language')).toBe('analogies');
+  });
+});
