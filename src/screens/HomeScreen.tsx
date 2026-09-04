@@ -218,6 +218,8 @@ export default function HomeScreen() {
                 key={skill.exerciseType}
                 style={styles.rustyChip}
                 onPress={() => handleStartRusty(skill)}
+                accessibilityRole="button"
+                accessibilityLabel={`${skill.title}, last practised ${skill.daysSinceLastPlay} days ago`}
                 activeOpacity={0.85}
               >
                 <Text style={styles.rustyIcon}>{skill.icon}</Text>
@@ -328,7 +330,10 @@ function ExerciseItem({
   const inert = exercise.completed && !exercise.result;
   return (
     <Animated.View style={animStyle}>
-      <TouchableOpacity activeOpacity={inert ? 1 : 0.8} onPress={onPress} disabled={inert}>
+      <TouchableOpacity activeOpacity={inert ? 1 : 0.8} onPress={onPress} disabled={inert}
+      accessibilityRole="button"
+      accessibilityLabel={`${dMeta.label} practice, ${exercise.xpReward} XP`}
+      accessibilityState={{ disabled: inert, checked: exercise.completed }}>
         <Card variant="default" style={styles.exerciseCard} padding="md">
         <View style={styles.exerciseRow}>
           <View style={[styles.exerciseIconWrap, { backgroundColor: `${dMeta.color}18` }]}>
@@ -459,7 +464,9 @@ function MarathonBanner({ navigation }: { navigation: Nav }) {
   }
 
   return (
-    <TouchableOpacity style={styles.workoutBanner} activeOpacity={0.9} onPress={handleStart}>
+    <TouchableOpacity style={styles.workoutBanner} activeOpacity={0.9} onPress={handleStart}
+    accessibilityRole="button"
+    accessibilityLabel={`Start today's training: ${anchors.map((e) => e.meta.title).join(', ')}`}>
       <View style={styles.workoutBannerLeft}>
         <View style={styles.marathonHeaderRow}>
           <Text style={styles.workoutKicker}>🏁 TODAY'S TRAINING</Text>
@@ -492,7 +499,9 @@ function PuzzleCard({ solved, onOpen }: { solved: boolean; onOpen: () => void })
   }
 
   return (
-    <TouchableOpacity style={styles.puzzleCard} onPress={onOpen} activeOpacity={0.85}>
+    <TouchableOpacity style={styles.puzzleCard} onPress={onOpen} activeOpacity={0.85}
+    accessibilityRole="button"
+    accessibilityLabel={`Puzzle of the day: ${today.title}. 3 minutes, 50 XP.`}>
       <Text style={styles.puzzleKicker}>{today.emoji} PUZZLE OF THE DAY</Text>
       <Text style={styles.puzzlePrompt}>{today.title}</Text>
       <Text style={styles.puzzleQuestion}>{today.blurb} 3 minutes, 50 XP.</Text>

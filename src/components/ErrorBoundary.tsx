@@ -43,7 +43,9 @@ export default class ErrorBoundary extends React.Component<Props, State> {
         {__DEV__ && this.state.message ? (
           <Text style={styles.detail}>{this.state.message}</Text>
         ) : null}
-        <TouchableOpacity style={styles.btn} onPress={this.handleReset} activeOpacity={0.85}>
+        <TouchableOpacity style={styles.btn} onPress={this.handleReset}
+        accessibilityRole="button"
+        accessibilityLabel="Try again" activeOpacity={0.85}>
           <Text style={styles.btnText}>Try again</Text>
         </TouchableOpacity>
       </View>

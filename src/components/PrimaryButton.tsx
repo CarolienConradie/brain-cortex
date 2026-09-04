@@ -58,6 +58,10 @@ export default function PrimaryButton({
         onPressOut={handlePressOut}
         disabled={isDisabled}
         activeOpacity={0.75}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        // Announce *why* it can't be pressed, not just that it can't.
+        accessibilityState={{ disabled: isDisabled, busy: loading }}
         style={[
           styles.base,
           styles[`size_${size}`],

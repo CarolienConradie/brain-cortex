@@ -170,6 +170,8 @@ export default function BrainHealthScreen() {
       <TouchableOpacity
         style={styles.sourceBtn}
         onPress={() => Linking.openURL('https://pubmed.ncbi.nlm.nih.gov/27697851/')}
+        accessibilityRole="link"
+        accessibilityLabel="Read the main research review — opens in your browser"
         activeOpacity={0.85}
       >
         <Text style={styles.sourceBtnText}>Read the main review ↗</Text>

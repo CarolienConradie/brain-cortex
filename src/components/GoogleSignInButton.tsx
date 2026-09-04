@@ -53,6 +53,9 @@ export default function GoogleSignInButton({ onError }: Props) {
     <TouchableOpacity
       style={[styles.button, (!request || isLoading) && styles.buttonDisabled]}
       onPress={() => promptAsync()}
+      accessibilityRole="button"
+      accessibilityLabel="Sign in with Google"
+      accessibilityState={{ disabled: !request || isLoading, busy: isLoading }}
       disabled={!request || isLoading}
       activeOpacity={0.75}
     >

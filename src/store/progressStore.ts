@@ -49,6 +49,12 @@ export interface SessionRecord {
   hintsUsed?: number;
   /** True when the session was a boss-round level. */
   isBossRound?: boolean;
+  /**
+   * How long the session actually took, in ms. Absent on records written
+   * before this was carried through — the weekly report falls back to an
+   * assumption for those rather than dropping them.
+   */
+  totalDurationMs?: number;
 }
 
 // ─── Per-exercise-type level state ───────────────────────────────────────────
@@ -409,6 +415,7 @@ export const useProgressStore = create<ProgressState>()(
           level: result.level,
           hintsUsed: result.hintsUsed,
           isBossRound: result.isBossRound,
+          totalDurationMs: result.totalDurationMs,
         };
         const newHistory = [...state.sessionHistory, newRecord].slice(-200);
 

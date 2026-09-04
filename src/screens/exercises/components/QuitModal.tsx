@@ -53,6 +53,8 @@ export default function QuitModal({ visible, onKeepGoing, onQuit }: Props) {
                   style={[styles.btn, styles.btnSecondary]}
                   onPress={onKeepGoing}
                   activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Keep going with this session"
                 >
                   <Text style={[styles.btnText, styles.btnSecondaryText]}>Keep Going</Text>
                 </TouchableOpacity>
@@ -60,6 +62,8 @@ export default function QuitModal({ visible, onKeepGoing, onQuit }: Props) {
                   style={[styles.btn, styles.btnDanger]}
                   onPress={onQuit}
                   activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Quit the session and lose this progress"
                 >
                   <Text style={[styles.btnText, styles.btnDangerText]}>Quit</Text>
                 </TouchableOpacity>

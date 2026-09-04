@@ -179,7 +179,9 @@ export default function TimesTablesScreen() {
         ))}
       </View>
 
-      <TouchableOpacity style={styles.cta} onPress={handlePractice} activeOpacity={0.85}>
+      <TouchableOpacity style={styles.cta} onPress={handlePractice} activeOpacity={0.85}
+      accessibilityRole="button"
+      accessibilityLabel={`Practise your weak facts at level ${currentLevel}`}>
         <Text style={styles.ctaText}>Practise my weak facts</Text>
         <Text style={styles.ctaSub}>Level {currentLevel} · picks what you need most</Text>
       </TouchableOpacity>

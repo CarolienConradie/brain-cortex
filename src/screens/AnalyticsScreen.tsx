@@ -23,6 +23,8 @@ import { useCalibrationStore } from '../store/calibrationStore';
 import { allFacts, masterySummary } from '../utils/factMastery';
 import { calibrationRows, describeBand } from '../utils/calibrationSummary';
 import { useEventLogStore } from '../store/eventLogStore';
+import { buildWeeklySummary } from '../utils/weeklyReport';
+import { todayStr } from '../store/progress/dates';
 import { ufovThresholdSeries } from '../utils/engines/ufov';
 import {
   getLast7DayStats,
@@ -153,6 +155,40 @@ function TrendChart({
   );
 }
 
+/**
+ * One measure, this week against last.
+ *
+ * The delta is the point — a bare "12 sessions" says nothing about whether
+ * that is a good week. With no prior week to compare against it stays silent
+ * rather than inventing a baseline of zero, which would read as a triumph.
+ */
+function WeekCompare({
+  label,
+  now,
+  before,
+  suffix = '',
+}: {
+  label: string;
+  now: number;
+  before: number;
+  suffix?: string;
+}) {
+  const delta = now - before;
+  const hasBaseline = before > 0;
+  const colour = delta > 0 ? Colors.success : delta < 0 ? Colors.textMuted : Colors.textSecondary;
+  return (
+    <View style={styles.weeklyCell}>
+      <Text style={styles.weeklyValue}>{now}{suffix}</Text>
+      <Text style={styles.weeklyLabel}>{label}</Text>
+      <Text style={[styles.weeklyDelta, { color: colour }]}>
+        {hasBaseline
+          ? `${delta > 0 ? '+' : ''}${delta}${suffix} vs last week`
+          : 'first week'}
+      </Text>
+    </View>
+  );
+}
+
 export default function AnalyticsScreen() {
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
@@ -209,6 +245,10 @@ export default function AnalyticsScreen() {
   const scrPoints  = useMemo(() => getScorePoints(sessionHistory),        [sessionHistory]);
   const catStats   = useMemo(() => getCategoryBreakdown(workouts),        [workouts]);
   const weekSum    = useMemo(() => getWeekSummary(sessionHistory),        [sessionHistory]);
+  const weekly     = useMemo(
+    () => buildWeeklySummary({ history: sessionHistory, today: todayStr() }),
+    [sessionHistory],
+  );
   const domainSessionStats = useMemo(() => getDomainSessionStats(sessionHistory), [sessionHistory]);
   const speedTrends = useMemo(() => getDomainSpeedTrends(sessionHistory), [sessionHistory]);
 
@@ -340,6 +380,52 @@ export default function AnalyticsScreen() {
           ))}
         </View>
       </Card>
+
+      {/* ── Week in review ───────────────────────────────────────────────────
+          Distinct from the card above: that one is "what you did", this is
+          "how it compares". The whole report existed already and nothing
+          consumed it. */}
+      {weekly.sessionsThisWeek + weekly.sessionsLastWeek > 0 && (
+        <Card variant="elevated" style={styles.domainCard}>
+          <Text style={styles.sectionTitle}>📅 Week in review</Text>
+          <Text style={styles.weeklyHeadline}>{weekly.headline}</Text>
+
+          <View style={styles.weeklyRow}>
+            <WeekCompare
+              label="Sessions"
+              now={weekly.sessionsThisWeek}
+              before={weekly.sessionsLastWeek}
+            />
+            <WeekCompare
+              label="Minutes"
+              now={weekly.minutesThisWeek}
+              before={weekly.minutesLastWeek}
+            />
+            <WeekCompare
+              label="Accuracy"
+              now={Math.round(weekly.avgAccuracyThisWeek * 100)}
+              before={Math.round(weekly.avgAccuracyLastWeek * 100)}
+              suffix="%"
+            />
+          </View>
+
+          {(weekly.topDomain || weekly.mostImprovedDomain) && (
+            <View style={styles.weeklyTags}>
+              {weekly.topDomain && (
+                <Text style={styles.weeklyTag}>
+                  Most practised: {DOMAIN_META[weekly.topDomain].icon} {DOMAIN_META[weekly.topDomain].label}
+                </Text>
+              )}
+              {weekly.mostImprovedDomain && (
+                <Text style={[styles.weeklyTag, styles.weeklyTagGood]}>
+                  Most improved: {DOMAIN_META[weekly.mostImprovedDomain].label} +
+                  {Math.round(weekly.mostImprovedDelta)} pts
+                </Text>
+              )}
+            </View>
+          )}
+        </Card>
+      )}
 
       {/* ── Times tables mastery ─────────────────────────────────────────────
           Analytics knew nothing about the 12 x 12 grid, which is the one
@@ -828,6 +914,29 @@ function BestStat({ icon, label, value }: { icon: string; label: string; value: 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  weeklyHeadline: {
+    fontSize: FontSize.md,
+    fontWeight: FontWeight.semibold,
+    color: Colors.text,
+    marginTop: Spacing.xs,
+    lineHeight: 21,
+  },
+  weeklyRow: { flexDirection: 'row', marginTop: Spacing.md, gap: Spacing.sm },
+  weeklyCell: { flex: 1, gap: 1 },
+  weeklyValue: { fontSize: FontSize.xxl, fontWeight: FontWeight.bold, color: Colors.text },
+  weeklyLabel: { fontSize: FontSize.sm, color: Colors.textSecondary },
+  weeklyDelta: { fontSize: FontSize.xs },
+  weeklyTags: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginTop: Spacing.md },
+  weeklyTag: {
+    fontSize: FontSize.xs,
+    color: Colors.textSecondary,
+    backgroundColor: Colors.surfaceAlt,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 4,
+    borderRadius: Radius.full,
+  },
+  weeklyTagGood: { backgroundColor: Colors.successLight, color: Colors.success },
+
   factBar: {
     flexDirection: 'row',
     height: 12,

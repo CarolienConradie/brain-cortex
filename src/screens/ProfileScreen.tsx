@@ -16,6 +16,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types';
 import { useAuthStore } from '../store/authStore';
 import { useMistakeStore } from '../store/mistakeStore';
+import { useRestDay } from '../hooks/useRestDay';
 import { useSettingsStore } from '../store/settingsStore';
 import {
   ensureNotificationPermission,
@@ -41,6 +42,7 @@ import {
   Shadow,
 } from '../constants/theme';
 import Card from '../components/Card';
+import ConfirmModal from '../components/ConfirmModal';
 import ProgressBar from '../components/ProgressBar';
 import TrainingCalendar from '../components/TrainingCalendar';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
@@ -69,6 +71,7 @@ export default function ProfileScreen() {
   const logout = useAuthStore((s) => s.logout);
   const cloudSyncError = useAuthStore((s) => s.cloudSyncError);
   const mistakeCount = useMistakeStore((s) => s.mistakes.length);
+
   const sessions = useEventLogStore((s) => s.sessions);
 
   const handleExport = (format: 'csv' | 'json') => {
@@ -96,6 +99,21 @@ export default function ProfileScreen() {
     researchConsent,
     setResearchConsent,
   } = useProgressStore();
+
+  // Rest days. `canRest` is false once you've trained or rested today, so the
+  // button can never quietly spend a shield you didn't need.
+  const { canRest, takeRestDay } = useRestDay();
+  const restDayCta = recoveryShields === 0
+    ? 'Train 7 days in a row to bank one'
+    : canRest
+      ? 'Take a rest day'
+      : "Today is already covered";
+  const restDayLabel = canRest
+    ? 'Take a rest day, spending one streak shield'
+    : restDayCta;
+
+  // Spending a shield is irreversible for the day, so it asks first.
+  const [confirmRest, setConfirmRest] = React.useState(false);
 
   // Aggregate mastery across every registered progression — feeds the
   // "Mastery" section below.
@@ -159,12 +177,10 @@ export default function ProfileScreen() {
     Share.share({ message: lines.join('\n') }).catch(() => {});
   };
 
-  const handleLogout = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign Out', style: 'destructive', onPress: () => logout() },
-    ]);
-  };
+  // Was an Alert, which does nothing at all on the web build — you tapped
+  // Sign Out and the app ignored you.
+  const [confirmLogout, setConfirmLogout] = React.useState(false);
+  const handleLogout = () => setConfirmLogout(true);
 
   const profileAnim = useEntranceAnimation(0);
   const statsAnim = useEntranceAnimation(200);
@@ -417,6 +433,67 @@ export default function ProfileScreen() {
         })}
       </View>
 
+      <ConfirmModal
+        visible={confirmRest}
+        title="Take a rest day?"
+        message={`This spends one shield and keeps your ${streak}-day streak alive. You'll have ${Math.max(0, recoveryShields - 1)} left.`}
+        confirmLabel="Use a shield"
+        cancelLabel="Not yet"
+        onCancel={() => setConfirmRest(false)}
+        onConfirm={() => {
+          setConfirmRest(false);
+          takeRestDay();
+        }}
+      />
+
+      <ConfirmModal
+        visible={confirmLogout}
+        title="Sign out?"
+        message="Your progress is saved to your account and will be here when you sign back in."
+        confirmLabel="Sign out"
+        destructive
+        onCancel={() => setConfirmLogout(false)}
+        onConfirm={() => {
+          setConfirmLogout(false);
+          logout();
+        }}
+      />
+
+      {/* Streak shields — what they are, and how to spend one.
+          Shields were displayed and auto-spent when you missed a day, but the
+          store's proactive `takeRestDay` had no UI at all: you could see them
+          accumulate and never deliberately use one. Kept here rather than on
+          Home, because Home is where you go to train — offering an opt-out
+          before you've started works against the habit the app is for. */}
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>🛡️ Streak Shields</Text>
+      </View>
+      <Card variant="elevated" style={styles.reminderCard}>
+        <Text style={styles.reminderLabel}>
+          {recoveryShields === 0
+            ? 'No shields banked yet'
+            : `${recoveryShields} shield${recoveryShields > 1 ? 's' : ''} banked`}
+        </Text>
+        <Text style={styles.reminderSub}>
+          You bank one every 7 days in a row. A shield covers a day you don&apos;t
+          train, so your streak survives — spent automatically if you miss one,
+          or deliberately here when you know today isn&apos;t happening.
+        </Text>
+        <TouchableOpacity
+          style={[styles.restBtn, !canRest && styles.restBtnDisabled]}
+          onPress={() => setConfirmRest(true)}
+          disabled={!canRest}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={restDayLabel}
+          accessibilityState={{ disabled: !canRest }}
+        >
+          <Text style={[styles.restBtnText, !canRest && styles.restBtnTextDisabled]}>
+            {restDayCta}
+          </Text>
+        </TouchableOpacity>
+      </Card>
+
       {/* Daily reminder */}
       <Animated.View style={[styles.sectionHeader, reminderAnim]}>
         <Text style={styles.sectionTitle}>🔔 Daily Reminder</Text>
@@ -446,6 +523,9 @@ export default function ProfileScreen() {
                   key={p.hour}
                   style={[styles.presetChip, active && styles.presetChipActive]}
                   onPress={() => onPickHour(p.hour)}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`Remind me at ${p.label}`}
+                  accessibilityState={{ selected: active }}
                   activeOpacity={0.8}
                 >
                   <Text style={[styles.presetText, active && styles.presetTextActive]}>{p.label}</Text>
@@ -491,10 +571,14 @@ export default function ProfileScreen() {
       </Animated.View>
       <Text style={styles.dataNote}>{exportSummary(sessions)}</Text>
       <View style={styles.dataRow}>
-        <TouchableOpacity style={styles.dataBtn} onPress={() => handleExport('csv')} activeOpacity={0.85}>
+        <TouchableOpacity style={styles.dataBtn} onPress={() => handleExport('csv')}
+        accessibilityRole="button"
+        accessibilityLabel="Export your training data as CSV" activeOpacity={0.85}>
           <Text style={styles.dataBtnText}>Export CSV</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.dataBtn} onPress={() => handleExport('json')} activeOpacity={0.85}>
+        <TouchableOpacity style={styles.dataBtn} onPress={() => handleExport('json')}
+        accessibilityRole="button"
+        accessibilityLabel="Export your training data as JSON" activeOpacity={0.85}>
           <Text style={styles.dataBtnText}>Export JSON</Text>
         </TouchableOpacity>
       </View>
@@ -521,6 +605,8 @@ export default function ProfileScreen() {
       <TouchableOpacity
         style={styles.mistakesBtn}
         onPress={() => navigation.navigate('Mistakes')}
+        accessibilityRole="button"
+        accessibilityLabel={mistakeCount === 0 ? 'Your mistakes, nothing to review' : `Review ${mistakeCount} missed questions`}
         activeOpacity={0.85}
       >
         <Text style={styles.brainHealthIcon}>🔁</Text>
@@ -539,6 +625,8 @@ export default function ProfileScreen() {
       <TouchableOpacity
         style={styles.brainHealthBtn}
         onPress={() => navigation.navigate('BrainHealth')}
+        accessibilityRole="button"
+        accessibilityLabel="What helps your brain — the evidence"
         activeOpacity={0.85}
       >
         <Text style={styles.brainHealthIcon}>🧠</Text>
@@ -552,13 +640,17 @@ export default function ProfileScreen() {
       </TouchableOpacity>
 
       {/* Share */}
-      <TouchableOpacity style={styles.shareBtn} onPress={handleShare} activeOpacity={0.85}>
+      <TouchableOpacity style={styles.shareBtn} onPress={handleShare}
+      accessibilityRole="button"
+      accessibilityLabel="Share your progress" activeOpacity={0.85}>
         <Text style={styles.shareText}>📤 Share my progress</Text>
       </TouchableOpacity>
 
       {/* Dev-only: component gallery + sync status */}
       {__DEV__ && (
-        <TouchableOpacity style={styles.devBtn} onPress={() => navigation.navigate('Gallery')} activeOpacity={0.85}>
+        <TouchableOpacity style={styles.devBtn} onPress={() => navigation.navigate('Gallery')}
+        accessibilityRole="button"
+        accessibilityLabel="Open the component gallery" activeOpacity={0.85}>
           <Text style={styles.devBtnText}>🎨 Component Gallery (dev)</Text>
         </TouchableOpacity>
       )}
@@ -569,7 +661,9 @@ export default function ProfileScreen() {
       )}
 
       {/* Sign out */}
-      <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.8}>
+      <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}
+      accessibilityRole="button"
+      accessibilityLabel="Sign out of your account" activeOpacity={0.8}>
         <Text style={styles.logoutText}>Sign Out</Text>
       </TouchableOpacity>
     </ScrollView>
@@ -682,6 +776,17 @@ const masteryStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  restBtn: {
+    marginTop: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.full,
+    alignItems: 'center',
+    backgroundColor: Colors.primaryLight,
+  },
+  restBtnDisabled: { backgroundColor: Colors.surfaceAlt },
+  restBtnText: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: Colors.primaryDark },
+  restBtnTextDisabled: { color: Colors.textMuted },
+
   mistakesBtn: {
     flexDirection: 'row',
     alignItems: 'center',

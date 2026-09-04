@@ -36,6 +36,9 @@ export default function ChoiceAnswer({
           ]}
           onPress={() => onPick(c)}
           disabled={disabled}
+          accessibilityRole="button"
+          accessibilityLabel={`Answer ${i + 1} of ${choices.length}: ${c}`}
+          accessibilityState={{ disabled: Boolean(disabled) }}
           activeOpacity={0.8}
         >
           <Text

@@ -83,6 +83,8 @@ export default function MistakesScreen() {
           <TouchableOpacity
             style={styles.reviewBtn}
             onPress={() => setReviewing(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Review ${ordered.length} missed questions`}
             activeOpacity={0.85}
           >
             <Text style={styles.reviewBtnText}>Review them</Text>
@@ -196,6 +198,8 @@ function ReviewRun({ queue, onDone }: { queue: MistakeEntry[]; onDone: () => voi
           <TouchableOpacity
             style={[styles.gradeBtn, styles.gradeMissed]}
             onPress={() => advance(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Still learning this one — show it again sooner"
             activeOpacity={0.85}
           >
             <Text style={styles.gradeMissedText}>Still learning</Text>
@@ -203,6 +207,8 @@ function ReviewRun({ queue, onDone }: { queue: MistakeEntry[]; onDone: () => voi
           <TouchableOpacity
             style={[styles.gradeBtn, styles.gradeKnew]}
             onPress={() => advance(true)}
+            accessibilityRole="button"
+            accessibilityLabel="I knew it — space this one out"
             activeOpacity={0.85}
           >
             <Text style={styles.gradeKnewText}>I knew it</Text>
@@ -212,6 +218,8 @@ function ReviewRun({ queue, onDone }: { queue: MistakeEntry[]; onDone: () => voi
         <TouchableOpacity
           style={styles.revealBtn}
           onPress={() => setRevealed(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Show the answer"
           activeOpacity={0.85}
         >
           <Text style={styles.revealBtnText}>Show the answer</Text>

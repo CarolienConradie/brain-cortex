@@ -272,6 +272,9 @@ function LevelLadder({
             ]}
             disabled={!isUnlocked}
             onPress={() => onStartLevel(progression.exerciseType, spec.level, progression)}
+            accessibilityRole="button"
+            accessibilityLabel={`Level ${spec.level}, ${spec.label}${isUnlocked ? '' : ' — locked'}`}
+            accessibilityState={{ disabled: !isUnlocked, selected: isCurrent }}
             activeOpacity={0.75}
           >
             <View style={[styles.levelNumberBadge, isRare && styles.levelNumberBadgeRare]}>

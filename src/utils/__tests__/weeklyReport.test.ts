@@ -110,3 +110,53 @@ describe('buildWeeklySummary', () => {
     expect(s.minutesThisWeek).toBe(2);
   });
 });
+
+describe('weekly minutes — real duration, not a guess', () => {
+  const day = (offset: number) => {
+    const d = new Date('2026-08-28T12:00:00Z');
+    d.setDate(d.getDate() - offset);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  const rec = (daysAgo: number, over: Partial<SessionRecord> = {}): SessionRecord => ({
+    date: day(daysAgo),
+    exerciseType: 'mental-math',
+    domain: 'speed',
+    accuracy: 0.9,
+    avgResponseTimeMs: 1_200,
+    totalScore: 500,
+    xpEarned: 40,
+    difficulty: 'medium',
+    completedAt: `${day(daysAgo)}T12:00:00.000Z`,
+    ...over,
+  });
+
+  it('uses the session\'s own duration when it has one', () => {
+    // Two five-minute sessions is ten minutes, not the assumed three.
+    const summary = buildWeeklySummary({
+      history: [rec(1, { totalDurationMs: 300_000 }), rec(2, { totalDurationMs: 300_000 })],
+      today: day(0),
+    });
+    expect(summary.minutesThisWeek).toBe(10);
+  });
+
+  it('falls back to an assumption only for records that predate it', () => {
+    // Better than dropping old sessions from the total, but new ones must
+    // report what actually happened.
+    const summary = buildWeeklySummary({
+      history: [rec(1)],
+      today: day(0),
+      assumedSessionMs: 120_000,
+    });
+    expect(summary.minutesThisWeek).toBe(2);
+  });
+
+  it('mixes real and assumed durations without losing either', () => {
+    const summary = buildWeeklySummary({
+      history: [rec(1, { totalDurationMs: 240_000 }), rec(2)],
+      today: day(0),
+      assumedSessionMs: 60_000,
+    });
+    expect(summary.minutesThisWeek).toBe(5);
+  });
+});

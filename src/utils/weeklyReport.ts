@@ -61,8 +61,12 @@ export function buildWeeklySummary(input: {
   const avgAccuracy = (rs: readonly SessionRecord[]) =>
     rs.length === 0 ? 0 : rs.reduce((s, r) => s + r.accuracy, 0) / rs.length;
 
+  // Prefer the real duration. Records written before it was stored fall back
+  // to the assumption — better than dropping them from the total, but the
+  // whole point is that new sessions report what actually happened rather
+  // than a plausible-looking guess.
   const minutesOf = (rs: readonly SessionRecord[]) => {
-    const totalMs = rs.reduce((s, _r) => s + assumed, 0);
+    const totalMs = rs.reduce((sum, r) => sum + (r.totalDurationMs ?? assumed), 0);
     return Math.round(totalMs / 60_000);
   };
 

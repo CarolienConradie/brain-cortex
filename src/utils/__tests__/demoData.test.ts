@@ -9,6 +9,7 @@ import { getAvailableEngines, isExerciseAvailable } from '../engines';
 import { getProgression } from '../engines/progressions';
 import { getLevel } from '../engines/levelSpec';
 import { calibrationRows } from '../calibrationSummary';
+import { buildWeeklySummary } from '../weeklyReport';
 
 describe('demo snapshot', () => {
   const snapshot = buildDemoSnapshot();
@@ -90,6 +91,46 @@ describe('demo calibration', () => {
     });
     expect(rows.some((r) => r.provisional)).toBe(true);
     expect(rows.some((r) => !r.provisional)).toBe(true);
+  });
+});
+
+describe('demo weekly comparison', () => {
+  it('has a previous week to compare against', () => {
+    // Without one, "Week in review" falls back to "first week" everywhere and
+    // the comparison — the whole point of the card — never shows.
+    const summary = buildWeeklySummary({
+      history: buildDemoSnapshot().sessionHistory,
+      today: new Date().toISOString().slice(0, 10),
+    });
+    expect(summary.sessionsThisWeek).toBeGreaterThan(0);
+    expect(summary.sessionsLastWeek).toBeGreaterThan(0);
+  });
+
+  it('shows a domain that actually improved', () => {
+    const summary = buildWeeklySummary({
+      history: buildDemoSnapshot().sessionHistory,
+      today: new Date().toISOString().slice(0, 10),
+    });
+    expect(summary.mostImprovedDomain).not.toBeNull();
+    expect(summary.mostImprovedDelta).toBeGreaterThan(0);
+  });
+
+  it('reports minutes from real durations, not the fallback', () => {
+    // Every seeded session carries a duration, so nothing here should be
+    // relying on the 90-second assumption.
+    expect(buildDemoSnapshot().sessionHistory.every((r) => r.totalDurationMs != null)).toBe(true);
+  });
+});
+
+describe('demo streak shields', () => {
+  it('lands on the state where a rest day is available', () => {
+    // A feature demoed only in its disabled state is a feature nobody finds.
+    const snapshot = buildDemoSnapshot();
+    expect(snapshot.recoveryShields).toBeGreaterThan(0);
+    // lastActiveDate must be before today, or the button is correctly inert.
+    const today = new Date();
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    expect(snapshot.lastActiveDate).not.toBe(todayStr);
   });
 });
 
