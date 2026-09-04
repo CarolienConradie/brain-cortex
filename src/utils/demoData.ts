@@ -52,6 +52,7 @@ interface DemoSessionInput {
   xpEarned: number;
   isBossRound?: boolean;
   hintsUsed?: number;
+  totalDurationMs?: number;
 }
 
 function session(input: DemoSessionInput) {
@@ -65,6 +66,9 @@ function session(input: DemoSessionInput) {
     xpEarned: input.xpEarned,
     difficulty: input.difficulty,
     completedAt: isoMinusDays(input.daysAgo),
+    // A real duration, so the weekly minutes come from data rather than the
+    // 90-second fallback meant for records written before it was stored.
+    totalDurationMs: input.totalDurationMs ?? 165_000,
     level: input.level,
     hintsUsed: input.hintsUsed ?? 0,
     isBossRound: input.isBossRound ?? false,
@@ -77,6 +81,31 @@ function session(input: DemoSessionInput) {
  */
 export function buildDemoSnapshot(): ProgressSnapshot {
   const sessionHistory = [
+    // ── Last week ──────────────────────────────────────────────────────────
+    // A quieter, less accurate week, so "Week in review" has a real baseline
+    // to compare against rather than falling back to "first week". The step up
+    // in Speed accuracy is what makes "most improved" show something.
+    session({
+      daysAgo: 12, exerciseType: 'times-tables', domain: 'speed',
+      level: 1, difficulty: 'beginner', accuracy: 0.7, avgResponseTimeMs: 4600,
+      totalScore: 760, xpEarned: 92,
+    }),
+    session({
+      daysAgo: 10, exerciseType: 'times-tables', domain: 'speed',
+      level: 1, difficulty: 'beginner', accuracy: 0.75, avgResponseTimeMs: 4400,
+      totalScore: 820, xpEarned: 104,
+    }),
+    session({
+      daysAgo: 9, exerciseType: 'memory-sequence', domain: 'memory',
+      level: 1, difficulty: 'beginner', accuracy: 0.8, avgResponseTimeMs: 9800,
+      totalScore: 890, xpEarned: 118,
+    }),
+    session({
+      daysAgo: 8, exerciseType: 'pattern', domain: 'reasoning',
+      level: 1, difficulty: 'beginner', accuracy: 0.65, avgResponseTimeMs: 7200,
+      totalScore: 640, xpEarned: 86,
+    }),
+
     // ── Multiplication: through L3, grinding L4 ────────────────────────────
     session({
       daysAgo: 6, exerciseType: 'times-tables', domain: 'speed',
@@ -166,7 +195,10 @@ export function buildDemoSnapshot(): ProgressSnapshot {
     level: 3,
     brainScore: 68,
     streak: 6,
-    recoveryShields: 0,
+    // One banked shield, and yesterday as the last active day — so the demo
+    // lands on the state where a rest day is actually available, rather than
+    // showing the feature greyed out.
+    recoveryShields: 1,
     lastActiveDate: todayMinusDays(1),
     totalExercisesCompleted: sessionHistory.length,
     bestAccuracy: 0.95,

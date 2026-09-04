@@ -75,7 +75,9 @@ export default function SignupScreen({ navigation }: Props) {
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}
+        accessibilityRole="button"
+        accessibilityLabel="Go back">
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
 
@@ -132,7 +134,9 @@ export default function SignupScreen({ navigation }: Props) {
                 value={password}
                 onChangeText={(v) => { setPassword(v); setFieldErrors((e) => ({ ...e, password: undefined })); }}
               />
-              <TouchableOpacity onPress={() => setShowPassword((s) => !s)} style={styles.eyeBtn}>
+              <TouchableOpacity onPress={() => setShowPassword((s) => !s)} style={styles.eyeBtn}
+              accessibilityRole="button"
+              accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
                 <Text style={styles.eyeIcon}>{showPassword ? '🙈' : '👁️'}</Text>
               </TouchableOpacity>
             </View>
@@ -164,7 +168,9 @@ export default function SignupScreen({ navigation }: Props) {
 
           <View style={styles.loginRow}>
             <Text style={styles.loginPrompt}>Already have an account? </Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Login')}>
+            <TouchableOpacity onPress={() => navigation.navigate('Login')}
+            accessibilityRole="link"
+            accessibilityLabel="Sign in to an existing account">
               <Text style={styles.loginLink}>Sign in</Text>
             </TouchableOpacity>
           </View>

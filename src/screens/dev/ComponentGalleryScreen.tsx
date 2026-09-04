@@ -156,7 +156,9 @@ export default function ComponentGalleryScreen() {
     <View style={styles.flex}>
       <View style={[styles.topBar, { paddingTop: insets.top + Spacing.sm }]}>
         <Text style={styles.topTitle}>🎨 Component Gallery</Text>
-        <TouchableOpacity style={styles.closeBtn} onPress={() => navigation.goBack()}>
+        <TouchableOpacity style={styles.closeBtn} onPress={() => navigation.goBack()}
+        accessibilityRole="button"
+        accessibilityLabel="Close the gallery">
           <Text style={styles.closeText}>✕</Text>
         </TouchableOpacity>
       </View>

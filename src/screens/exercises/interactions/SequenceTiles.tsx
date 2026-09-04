@@ -31,6 +31,9 @@ export default function SequenceTiles({
               onPress={() => onTap(i)}
               disabled={disabled || isUsed}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={`Symbol ${i + 1} of ${tiles.length}`}
+              accessibilityState={{ disabled: Boolean(disabled) || isUsed, selected: isUsed }}
             >
               <Text
                 style={[
@@ -47,6 +50,9 @@ export default function SequenceTiles({
       </View>
       <TouchableOpacity
         style={[styles.undo, (disabled || usedIndices.length === 0) && styles.undoDisabled]}
+        accessibilityRole="button"
+        accessibilityLabel="Undo last symbol"
+        accessibilityState={{ disabled: Boolean(disabled) || usedIndices.length === 0 }}
         onPress={onUndo}
         disabled={disabled || usedIndices.length === 0}
         activeOpacity={0.8}

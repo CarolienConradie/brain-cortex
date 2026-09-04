@@ -120,7 +120,9 @@ export default function PuzzleScreen({ navigation }: Props) {
   if (phase === 'intro') {
     return (
       <View style={[styles.flex, styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <TouchableOpacity style={[styles.closeBtn, { top: insets.top + 12 }]} onPress={close}>
+        <TouchableOpacity style={[styles.closeBtn, { top: insets.top + 12 }]} onPress={close}
+        accessibilityRole="button"
+        accessibilityLabel="Close the puzzle">
           <Text style={styles.closeBtnText}>✕</Text>
         </TouchableOpacity>
         <Text style={styles.bigEmoji}>{meta.emoji}</Text>
@@ -156,7 +158,9 @@ export default function PuzzleScreen({ navigation }: Props) {
   return (
     <View style={[styles.flex, { paddingTop: insets.top + Spacing.sm, paddingBottom: insets.bottom + Spacing.lg }]}>
       <View style={styles.topBar}>
-        <TouchableOpacity style={styles.topClose} onPress={close}>
+        <TouchableOpacity style={styles.topClose} onPress={close}
+        accessibilityRole="button"
+        accessibilityLabel="Close the puzzle">
           <Text style={styles.closeBtnText}>✕</Text>
         </TouchableOpacity>
         <Text style={styles.topTitle}>{meta.name}</Text>
@@ -384,6 +388,9 @@ function LogicUI({ puzzle, onSolved }: { puzzle: LogicPuzzle; onSolved: () => vo
               ]}
               onPress={() => handlePick(c)}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={`Answer: ${c}`}
+              accessibilityState={{ selected: isSelected }}
             >
               <Text style={[
                 logicStyles.choiceText,

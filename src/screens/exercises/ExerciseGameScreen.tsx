@@ -566,7 +566,9 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
             : `${engine.meta.title} · adapts as you play`;
     return (
       <View style={[styles.fullScreen, { backgroundColor: screenBg }]}>
-        <TouchableOpacity style={[styles.quitBtn, { top: insets.top + 16 }]} onPress={() => setShowQuitModal(true)}>
+        <TouchableOpacity style={[styles.quitBtn, { top: insets.top + 16 }]} onPress={() => setShowQuitModal(true)}
+        accessibilityRole="button"
+        accessibilityLabel="Quit this session">
           <Text style={styles.quitBtnText}>✕</Text>
         </TouchableOpacity>
         {isBossRound && (
@@ -609,7 +611,9 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       <View style={[styles.flex, { backgroundColor: Colors.background }]}>
         {/* Top bar */}
         <View style={[styles.topBar, { paddingTop: insets.top + Spacing.sm }]}>
-          <TouchableOpacity style={styles.quitBtnDark} onPress={() => setShowQuitModal(true)}>
+          <TouchableOpacity style={styles.quitBtnDark} onPress={() => setShowQuitModal(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Quit this session">
             <Text style={styles.quitBtnDarkText}>✕</Text>
           </TouchableOpacity>
 
@@ -760,6 +764,9 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
                   <TouchableOpacity
                     style={styles.hintButton}
                     onPress={handleRevealHint}
+                    accessibilityRole="button"
+                    accessibilityLabel="Show a hint for this question"
+                    accessibilityState={{ disabled: phase !== 'question' }}
                     activeOpacity={0.75}
                     disabled={phase !== 'question'}
                   >
@@ -795,6 +802,9 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
                     ]}
                     onPress={handleSubmit}
                     disabled={!userInput.trim() || phase !== 'question'}
+                    accessibilityRole="button"
+                    accessibilityLabel="Submit your answer"
+                    accessibilityState={{ disabled: !userInput.trim() || phase !== 'question' }}
                     activeOpacity={0.8}
                   >
                     <Text style={styles.submitBtnText}>Submit →</Text>

@@ -240,3 +240,58 @@ describe('recordExercise — achievements', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 });
+
+describe('takeRestDay — spending a shield deliberately', () => {
+  beforeEach(() => useProgressStore.getState().reset());
+
+  const yesterday = () => {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  it('refuses when there is no shield to spend', () => {
+    useProgressStore.setState({ recoveryShields: 0, lastActiveDate: yesterday(), streak: 3 });
+    expect(useProgressStore.getState().takeRestDay()).toBe(false);
+    expect(state().streak).toBe(3);
+  });
+
+  it('refuses when today is already covered', () => {
+    // Trained today, so there is nothing to protect and a shield would be
+    // silently thrown away.
+    useProgressStore.setState({ recoveryShields: 2, lastActiveDate: todayStr(), streak: 5 });
+    expect(useProgressStore.getState().takeRestDay()).toBe(false);
+    expect(state().recoveryShields).toBe(2);
+  });
+
+  it('spends one shield and carries the streak forward', () => {
+    useProgressStore.setState({ recoveryShields: 2, lastActiveDate: yesterday(), streak: 6 });
+    expect(useProgressStore.getState().takeRestDay()).toBe(true);
+    expect(state().recoveryShields).toBe(1);
+    expect(state().streak).toBe(7);
+    expect(state().lastActiveDate).toBe(todayStr());
+  });
+
+  it('cannot be spent twice in one day', () => {
+    useProgressStore.setState({ recoveryShields: 2, lastActiveDate: yesterday(), streak: 6 });
+    useProgressStore.getState().takeRestDay();
+    expect(useProgressStore.getState().takeRestDay()).toBe(false);
+    expect(state().recoveryShields).toBe(1);
+  });
+
+  it('starts a fresh streak when the gap was longer than a day', () => {
+    // A rest day cannot resurrect a streak that had already lapsed — it
+    // follows the same rule a real training day would.
+    useProgressStore.setState({ recoveryShields: 1, lastActiveDate: '2020-01-01', streak: 40 });
+    expect(useProgressStore.getState().takeRestDay()).toBe(true);
+    expect(state().streak).toBe(1);
+  });
+
+  it('a rest day then blocks training from double-counting the streak', () => {
+    useProgressStore.setState({ recoveryShields: 1, lastActiveDate: yesterday(), streak: 6 });
+    useProgressStore.getState().takeRestDay();
+    const afterRest = state().streak;
+    record();
+    expect(state().streak).toBe(afterRest);
+  });
+});

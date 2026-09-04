@@ -74,7 +74,9 @@ export default function LoginScreen({ navigation }: Props) {
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}
+        accessibilityRole="button"
+        accessibilityLabel="Go back">
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
 
@@ -119,14 +121,18 @@ export default function LoginScreen({ navigation }: Props) {
                 value={password}
                 onChangeText={(v) => { setPassword(v); setFieldErrors((e) => ({ ...e, password: undefined })); }}
               />
-              <TouchableOpacity onPress={() => setShowPassword((s) => !s)} style={styles.eyeBtn}>
+              <TouchableOpacity onPress={() => setShowPassword((s) => !s)} style={styles.eyeBtn}
+              accessibilityRole="button"
+              accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
                 <Text style={styles.eyeIcon}>{showPassword ? '🙈' : '👁️'}</Text>
               </TouchableOpacity>
             </View>
             {fieldErrors.password && <Text style={styles.fieldError}>{fieldErrors.password}</Text>}
           </View>
 
-          <TouchableOpacity style={styles.forgotRow}>
+          <TouchableOpacity style={styles.forgotRow}
+          accessibilityRole="button"
+          accessibilityLabel="Reset your password">
             <Text style={styles.forgotText}>Forgot password?</Text>
           </TouchableOpacity>
 
@@ -149,7 +155,9 @@ export default function LoginScreen({ navigation }: Props) {
 
           <View style={styles.signupRow}>
             <Text style={styles.signupPrompt}>Don't have an account? </Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Signup')}>
+            <TouchableOpacity onPress={() => navigation.navigate('Signup')}
+            accessibilityRole="link"
+            accessibilityLabel="Create a new account">
               <Text style={styles.signupLink}>Sign up</Text>
             </TouchableOpacity>
           </View>

@@ -304,6 +304,8 @@ export default function ResultsScreen({ navigation, route }: Props) {
       <TouchableOpacity
         style={[styles.topBack, { top: insets.top + Spacing.sm }]}
         onPress={handleBack}
+        accessibilityRole="button"
+        accessibilityLabel="Back"
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       >
         <Text style={styles.topBackText}>‹ Back</Text>
