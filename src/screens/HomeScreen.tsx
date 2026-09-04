@@ -63,7 +63,25 @@ export default function HomeScreen() {
     new Set(sessionHistory.filter((r) => r.date === yesterdayStr).map((r) => r.domain))
   );
 
-  const workout = getTodaysWorkout({ count: DAILY_WORKOUT_COUNT, domains, baselineScores, recentDomains, exerciseLevels });
+  // Last time each exercise was played, so a domain holding two engines
+  // alternates between them instead of picking at random.
+  const lastPlayedByType = useMemo(() => {
+    const out: Partial<Record<ExerciseType, string>> = {};
+    for (const s of sessionHistory) {
+      const prev = out[s.exerciseType];
+      if (!prev || s.date > prev) out[s.exerciseType] = s.date;
+    }
+    return out;
+  }, [sessionHistory]);
+
+  const workout = getTodaysWorkout({
+    count: DAILY_WORKOUT_COUNT,
+    domains,
+    baselineScores,
+    recentDomains,
+    exerciseLevels,
+    lastPlayedByType,
+  });
   const playedDomains = DOMAIN_ORDER.filter((d) => domains[d].sessions > 0 || baselineScores[d] != null);
 
   const completedCount = workout.exercises.filter((e) => e.completed).length;

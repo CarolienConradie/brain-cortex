@@ -33,6 +33,34 @@ function stepDown(d: Difficulty): Difficulty {
   return DIFF_ORDER[Math.max(0, DIFF_ORDER.indexOf(d) - 1)];
 }
 
+/**
+ * The engine in this domain that has gone longest without being played.
+ *
+ * Never-played engines sort first: meeting an exercise for the first time is
+ * more valuable than returning to one you did last week.
+ */
+function pickStalest(
+  candidates: ExerciseEngine[],
+  lastPlayedByType: Partial<Record<ExerciseType, string>>,
+  rng: () => number,
+): ExerciseEngine {
+  if (candidates.length === 1) return candidates[0];
+
+  let stalest = '';
+  let pool: ExerciseEngine[] = [];
+  for (const engine of candidates) {
+    // '' sorts before any real date, so never-played wins outright.
+    const last = lastPlayedByType[engine.meta.type] ?? '';
+    if (pool.length === 0 || last < stalest) {
+      stalest = last;
+      pool = [engine];
+    } else if (last === stalest) {
+      pool.push(engine);
+    }
+  }
+  return pool.length === 1 ? pool[0] : pick(pool, rng);
+}
+
 // ─── Planner ──────────────────────────────────────────────────────────────────
 
 export interface PlanParams {
@@ -41,6 +69,14 @@ export interface PlanParams {
   domains: Record<CognitiveDomain, DomainStat>;
   baselineScores: Partial<Record<CognitiveDomain, number>>;
   recentDomains: CognitiveDomain[];   // played recently (e.g. yesterday) → deprioritised
+  /**
+   * Last date each exercise was played, YYYY-MM-DD. Used to rotate *within* a
+   * domain: a domain with two engines was picking between them at random, so
+   * you could draw Times Tables five days running and never see Mental Math
+   * while Speed still read as "recently played". Optional — without it the
+   * pick falls back to the seeded random it always used.
+   */
+  lastPlayedByType?: Partial<Record<ExerciseType, string>>;
   /**
    * Per-exercise-type level state. When an exercise has a registered
    * progression, the planner picks the player's current level for that
@@ -55,12 +91,14 @@ export interface PlanParams {
  * Build a personalised daily workout:
  *  - weaker domains (lower score) are weighted more heavily
  *  - domains trained recently are deprioritised (rotation)
+ *  - within a domain, the exercise you have not touched for longest wins
  *  - each exercise uses that domain's own adaptive difficulty
  *  - a gentle warm-up: the first exercise is one notch easier
  * Deterministic per day (seeded), so it's stable until regenerated.
  */
 export function planWorkout(params: PlanParams): AssignedExercise[] {
   const { dateStr, count, domains, baselineScores, recentDomains } = params;
+  const lastPlayedByType = params.lastPlayedByType ?? {};
   const exerciseLevels = params.exerciseLevels ?? {};
   const rng = seededRng(dateToSeed(dateStr));
 
@@ -124,8 +162,10 @@ export function planWorkout(params: PlanParams): AssignedExercise[] {
   }
 
   return ordered.map((domain, i) => {
-    // Pick one of the domain's games (seeded → varied but stable for the day).
-    const engine = pick(enginesByDomain.get(domain)!, rng);
+    // Pick the domain's stalest game — the one gone longest without practice.
+    // Ties (including a first run, where nothing has been played) fall back to
+    // the seeded random, so the choice stays varied and stable for the day.
+    const engine = pickStalest(enginesByDomain.get(domain)!, lastPlayedByType, rng);
     const meta = engine.meta;
     const progression = getProgression(meta.type);
 
