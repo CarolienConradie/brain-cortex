@@ -48,6 +48,10 @@ yarn-error.*
 !.env.example
 !.env.example
 
+# Firebase deploy cache — a local record of which files were last uploaded,
+# rewritten on every deploy and meaningless to anyone else.
+.firebase/
+
 # Firebase native config (contains API keys — add your own)
 google-services.json
 GoogleService-Info.plist
