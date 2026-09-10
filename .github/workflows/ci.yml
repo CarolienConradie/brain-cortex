@@ -32,6 +32,17 @@ jobs:
       - name: Jest
         run: npm test -- --ci --coverage --maxWorkers=2
 
+      # Hand the exact bundle these checks passed against to the deploy job,
+      # so what reaches the phone is the artifact that was tested rather than
+      # a second build of the same commit.
+      - name: Upload web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-build
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Upload coverage
         if: always()
         uses: actions/upload-artifact@v4
@@ -39,3 +50,48 @@ jobs:
           name: coverage
           path: coverage/
           if-no-files-found: ignore
+
+  # Brain Cortex is used as a home-screen PWA off Firebase hosting, so a commit
+  # that is not deployed is a commit nobody can see. This used to be a manual
+  # step and main drifted 14 commits behind what was actually installed.
+  deploy:
+    name: deploy to firebase hosting
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      # Fail loudly rather than skipping. A deploy that quietly does nothing is
+      # the exact problem this job exists to fix.
+      - name: Check hosting credentials are configured
+        env:
+          KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::Secret FIREBASE_SERVICE_ACCOUNT is not set, so this commit is NOT live."
+            echo "Add it under Settings -> Secrets and variables -> Actions." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Download the tested web build
+        uses: actions/download-artifact@v4
+        with:
+          name: web-build
+          path: dist/
+
+      - name: Deploy
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: brain-cortex
+          channelId: live
+
+      - name: Say where it went
+        run: |
+          {
+            echo "### Deployed"
+            echo ""
+            echo "<https://brain-cortex.web.app> now serves \`${GITHUB_SHA:0:7}\`."
+          } >> "$GITHUB_STEP_SUMMARY"
