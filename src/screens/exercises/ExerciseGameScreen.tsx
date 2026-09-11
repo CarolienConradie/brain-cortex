@@ -30,6 +30,7 @@ import { ExerciseEngine } from '../../utils/engines';
 
 import {
   getEngine,
+  getMarathonQuestionCount,
   getQuestionCount,
   resolveEnginePool,
   resolveLevelSpec,
@@ -117,11 +118,12 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   );
 
   // Question count scales with the player's level. Level 1 is short and gentle;
-  // higher levels and boss rounds are longer. Memoised so it never changes
+  // higher levels and boss rounds are longer. The Marathon instead makes a fixed
+  // number of passes through its anchors. Memoised so it never changes
   // mid-session.
   const totalQuestions = useMemo(
-    () => getQuestionCount(level, isBossRound),
-    [level, isBossRound]
+    () => (marathon ? getMarathonQuestionCount(enginePool.length) : getQuestionCount(level, isBossRound)),
+    [marathon, enginePool, level, isBossRound]
   );
 
   // ─── Game state ─────────────────────────────────────────────────────────────
@@ -913,10 +915,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   quitBtnDarkText: { fontSize: 14, color: Colors.textSecondary, fontWeight: FontWeight.semibold },
-  progressDots: { flexDirection: 'row', gap: 5, alignItems: 'center' },
-  dot: { width: 20, height: 6, borderRadius: 3 },
+  // Dots share whatever width the bar has left, capped at their natural size,
+  // so a 20-question Marathon or a 15-question boss round still fits a phone.
+  progressDots: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 5,
+    marginHorizontal: Spacing.sm,
+  },
+  dot: { flex: 1, maxWidth: 20, height: 6, borderRadius: 3 },
   dotPending: { backgroundColor: Colors.border },
-  dotActive: { backgroundColor: Colors.primary, width: 24 },
+  dotActive: { backgroundColor: Colors.primary, maxWidth: 24 },
   dotCorrect: { backgroundColor: Colors.success },
   dotWrong: { backgroundColor: Colors.error },
   scoreChip: { backgroundColor: Colors.primaryLight, paddingHorizontal: 10, paddingVertical: 5, borderRadius: Radius.full },
