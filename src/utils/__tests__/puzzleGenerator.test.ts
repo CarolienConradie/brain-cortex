@@ -6,7 +6,6 @@ import {
   NumberCrossPuzzle,
   AnagramPuzzle,
   LogicPuzzle,
-  PUZZLE_TIME_MS,
   PUZZLE_XP_REWARD,
 } from '../puzzleGenerator';
 
@@ -167,10 +166,6 @@ describe('puzzle variety', () => {
 });
 
 describe('constants', () => {
-  it('has correct puzzle time', () => {
-    expect(PUZZLE_TIME_MS).toBe(180_000);
-  });
-
   it('has correct XP reward', () => {
     expect(PUZZLE_XP_REWARD).toBe(50);
   });

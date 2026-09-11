@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState, useEffect, useCallback } from 'react';
+import React, { useMemo, useRef, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -13,13 +13,19 @@ import {
   NumberCrossPuzzle,
   AnagramPuzzle,
   LogicPuzzle,
-  PUZZLE_TIME_MS,
   PUZZLE_XP_REWARD,
 } from '../utils/puzzleGenerator';
 import PrimaryButton from '../components/PrimaryButton';
+import { Stopwatch } from './exercises/components/Stopwatch';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Puzzle'>;
 type Phase = 'intro' | 'playing' | 'done';
+
+/** 83_000 → "1:23". */
+function formatClock(ms: number): string {
+  const totalSeconds = Math.floor(ms / 1000);
+  return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, '0')}`;
+}
 
 /* Each generated puzzle carries its own name, icon and one-liner. Six of the
    eight kinds render through the same logic UI but are entirely different
@@ -35,48 +41,28 @@ export default function PuzzleScreen({ navigation }: Props) {
   const puzzle = useMemo(() => generateDailyPuzzle(), []);
   const alreadySolved = puzzleSolvedDate === getTodayDateStr();
 
+  // A stopwatch, not a countdown: no time limit and no way to fail — the
+  // clock just records how long the solve took.
   const [phase, setPhase] = useState<Phase>('intro');
-  const [remainingMs, setRemainingMs] = useState(PUZZLE_TIME_MS);
-  const [solved, setSolved] = useState(false);
+  const [solveMs, setSolveMs] = useState(0);
 
   const startedAtRef = useRef(0);
-  const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const deadlineRef = useRef(0);
-
-  useEffect(() => () => { if (tickRef.current) clearInterval(tickRef.current); }, []);
-
-  const stopTick = () => { if (tickRef.current) clearInterval(tickRef.current); tickRef.current = null; };
+  const getElapsed = useCallback(() => Date.now() - startedAtRef.current, []);
 
   const start = () => {
-    const now = Date.now();
-    startedAtRef.current = now;
-    deadlineRef.current = now + PUZZLE_TIME_MS;
-    setRemainingMs(PUZZLE_TIME_MS);
-    setSolved(false);
+    startedAtRef.current = Date.now();
     setPhase('playing');
-    stopTick();
-    tickRef.current = setInterval(() => {
-      const left = deadlineRef.current - Date.now();
-      setRemainingMs(Math.max(0, left));
-      if (left <= 0) handleTimedOut();
-    }, 100);
   };
 
-  const handleTimedOut = useCallback(() => {
-    stopTick();
-    logPuzzle(false);
-    setPhase('done');
-  }, []);
-
   const handleSolved = useCallback(() => {
-    stopTick();
-    setSolved(true);
-    logPuzzle(true);
+    const elapsed = getElapsed();
+    setSolveMs(elapsed);
+    logPuzzle(elapsed);
     if (!alreadySolved) solveDailyPuzzle(PUZZLE_XP_REWARD);
     setPhase('done');
-  }, [alreadySolved]);
+  }, [alreadySolved, getElapsed]);
 
-  const logPuzzle = (success: boolean) => {
+  const logPuzzle = (elapsedMs: number) => {
     logManualSession({
       source: 'puzzle',
       exerciseType: 'pattern',
@@ -87,23 +73,19 @@ export default function PuzzleScreen({ navigation }: Props) {
       questions: [{
         index: 0,
         prompt: `Daily Puzzle: ${puzzle.type}`,
-        correctAnswer: success ? 'solved' : 'unsolved',
-        userAnswer: success ? 'solved' : 'timed out',
-        isCorrect: success,
-        responseTimeMs: Date.now() - startedAtRef.current,
-        parTimeMs: PUZZLE_TIME_MS,
+        correctAnswer: 'solved',
+        userAnswer: 'solved',
+        isCorrect: true,
+        responseTimeMs: elapsedMs,
+        parTimeMs: 0, // untimed — the clock records, it doesn't limit
         difficulty: 'hard',
-        pointsEarned: success ? PUZZLE_XP_REWARD : 0,
+        pointsEarned: PUZZLE_XP_REWARD,
       }],
     });
   };
 
-  const close = () => { stopTick(); navigation.goBack(); };
+  const close = () => navigation.goBack();
 
-  const secondsLeft = Math.ceil(remainingMs / 1000);
-  const minutes = Math.floor(secondsLeft / 60);
-  const secs = secondsLeft % 60;
-  const urgent = remainingMs <= 30_000;
   const meta = { emoji: puzzle.emoji, name: puzzle.title, desc: puzzle.blurb };
 
   if (alreadySolved && phase === 'intro') {
@@ -128,7 +110,7 @@ export default function PuzzleScreen({ navigation }: Props) {
         <Text style={styles.bigEmoji}>{meta.emoji}</Text>
         <Text style={styles.kicker}>PUZZLE OF THE DAY</Text>
         <Text style={styles.title}>{meta.name}</Text>
-        <Text style={styles.body}>{meta.desc}{'\n\n'}You have {Math.round(PUZZLE_TIME_MS / 60_000)} minutes. Earn {PUZZLE_XP_REWARD} XP if you solve it!</Text>
+        <Text style={styles.body}>{meta.desc}{'\n\n'}No time limit — the clock just shows how long you take. Solve it to earn {PUZZLE_XP_REWARD} XP!</Text>
         <View style={styles.actions}>
           <PrimaryButton label="Start the puzzle" onPress={start} variant="primary" />
           <PrimaryButton label="Maybe later" onPress={close} variant="ghost" style={{ marginTop: Spacing.sm }} />
@@ -140,16 +122,12 @@ export default function PuzzleScreen({ navigation }: Props) {
   if (phase === 'done') {
     return (
       <View style={[styles.flex, styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <Text style={styles.bigEmoji}>{solved ? '🎉' : '⏰'}</Text>
-        <Text style={styles.title}>{solved ? 'Puzzle Solved!' : 'Time\'s up!'}</Text>
-        {solved ? (
-          <Text style={styles.reward}>+{PUZZLE_XP_REWARD} XP</Text>
-        ) : (
-          <Text style={styles.body}>Better luck tomorrow!</Text>
-        )}
+        <Text style={styles.bigEmoji}>🎉</Text>
+        <Text style={styles.title}>Puzzle Solved!</Text>
+        <Text style={styles.solveTime}>⏱ Solved in {formatClock(solveMs)}</Text>
+        <Text style={styles.reward}>+{PUZZLE_XP_REWARD} XP</Text>
         <View style={styles.actions}>
-          {!solved && !alreadySolved && <PrimaryButton label="Try again" onPress={start} variant="primary" />}
-          <PrimaryButton label="Back" onPress={close} variant={!solved ? 'ghost' : 'primary'} style={{ marginTop: Spacing.sm }} />
+          <PrimaryButton label="Back" onPress={close} variant="primary" />
         </View>
       </View>
     );
@@ -164,14 +142,9 @@ export default function PuzzleScreen({ navigation }: Props) {
           <Text style={styles.closeBtnText}>✕</Text>
         </TouchableOpacity>
         <Text style={styles.topTitle}>{meta.name}</Text>
-        <View style={[styles.timerChip, urgent && styles.timerChipUrgent]}>
-          <Text style={[styles.timerText, urgent && styles.timerTextUrgent]}>
-            ⏱ {minutes}:{String(secs).padStart(2, '0')}
-          </Text>
+        <View style={styles.timerChip}>
+          <Stopwatch getElapsed={getElapsed} running resetKey={0} format={formatClock} style={styles.timerText} />
         </View>
-      </View>
-      <View style={styles.timerTrack}>
-        <View style={[styles.timerFill, { width: `${(remainingMs / PUZZLE_TIME_MS) * 100}%`, backgroundColor: urgent ? Colors.error : Colors.primary }]} />
       </View>
 
       <ScrollView style={styles.flex} contentContainerStyle={styles.playArea}>
@@ -432,16 +405,13 @@ const styles = StyleSheet.create({
   kicker: { fontSize: FontSize.sm, fontWeight: FontWeight.extrabold, color: Colors.primary, letterSpacing: 1, marginBottom: Spacing.xs },
   title: { fontSize: FontSize.xxl, fontWeight: FontWeight.extrabold, color: Colors.text, textAlign: 'center', marginBottom: Spacing.sm },
   body: { fontSize: FontSize.md, color: Colors.textSecondary, textAlign: 'center', lineHeight: 24, marginBottom: Spacing.lg },
+  solveTime: { fontSize: FontSize.lg, fontWeight: FontWeight.bold, color: Colors.textSecondary, marginBottom: Spacing.sm },
   reward: { fontSize: FontSize.xxl, fontWeight: FontWeight.extrabold, color: Colors.success, marginBottom: Spacing.md },
   actions: { alignSelf: 'stretch', marginTop: Spacing.md },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg, marginBottom: Spacing.sm },
   topClose: { width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
   topTitle: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: Colors.text },
   timerChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: Radius.full, backgroundColor: Colors.primaryLight },
-  timerChipUrgent: { backgroundColor: '#FFE3E3' },
-  timerText: { fontSize: FontSize.sm, fontWeight: FontWeight.extrabold, color: Colors.primary },
-  timerTextUrgent: { color: Colors.error },
-  timerTrack: { height: 5, backgroundColor: Colors.border, overflow: 'hidden', marginHorizontal: Spacing.lg, borderRadius: 3 },
-  timerFill: { height: 5, borderRadius: 3 },
+  timerText: { fontSize: FontSize.sm, fontWeight: FontWeight.extrabold, color: Colors.primary, marginBottom: 0 },
   playArea: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: Spacing.md, paddingVertical: Spacing.lg },
 });
