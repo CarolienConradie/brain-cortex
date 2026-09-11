@@ -213,5 +213,4 @@ export function generateDailyPuzzle(date?: string): DailyPuzzleData {
   return generateReasoning(kind, rand);
 }
 
-export const PUZZLE_TIME_MS = 180_000; // 3 minutes
 export const PUZZLE_XP_REWARD = 50;
