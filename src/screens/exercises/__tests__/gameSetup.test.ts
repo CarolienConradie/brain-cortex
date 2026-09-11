@@ -1,4 +1,5 @@
 import {
+  getMarathonQuestionCount,
   getQuestionCount,
   resolveEnginePool,
   resolveLevelSpec,
@@ -56,11 +57,15 @@ describe('resolveEnginePool', () => {
     expect(pool.length).toBe(DOMAIN_ORDER.length);
   });
 
-  it('marathon: divides evenly into the session length', () => {
-    // 10 questions across 5 anchors is 2 each. An uneven split would silently
-    // give the first domains in the pool more turns than the last.
+  it('marathon: four full rounds, 20 questions', () => {
+    // 4 turns for each of the 5 anchors. Borrowing the legacy 10-question
+    // length gave each domain just 2 turns, over in about two minutes.
     const pool = resolveEnginePool({ primary, marathon: true });
-    expect(getQuestionCount(undefined, false) % pool.length).toBe(0);
+    const total = getMarathonQuestionCount(pool.length);
+    expect(total).toBe(20);
+    // An uneven split would silently give the first domains in the pool more
+    // turns than the last.
+    expect(total % pool.length).toBe(0);
   });
 });
 

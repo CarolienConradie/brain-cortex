@@ -24,12 +24,25 @@ export function getQuestionCount(level: number | undefined, isBoss: boolean): nu
 }
 
 /**
+ * Full passes the Daily Marathon makes through its anchors, so every domain
+ * gets exactly this many turns. Four rounds of five is 20 questions, about
+ * four to five minutes at par. It used to borrow the 10-question legacy
+ * length: two turns per domain, done in about two minutes, which was too slight
+ * to be the day's training.
+ */
+export const MARATHON_ROUNDS = 4;
+
+/** Marathon session length: every anchor, MARATHON_ROUNDS times over. */
+export function getMarathonQuestionCount(anchorCount: number): number {
+  return anchorCount * MARATHON_ROUNDS;
+}
+
+/**
  * One anchor per cognitive domain — the Daily Marathon's line-up.
  *
  * Not simply "every available engine": the Marathon promises one round of each
  * of the five domains, and a domain with two engines in it would otherwise get
- * double the airtime while another got a single question. It also has to keep
- * dividing evenly into the session's question count.
+ * double the airtime while another got a single question.
  *
  * Which engine represents a domain rotates by day, so every exercise gets its
  * turn in the Marathon over a week rather than the same one being picked

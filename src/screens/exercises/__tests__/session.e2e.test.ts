@@ -1,5 +1,7 @@
 import { resolveAnswer } from '../answerPipeline';
 import {
+  MARATHON_ROUNDS,
+  getMarathonQuestionCount,
   getQuestionCount,
   resolveEnginePool,
   resolveLevelSpec,
@@ -50,7 +52,9 @@ function runSession(opts: RunOptions) {
     marathon: opts.marathon,
     marathonSeed: '2026-08-28',
   });
-  const total = getQuestionCount(opts.level, isBoss);
+  const total = opts.marathon
+    ? getMarathonQuestionCount(pool.length)
+    : getQuestionCount(opts.level, isBoss);
 
   let intensity = DEFAULT_INTENSITY;
   let trials = 0;
@@ -205,7 +209,8 @@ describe('a Marathon session, end to end', () => {
     log.questions.forEach((q) => {
       perEngine.set(q.exerciseType!, (perEngine.get(q.exerciseType!) ?? 0) + 1);
     });
-    expect(new Set(perEngine.values()).size).toBe(1);
+    expect(perEngine.size).toBe(pool.length);
+    perEngine.forEach((turns) => expect(turns).toBe(MARATHON_ROUNDS));
   });
 
   it('leaves the staircase out of it', () => {
