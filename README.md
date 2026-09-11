@@ -1,4 +1,4 @@
-# 🧠 Brain Cortex
+# Brain Cortex
 
 A brain-training mobile app built with Expo / React Native. Train five cognitive domains through short daily exercises, watch your scores climb, and let the adaptive engine keep every session at just the right challenge.
 
@@ -54,7 +54,7 @@ A brain-training mobile app built with Expo / React Native. Train five cognitive
 ### Install
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/brain-cortex.git
+git clone https://github.com/CarolienConradie/brain-cortex.git
 cd brain-cortex
 npm install
 ```
@@ -205,4 +205,4 @@ npm run test:watch
 
 ## License
 
-MIT
+All rights reserved — provided for viewing purposes only. See [`LICENSE`](./LICENSE).
