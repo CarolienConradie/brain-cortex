@@ -67,5 +67,7 @@ firebase-adminsdk*.json
 /ios
 /android
 
-# AI tool configs
+# IDE / AI tooling
+.vscode/
+.idea/
 .claude/
