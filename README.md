@@ -2,6 +2,9 @@
 
 A brain-training mobile app built with Expo / React Native. Train five cognitive domains through short daily exercises, watch your scores climb, and let the adaptive engine keep every session at just the right challenge.
 
+[![CI](https://github.com/CarolienConradie/brain-cortex/actions/workflows/ci.yml/badge.svg)](https://github.com/CarolienConradie/brain-cortex/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-All_rights_reserved-orange.svg)](LICENSE)
+
 ## Features
 
 - **15 exercises across 5 cognitive domains** — pluggable "exercise engines":
