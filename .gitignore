@@ -63,3 +63,6 @@ firebase-adminsdk*.json
 # generated native folders
 /ios
 /android
+
+# AI tool configs
+.claude/
