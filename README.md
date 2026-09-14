@@ -16,7 +16,7 @@ Adaptive brain-training app across five cognitive domains — per-exercise maste
   - Eleven earlier engines (Quick Add, Odd One Out, Equation Fix, Word Match, Spelling and others) were retired as newer exercises superseded them; they stay registered but hidden, so old sessions still render
 - **Per-exercise level ladders** — every exercise has its own ordered set of **levels** (`LevelSpec`), each a `DifficultyVector` of generation knobs (item count, distractors, hint level, par and study time, abstraction, extra rules) plus an `UnlockCriteria` (sessions, accuracy, streak, no-hint completions, boss wins, speed, items mastered), with boss rounds flagged on the level itself. Higher levels add new *mechanics*, not just bigger numbers — e.g. memory L4 switches to reverse-order recall, and Stroop L4 switches the question from the ink colour to the word itself
 - **Mastery-based unlocking** — the next level opens only when you actually demonstrate it. The level row shows live blocker chips ("2/4 sessions · 84/85% accuracy · streak 0/2") so you always know what's missing
-- **Boss rounds** — flagged levels get a gold-tinted intro, a crown chip in the top bar, and `noHintCompletions` / `bossWinsRequired` criteria stand on top of the regular gates
+- **Boss rounds** — flagged levels run longer (15 questions) with a 👑 Boss badge in the session header, and boss wins count towards the `bossWinsRequired` unlock criterion
 - **Mixed sessions** — each workout rotates through *all* of a domain's games, so you're never doing one type the whole time
 - **Speed, not time limits** — there's no countdown; a stopwatch counts up and you earn **speed points** for answering faster (slower never penalises, only earns less)
 - **Onboarding baseline + weekly check-in** — a first-run calibration sets your starting point, and a *fixed* weekly benchmark (same tasks, same difficulty) is the clean, comparable measure of whether you're actually getting faster
@@ -124,7 +124,7 @@ src/
 ├── screens/          # Screen components
 │   └── exercises/    # Game screen, exercise list, results
 ├── services/         # Firebase auth, Firestore sync + session upload
-├── store/            # Zustand stores (auth, progress, workout, settings, eventLog)
+├── store/            # Zustand stores (auth, progress, workout, settings, calibration, mistakes, fact mastery, event log)
 ├── types/            # Shared TypeScript types
 └── utils/
     ├── engines/
@@ -134,7 +134,6 @@ src/
     │   └── levels/             # Per-exercise level progressions (+ shared scaffold)
     ├── masteryEngine.ts        # Pure assessUnlock + deriveHighestUnlocked
     ├── masterySummary.ts       # Aggregate mastery view across all progressions
-    ├── closestToUnlock.ts      # Cross-progression scan for the Home prompt
     ├── progressChart.ts        # Weekly sessions/accuracy/levels-gained chart data
     ├── rustySkills.ts          # Finds exercises not played in 5+ days
     ├── haptics.ts              # Haptic feedback wrappers (success, error, selection)
@@ -162,7 +161,7 @@ export const myEngine: ExerciseEngine = {
 // src/utils/engines/levels/myExercise.levels.ts
 export const myProgression: LevelProgression = {
   exerciseType: 'my-exercise',
-  levels: [/* LevelSpec[] — see multiplication / memory / spelling for examples */],
+  levels: [/* LevelSpec[] — see memory / stroop / analogies for examples */],
 };
 // then register it in src/utils/engines/progressions.ts (replacing its scaffold)
 ```
@@ -171,35 +170,35 @@ When you don't (yet) need a hand-authored progression, `makeScaffoldProgression(
 
 ## How Levels & Difficulty Work
 
-Each exercise owns an ordered **LevelProgression** of 4–7 levels. Each level is a `LevelSpec` with two halves:
+Each exercise owns an ordered **LevelProgression** — 7 or 12 levels for the playable exercises. Each level is a `LevelSpec` with two halves:
 
-- **`vector: DifficultyVector`** — generation knobs the engine reads (`itemCount`, `distractorCount`, `hintLevel`, `parTimeMs`, `studyMs`, `abstraction`, `ruleCount`, free-form `custom`).
-- **`unlock: UnlockCriteria`** — what the player must demonstrate to open the *next* level (`minSessions`, `minAccuracy`, `minStreak`, `noHintCompletions`, `bossWinsRequired`, `minSpeedRatio`, with a configurable `windowSize`).
+- **`vector: DifficultyVector`** — generation knobs the engine reads (`itemCount`, `distractorCount`, `hintLevel`, `parTimeMs`, `studyMs`, `timeLimitMs`, `abstraction`, `ruleCount`, `mixDomains`, free-form `custom`).
+- **`unlock: UnlockCriteria`** — what the player must demonstrate to open the *next* level (`minSessions`, `minAccuracy`, `minStreak`, `noHintCompletions`, `bossWinsRequired`, `minSpeedRatio`, `minItemsMastered`, with a configurable `windowSize`).
 
 Higher levels add **new mechanics**, not just bigger numbers. Examples:
 
 | Exercise | Level | Mechanics introduced |
 |---|---|---|
-| Multiplication | L3 → L5 | tighter par → wider operand range → boss "Lightning Round" |
+| Mental Math | L1 → L5 | addition only → subtraction → multiplication → division → two-operator chains |
+| Mental Math | L8+ | three-operator chains |
+| Times Tables | L1 → L6 | anchor tables first, then 3s and 4s, 6s, 7s and 8s, 9s, then all twelve; the top levels gate on grid cells mastered (`minItemsMastered`) |
+| Pattern Finder | L1 → L5 | single small-step rules → alternating and increasing-difference rules → Fibonacci-style patterns with distractors |
 | Memory Recall | L4 | reverse-order recall (the studied sequence is flipped) |
-| Memory Recall | L5 | abstract symbols (shapes instead of fruits — harder to subvocalise) |
-| Spelling | L3 | hint hidden behind on-demand button; `noHintCompletions` gates progress |
-| Spelling | L5–L6 | hint dropped entirely; boss tightens par to 8s |
-| Pattern Finder | L3 → L5 | multi-rule patterns → abstract shapes → boss with tight par |
-| Stroop | L4 | mode flip — name the ink color instead of reading the word |
-| Odd One Out | L3 → L5 | more distractors → abstract category reasoning → boss round |
-| Equation Fix | L3 → L5 | multi-operator equations → larger numbers → boss with speed gate |
-| Analogies | L3 → L5 | abstract relationships → near-miss distractors → boss round |
+| Memory Recall | L5 | abstract colour-coded shapes instead of fruits — harder to subvocalise |
+| Wide Vision | L3 → L6 | the target moves into peripheral vision, then further out, then into clutter |
+| Stroop | L4 | mode flip — read the word instead of naming its ink colour |
+| Stroop | L5+ | mixed mode — each question randomly asks for the ink or the word |
+| Analogies | L1 → L5 | hints on the first levels → harder word pools → near-miss distractors |
 
 The store calls `assessUnlock(progression, currentLevel, history)` after every session. When all unlock criteria are met, `highestUnlocked` bumps and the Results screen surfaces a celebration banner. The Train tab shows the full ladder with per-criterion blocker chips so the player always knows what's missing.
 
-Eight exercises now ship hand-authored, mechanic-rich progressions: **Multiplication**, **Memory**, **Spelling**, **Pattern Finder**, **Stroop**, **Odd One Out**, **Equation Fix**, and **Analogies**. The remaining seven (addition, number memory, word list, focus count, odd symbol, word match, sentence fix) use a **scaffold progression** that mirrors the old beginner→hard ladder. Adding a richer progression is the per-engine upgrade path — see the files in [`src/utils/engines/levels/`](./src/utils/engines/levels/) for templates.
+All seven playable exercises ship hand-authored, mechanic-rich progressions: **Mental Math**, **Times Tables**, **Pattern Finder**, **Memory Recall**, **Wide Vision**, **Stroop** and **Analogies**. Retired engines keep theirs (Multiplication, Spelling, Odd One Out, Equation Fix) or a generic **scaffold progression**, so historical sessions still render — see the files in [`src/utils/engines/levels/`](./src/utils/engines/levels/) for templates.
 
-A separate **within-session CAT step** still nudges difficulty up/down in real time for non-level-driven sessions (workouts, mistake-replay). Level-driven sessions intentionally hold the chosen bar for the whole 10 questions so the player can prove mastery cleanly.
+A separate **within-session CAT step** still nudges difficulty up/down in real time for non-level-driven sessions (workouts, mistake-replay). Level-driven sessions intentionally hold the chosen bar for the whole session — 5 to 14 questions depending on the level, 15 on a boss round — so the player can prove mastery cleanly.
 
 ## Testing
 
-Pure logic is covered by unit tests — no React Native env needed: scoring, difficulty & exercise engines, workout planner, insights/coach engine, analytics & speed-trend helpers, the spelling word bank, the session-log builders, and the data export.
+Pure logic is covered by 656 unit tests across 54 suites — no React Native env needed: scoring, difficulty & exercise engines, workout planner, insights/coach engine, analytics & speed-trend helpers, the spelling word bank, the session-log builders, and the data export.
 
 ```bash
 npm test          # run once
