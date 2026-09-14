@@ -7,19 +7,19 @@ A brain-training mobile app built with Expo / React Native. Train five cognitive
 
 ## Features
 
-- **15 exercises across 5 cognitive domains** — pluggable "exercise engines":
-  - ⚡ Speed — Times Tables, Quick Add
-  - 🧩 Reasoning — Pattern Finder, Odd One Out, Equation Fix
-  - 🧠 Memory — Memory Recall, Number Recall, Word List
-  - 🎯 Attention — Focus Count, Odd Symbol, Stroop
-  - 🔤 Language — Word Match, Spelling, Analogies, Sentence Fix
-- **Per-exercise level ladders** — every exercise has its own ordered set of **levels**, each a `DifficultyVector` of generation knobs (item count, distractors, hints, time pressure, abstraction, boss flag) plus an `UnlockCriteria` (sessions, accuracy, streak, no-hint completions, boss wins, speed). Higher levels add new *mechanics*, not just bigger numbers — e.g. memory L4 switches to reverse-order recall, spelling L3 hides the meaning hint behind an on-demand button (and L5 drops it entirely)
+- **7 playable exercises across 5 cognitive domains** — pluggable "exercise engines":
+  - ⚡ Speed — Mental Math, Times Tables
+  - 🧩 Reasoning — Pattern Finder
+  - 🧠 Memory — Memory Recall
+  - 🎯 Attention — Wide Vision, Stroop Test
+  - 🔤 Language — Analogies
+  - Eleven earlier engines (Quick Add, Odd One Out, Equation Fix, Word Match, Spelling and others) were retired as newer exercises superseded them; they stay registered but hidden, so old sessions still render
+- **Per-exercise level ladders** — every exercise has its own ordered set of **levels** (`LevelSpec`), each a `DifficultyVector` of generation knobs (item count, distractors, hint level, par and study time, abstraction, extra rules) plus an `UnlockCriteria` (sessions, accuracy, streak, no-hint completions, boss wins, speed, items mastered), with boss rounds flagged on the level itself. Higher levels add new *mechanics*, not just bigger numbers — e.g. memory L4 switches to reverse-order recall, and Stroop L4 switches the question from the ink colour to the word itself
 - **Mastery-based unlocking** — the next level opens only when you actually demonstrate it. The level row shows live blocker chips ("2/4 sessions · 84/85% accuracy · streak 0/2") so you always know what's missing
 - **Boss rounds** — flagged levels get a gold-tinted intro, a crown chip in the top bar, and `noHintCompletions` / `bossWinsRequired` criteria stand on top of the regular gates
 - **Mixed sessions** — each workout rotates through *all* of a domain's games, so you're never doing one type the whole time
 - **Speed, not time limits** — there's no countdown; a stopwatch counts up and you earn **speed points** for answering faster (slower never penalises, only earns less)
 - **Onboarding baseline + weekly check-in** — a first-run calibration sets your starting point, and a *fixed* weekly benchmark (same tasks, same difficulty) is the clean, comparable measure of whether you're actually getting faster
-- **Closest-to-unlock prompt** — the Home screen surfaces a single tap-here-next card showing the exercise + level you're closest to unlocking, with progress bar and blockers
 - **Personalized daily planner** — one balanced set (one exercise per domain), weakness-first and rotated
 - **Puzzle of the Day** — a tap-in, timed multi-step reasoning challenge for bonus XP
 - **Gamification** — XP, user level, daily streaks with recovery shields, and achievements across three rarities (distinct from the per-exercise level ladders)
@@ -32,7 +32,7 @@ A brain-training mobile app built with Expo / React Native. Train five cognitive
 - **Cloud sync** — progress backs up to Firestore and restores on reinstall / new device (local-first; works offline; accounts isolated on sign-out)
 - **Research mode (opt-in)** — anonymised per-session data collection to Firestore + in-app CSV/JSON export, feeding the [`/analysis`](./analysis) data-science pipeline
 - **Runs on iOS, Android, and Web** (Expo + react-native-web)
-- **Demo mode** — a *Continue as demo* button on the Welcome screen routes past Firebase and seeds a deterministic progress snapshot (Lv 3, 6-day streak, multiplication at L4, memory at L3) so you can show the system off in one tap
+- **Demo mode** — a *Continue as demo* button on the Welcome screen routes past Firebase and seeds a deterministic progress snapshot (Lv 3, 5-day streak, Times Tables at L4, Memory Recall at L3, Wide Vision at L2) so you can show the system off in one tap
 
 ## Tech Stack
 
