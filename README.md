@@ -51,7 +51,7 @@ A brain-training mobile app built with Expo / React Native. Train five cognitive
 
 ### Prerequisites
 
-- Node 18+
+- Node 22 (pinned in `.nvmrc`)
 - [Expo Go](https://expo.dev/go) on your phone **or** an iOS/Android simulator
 
 ### Install
@@ -85,7 +85,7 @@ Scan the QR code with Expo Go, or press `i` / `a` for a simulator. Quickest, but
 
 ### Run standalone on a physical device
 
-These commands need **Node 18+** (Node 16 throws `ReadableStream` errors). Use nvm: `nvm install 20 && nvm use 20`.
+These commands need **Node 22** (Node 16 throws `ReadableStream` errors). With nvm, `nvm install && nvm use` reads the version from `.nvmrc`.
 
 **iPhone — free, via Xcode (your own device, ~7-day expiry):**
 
