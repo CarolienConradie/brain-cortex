@@ -1,6 +1,6 @@
 # Brain Cortex
 
-A brain-training mobile app built with Expo / React Native. Train five cognitive domains through short daily exercises, watch your scores climb, and let the adaptive engine keep every session at just the right challenge.
+Adaptive brain-training app across five cognitive domains — per-exercise mastery ladders, streaks and an opt-in research export.
 
 [![CI](https://github.com/CarolienConradie/brain-cortex/actions/workflows/ci.yml/badge.svg)](https://github.com/CarolienConradie/brain-cortex/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-All_rights_reserved-orange.svg)](LICENSE)
