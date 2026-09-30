@@ -5,6 +5,16 @@ Adaptive brain-training app across five cognitive domains — per-exercise maste
 [![CI](https://github.com/CarolienConradie/brain-cortex/actions/workflows/ci.yml/badge.svg)](https://github.com/CarolienConradie/brain-cortex/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-All_rights_reserved-orange.svg)](LICENSE)
 
+> **Status: work in progress — and a personal passion project.** This is a solo
+> side project I build in my own time, outside of client work. It runs and is
+> still being developed, but it is not a finished commercial product: no public
+> release, no store listing, and the exercise set is whatever I have got round to
+> adding. Expect rough edges and breaking changes.
+>
+> It is one of several projects I work on. The rest stay private while they are
+> in flight — I am happy to walk through any of them, or share read-only access,
+> on request.
+
 ## Features
 
 - **7 playable exercises across 5 cognitive domains** — pluggable "exercise engines":
