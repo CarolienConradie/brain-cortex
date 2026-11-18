@@ -12,6 +12,8 @@ import { initAnalytics } from './src/services/analytics';
 import { createPostHogProvider } from './src/services/analytics/providers/posthog';
 import { initRecentItems } from './src/store/recentItemsPersistence';
 import { initFactMastery } from './src/store/factMasteryStore';
+import DemoBanner from './src/components/DemoBanner';
+import { IS_DEMO_BUILD } from './src/config/appMode';
 
 // Fire before the component tree mounts so errors during render are captured.
 initSentry();
@@ -21,8 +23,9 @@ initFactMastery();
 
 // Wire the analytics provider if a key is configured. Without a key,
 // `createPostHogProvider` returns null and the default breadcrumb-only
-// provider stays in place — dev/preview builds don't need PostHog.
-const posthog = createPostHogProvider();
+// provider stays in place — dev/preview builds don't need PostHog. The public
+// demo never sends events: strangers clicking around would bury real usage.
+const posthog = IS_DEMO_BUILD ? null : createPostHogProvider();
 if (posthog) initAnalytics(posthog);
 
 function AppRoot() {
@@ -32,7 +35,8 @@ function AppRoot() {
   useDailyReminder();
 
   useEffect(() => {
-    // Wire up Firebase onAuthStateChanged — returns the unsubscribe function
+    // Wire up Firebase onAuthStateChanged — returns the unsubscribe function.
+    // In the demo build this seeds the demo profile instead; no Firebase.
     const unsubscribe = initAuthListener();
     return unsubscribe;
   }, []);
@@ -54,6 +58,7 @@ function AppRoot() {
       >
         <StatusBar style="auto" />
         <WebFrame>
+          {IS_DEMO_BUILD && <DemoBanner />}
           <ErrorBoundary>
             <RootNavigator />
           </ErrorBoundary>

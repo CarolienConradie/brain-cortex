@@ -34,6 +34,11 @@ jobs:
       - name: Build web
         run: npm run build:web
 
+      # The public demo is the same code with EXPO_PUBLIC_DEMO=1 and no
+      # Firebase. Building it here keeps it from rotting unseen between deploys.
+      - name: Build demo web
+        run: npm run build:demo
+
       - name: ESLint
         run: npm run lint
 
@@ -62,6 +67,9 @@ jobs:
   # Brain Cortex is used as a home-screen PWA off Firebase hosting, so a commit
   # that is not deployed is a commit nobody can see. This used to be a manual
   # step and main drifted 14 commits behind what was actually installed.
+  #
+  # Only the invite-only app deploys from here. The public demo
+  # (`npm run deploy:demo`) is deployed by hand.
   deploy:
     name: deploy to firebase hosting
     needs: check
@@ -69,35 +77,53 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      # Fail loudly rather than skipping. A deploy that quietly does nothing is
-      # the exact problem this job exists to fix.
+      # Without the secret this job skips with a warning rather than failing.
+      # It used to fail, on the reasoning that a deploy which quietly does
+      # nothing is the problem this job exists to fix. In practice the secret
+      # was never added and main stayed red for weeks, so a red run stopped
+      # meaning "the code is broken". The warning annotation and the run
+      # summary still say, on every push, that the commit is NOT live.
       - name: Check hosting credentials are configured
+        id: creds
         env:
           KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
           if [ -z "$KEY" ]; then
-            echo "::error::Secret FIREBASE_SERVICE_ACCOUNT is not set, so this commit is NOT live."
-            echo "Add it under Settings -> Secrets and variables -> Actions." >> "$GITHUB_STEP_SUMMARY"
-            exit 1
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Secret FIREBASE_SERVICE_ACCOUNT is not set, so this commit was NOT deployed."
+            {
+              echo "### Not deployed"
+              echo ""
+              echo "\`FIREBASE_SERVICE_ACCOUNT\` is not set, so <https://brain-cortex.web.app> is still serving an older commit."
+              echo "Add it under Settings -> Secrets and variables -> Actions, or deploy by hand with \`npm run deploy:web\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/checkout@v4
+        if: steps.creds.outputs.configured == 'true'
 
       - name: Download the tested web build
+        if: steps.creds.outputs.configured == 'true'
         uses: actions/download-artifact@v4
         with:
           name: web-build
           path: dist/
 
       - name: Deploy
+        if: steps.creds.outputs.configured == 'true'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: brain-cortex
+          # firebase.json now has two hosting targets; this job ships the app.
+          target: app
           channelId: live
 
       - name: Say where it went
+        if: steps.creds.outputs.configured == 'true'
         run: |
           {
             echo "### Deployed"

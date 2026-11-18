@@ -20,14 +20,17 @@ const CAP = 5000; // plenty for a personal study; export regularly to keep every
 
 /**
  * Best-effort upload of a finished session to the cloud event log — only for a
- * signed-in user who has opted in to research. Fire-and-forget: offline writes
+ * signed-in (non-demo) user who has opted in to research. Fire-and-forget: offline writes
  * are queued by Firestore, and the local log is always the on-device source of
  * truth, so a failure here is harmless.
  */
 function maybeUploadSession(log: SessionLog) {
-  const uid = useAuthStore.getState().user?.id;
+  const { user, isDemo } = useAuthStore.getState();
+  const uid = user?.id;
   const consent = useProgressStore.getState().researchConsent;
-  if (uid && consent) {
+  // A demo session has no Firebase account behind it. Ticking the research
+  // box in a demo used to send its sessions to Firestore under 'demo-local'.
+  if (uid && consent && !isDemo) {
     logSessionToCloud(uid, log).catch(() => {});
   }
 }

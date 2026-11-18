@@ -10,6 +10,8 @@ module.exports = [
     ignores: [
       'node_modules/**',
       'dist/**',
+      // Output of `npm run build:demo` (a minified bundle, not source).
+      'dist-demo/**',
       'ios/**',
       'android/**',
       '.expo/**',

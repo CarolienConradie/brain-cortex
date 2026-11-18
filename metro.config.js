@@ -26,4 +26,14 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   return context.resolveRequest(context, moduleName, platform);
 };
 
+// The app and the public demo are one codebase split by EXPO_PUBLIC_DEMO,
+// which babel inlines into the transformed source. Metro's transform cache does
+// not key on that value, so without this the second build reuses the first
+// one's output: building the demo and then the app produced the identical
+// bundle, and `deploy:web` would have shipped the demo to production. A
+// separate cache per build keeps both correct without clearing the cache.
+config.cacheVersion = [config.cacheVersion, process.env.EXPO_PUBLIC_DEMO === '1' ? 'demo' : 'app']
+  .filter(Boolean)
+  .join(':');
+
 module.exports = config;

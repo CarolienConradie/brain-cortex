@@ -1,5 +1,13 @@
 {
   "projects": {
     "default": "brain-cortex"
+  },
+  "targets": {
+    "brain-cortex": {
+      "hosting": {
+        "app": ["brain-cortex"],
+        "demo": ["brain-cortex-demo"]
+      }
+    }
   }
 }
