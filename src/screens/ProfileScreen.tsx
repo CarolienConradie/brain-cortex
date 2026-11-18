@@ -50,6 +50,7 @@ import { buildMasterySummary, MasteryRow } from '../utils/masterySummary';
 import { buildWeeklyProgress } from '../utils/progressChart';
 import { getEngine } from '../utils/engines';
 import { useEntranceAnimation } from '../utils/animations';
+import { IS_DEMO_BUILD } from '../config/appMode';
 
 const REMINDER_PRESETS: { label: string; hour: number }[] = [
   { label: 'Morning', hour: 9 },
@@ -448,9 +449,13 @@ export default function ProfileScreen() {
 
       <ConfirmModal
         visible={confirmLogout}
-        title="Sign out?"
-        message="Your progress is saved to your account and will be here when you sign back in."
-        confirmLabel="Sign out"
+        title={IS_DEMO_BUILD ? 'Reset the demo?' : 'Sign out?'}
+        message={
+          IS_DEMO_BUILD
+            ? 'This puts the demo profile back the way it started. Nothing here was saved anywhere else.'
+            : 'Your progress is saved to your account and will be here when you sign back in.'
+        }
+        confirmLabel={IS_DEMO_BUILD ? 'Reset demo' : 'Sign out'}
         destructive
         onCancel={() => setConfirmLogout(false)}
         onConfirm={() => {
@@ -660,11 +665,12 @@ export default function ProfileScreen() {
         </Text>
       )}
 
-      {/* Sign out */}
+      {/* Sign out — or, in the public demo build, start the demo over */}
       <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}
       accessibilityRole="button"
-      accessibilityLabel="Sign out of your account" activeOpacity={0.8}>
-        <Text style={styles.logoutText}>Sign Out</Text>
+      accessibilityLabel={IS_DEMO_BUILD ? 'Reset the demo profile' : 'Sign out of your account'}
+      activeOpacity={0.8}>
+        <Text style={styles.logoutText}>{IS_DEMO_BUILD ? 'Reset Demo' : 'Sign Out'}</Text>
       </TouchableOpacity>
     </ScrollView>
   );

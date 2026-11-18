@@ -42,7 +42,9 @@ Adaptive brain-training app across five cognitive domains — per-exercise maste
 - **Cloud sync** — progress backs up to Firestore and restores on reinstall / new device (local-first; works offline; accounts isolated on sign-out)
 - **Research mode (opt-in)** — anonymised per-session data collection to Firestore + in-app CSV/JSON export, feeding the [`/analysis`](./analysis) data-science pipeline
 - **Runs on iOS, Android, and Web** (Expo + react-native-web)
-- **Demo mode** — a *Continue as demo* button on the Welcome screen routes past Firebase and seeds a deterministic progress snapshot (Lv 3, 5-day streak, Times Tables at L4, Memory Recall at L3, Wide Vision at L2) so you can show the system off in one tap
+- **Invite-only accounts** — there is no sign-up. Accounts are created in the Firebase console and "Enable create (sign-up)" is off, so the Welcome and Login screens say so instead of offering one
+- **Demo mode** — a *Continue as demo* button on the Welcome screen routes past Firebase and seeds a deterministic progress snapshot (Lv 3, 6-day streak, Times Tables at L4, Memory Recall at L3, Wide Vision at L2) so you can show the system off in one tap
+- **Public demo build** — the same app built with `EXPO_PUBLIC_DEMO=1`: no account, no Firebase, opens straight onto the seeded profile under a "nothing here is saved" banner, and is served from its own Firebase Hosting site (see [Public demo build](#public-demo-build))
 
 ## Tech Stack
 
@@ -123,6 +125,24 @@ eas submit -p ios
 > **Android** is free end-to-end: `eas build -p android --profile preview` produces an installable APK — no store, no Apple fees.
 
 The generated `ios/` and `android/` folders (from `expo run` / `prebuild`) are gitignored — don't commit them.
+
+## Public demo build
+
+The public demo is this codebase built with `EXPO_PUBLIC_DEMO=1` (read in [`src/config/appMode.ts`](src/config/appMode.ts)). In that build:
+
+- Firebase is never initialised; `getFirebaseAuth()` and `getFirebaseDb()` throw if anything tries.
+- There is no sign-in screen. The app opens on the seeded demo profile, the same on every visit.
+- Progress lives in the browser only, and **Reset Demo** on the Profile screen starts it over.
+- PostHog analytics are off, so visitors don't mix with real usage.
+
+```bash
+npm run build:demo     # → dist-demo/
+npm run deploy:demo    # build, then deploy to the `demo` hosting target
+```
+
+`firebase.json` has two hosting targets, mapped in `.firebaserc`: `app` (site `brain-cortex`, from `dist/`) and `demo` (site `brain-cortex-demo`, from `dist-demo/`). `deploy:web` and CI deploy only `app`; the demo is deployed by hand.
+
+Metro's cache is keyed on the flag (see `metro.config.js`), so building one after the other never mixes them up.
 
 ## Project Structure
 

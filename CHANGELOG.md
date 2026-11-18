@@ -4,6 +4,14 @@ Human-readable notes on what changed. Sections group by intent (feature, refacto
 
 ## Unreleased
 
+### Public demo build, and invite-only accounts
+- `EXPO_PUBLIC_DEMO=1` (`npm run build:demo`) builds a demo that never initialises Firebase, has no sign-in screen, opens on the seeded profile under a "Demo — nothing here is saved to an account." banner, and keeps progress in the browser only. Sign Out becomes Reset Demo. PostHog is off in that build.
+- A second Firebase Hosting target, `demo` (site `brain-cortex-demo`, from `dist-demo/`), with `npm run deploy:demo`. `deploy:web` and CI now deploy the `app` target only.
+- Sign-up is gone: no Signup screen or route, no `signup` action. Welcome and Login say accounts are invite-only, and an uninvited Google sign-in (`auth/admin-restricted-operation`) gets the same explanation.
+- Metro's cache is keyed on the demo flag. Before that, building the demo and then the app produced the identical bundle, so `deploy:web` could have shipped the demo to production.
+- A demo session no longer uploads research sessions to Firestore when the research box is ticked.
+- CI: the deploy job skips with a warning when `FIREBASE_SERVICE_ACCOUNT` is missing instead of failing, and the check job also builds the demo.
+
 ### Adaptive engine — closed all ADR-0003 follow-ups
 - Wilson lower-bound gate on promotion (one-sided 90%, floor 0.80). 3 sessions at 85% no longer promotes; 5 sessions at 90% still does. Aggregates over the window as a single binomial sample so the interval width scales with evidence.
 - Per-engine per-level `parTimeMs`. Speed signal now reflects what each game and level actually demands — Mental Math at medium and Number Memory at medium no longer share one reference pace.
