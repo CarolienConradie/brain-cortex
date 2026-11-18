@@ -12,6 +12,7 @@ import { Colors, FontSize, FontWeight, Spacing, Radius } from '../constants/them
 import PrimaryButton from '../components/PrimaryButton';
 import { useAuthStore } from '../store/authStore';
 import { preloadSounds } from '../utils/sound';
+import { INVITE_ONLY_MESSAGE } from '../config/appMode';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Welcome'>;
 
@@ -81,17 +82,14 @@ export default function WelcomeScreen({ navigation }: Props) {
         </Animated.View>
 
         <View style={styles.actions}>
+          {/* Invite-only: there is no sign-up, so the first action is
+              signing in to an account that was created for you. */}
           <PrimaryButton
-            label="Get Started"
-            onPress={() => navigation.navigate('Signup')}
+            label="Sign in"
+            onPress={() => navigation.navigate('Login')}
             variant="primary"
           />
-          <PrimaryButton
-            label="I already have an account"
-            onPress={() => navigation.navigate('Login')}
-            variant="ghost"
-            style={{ marginTop: Spacing.sm }}
-          />
+          <Text style={styles.inviteOnly}>{INVITE_ONLY_MESSAGE}</Text>
           <PrimaryButton
             label="Continue as demo"
             onPress={loginAsDemo}
@@ -204,4 +202,11 @@ const styles = StyleSheet.create({
   // `marginTop: auto` no longer applies inside a ScrollView (the parent isn't
   // flex). A top margin instead gives visual breathing room above the actions.
   actions: { marginTop: Spacing.md },
+  inviteOnly: {
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
+    lineHeight: 19,
+    textAlign: 'center',
+    marginTop: Spacing.sm,
+  },
 });

@@ -2,7 +2,6 @@ import { create } from 'zustand';
 import { User as FirebaseUser } from '@firebase/auth';
 import {
   signInWithEmail,
-  signUpWithEmail,
   signOutUser,
   signInWithGoogleCredential,
   subscribeToAuthState,
@@ -10,6 +9,7 @@ import {
 } from '../services/auth';
 import { User } from '../types';
 import { identify, resetAnalytics } from '../services/analytics';
+import { IS_DEMO_BUILD } from '../config/appMode';
 
 interface AuthState {
   /** Raw Firebase user — source of truth for auth status */
@@ -25,7 +25,7 @@ interface AuthState {
    * so demo progress is never pushed to a non-existent backend user.
    */
   isDemo: boolean;
-  /** True during login / signup / logout async operations */
+  /** True during login / logout async operations */
   isLoading: boolean;
   /** Last auth error message, cleared on next operation */
   authError: string | null;
@@ -38,13 +38,16 @@ interface AuthState {
 
   login: (email: string, password: string) => Promise<void>;
   loginWithGoogle: (idToken: string) => Promise<void>;
-  signup: (name: string, email: string, password: string) => Promise<void>;
   /** Local-only demo sign-in. Seeds an interesting progress state and routes
    *  past Baseline. Use logout() to exit. */
   loginAsDemo: () => void;
+  /** Signs out. In the public demo build there is nothing to sign out of, so
+   *  this resets the seeded profile instead. */
   logout: () => Promise<void>;
   clearError: () => void;
-  /** Call once on app mount — wires onAuthStateChanged and returns unsubscribe */
+  /** Call once on app mount — wires onAuthStateChanged and returns unsubscribe.
+   *  In the demo build it seeds the demo profile instead and never touches
+   *  Firebase. */
   initAuthListener: () => () => void;
 }
 
@@ -72,6 +75,24 @@ const DEMO_USER: User = {
   joinedAt: new Date().toISOString(),
 };
 
+/** Auth state for a local demo session: signed in, no Firebase user, no sync. */
+const DEMO_SESSION = {
+  firebaseUser: null,
+  user: DEMO_USER,
+  isAuthenticated: true,
+  isAuthLoaded: true,
+  isDemo: true,
+  authError: null,
+  // Cloud sync is gated on isDemo so it never tries to push.
+  cloudSyncResolved: true,
+  cloudSyncError: null,
+} satisfies Partial<AuthState>;
+
+/** Lazy, to avoid an import cycle (progressStore → utils → … → authStore). */
+function demoData() {
+  return require('../utils/demoData') as typeof import('../utils/demoData');
+}
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   firebaseUser: null,
   user: null,
@@ -87,6 +108,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   setCloudSyncError: (error) => set({ cloudSyncError: error }),
 
   initAuthListener: () => {
+    if (IS_DEMO_BUILD) {
+      // The public demo: no Firebase, no sign-in screen. Seed once the
+      // persisted stores have loaded, then open straight onto the profile.
+      let cancelled = false;
+      void demoData()
+        .startDemoProfile()
+        .catch((e) => {
+          if (__DEV__) console.warn('[demo] seeding failed:', e);
+        })
+        .then(() => {
+          if (!cancelled) set(DEMO_SESSION);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
     const unsubscribe = subscribeToAuthState((firebaseUser) => {
       // Don't let a Firebase auth callback (typically null on launch) clobber
       // an active demo session.
@@ -138,44 +176,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  signup: async (name, email, password) => {
-    set({ isLoading: true, authError: null });
-    try {
-      await signUpWithEmail(name, email, password);
-    } catch (error) {
-      set({ authError: getFriendlyAuthError(error) });
-      throw error;
-    } finally {
-      set({ isLoading: false });
-    }
-  },
-
   loginAsDemo: () => {
     // Seed an interesting progress state and flip auth on. RootNavigator
     // re-renders to MainNavigator on the next tick.
-    // Lazy require avoids a circular import at module-load time
-    // (progressStore → utils → ... → authStore would cycle).
-    const { applyDemoSnapshot } = require('../utils/demoData') as {
-      applyDemoSnapshot: () => void;
-    };
-    applyDemoSnapshot();
-    set({
-      firebaseUser: null,
-      user: DEMO_USER,
-      isAuthenticated: true,
-      isAuthLoaded: true,
-      isDemo: true,
-      authError: null,
-      // Cloud sync is gated on isDemo so it never tries to push.
-      cloudSyncResolved: true,
-      cloudSyncError: null,
-    });
+    demoData().applyDemoSnapshot();
+    set(DEMO_SESSION);
   },
 
   logout: async () => {
     set({ isLoading: true, authError: null });
     try {
-      if (get().isDemo) {
+      if (IS_DEMO_BUILD) {
+        // No sign-in screen to return to: start the demo over instead.
+        await demoData().startDemoProfile();
+        set(DEMO_SESSION);
+      } else if (get().isDemo) {
         // Pure-local sign-out: never call Firebase.
         const { useProgressStore } = require('../store/progressStore') as {
           useProgressStore: { getState: () => { reset: () => void } };

@@ -18,6 +18,7 @@ import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../consta
 import PrimaryButton from '../components/PrimaryButton';
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import { useEntranceAnimation } from '../utils/animations';
+import { INVITE_ONLY_MESSAGE } from '../config/appMode';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
@@ -153,14 +154,7 @@ export default function LoginScreen({ navigation }: Props) {
             onError={(msg) => useAuthStore.setState({ authError: msg })}
           />
 
-          <View style={styles.signupRow}>
-            <Text style={styles.signupPrompt}>Don't have an account? </Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Signup')}
-            accessibilityRole="link"
-            accessibilityLabel="Create a new account">
-              <Text style={styles.signupLink}>Sign up</Text>
-            </TouchableOpacity>
-          </View>
+          <Text style={styles.inviteOnly}>{INVITE_ONLY_MESSAGE}</Text>
         </Animated.View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -254,15 +248,10 @@ const styles = StyleSheet.create({
   },
   divider: { flex: 1, height: 1, backgroundColor: Colors.border },
   dividerText: { fontSize: FontSize.sm, color: Colors.textMuted },
-  signupRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  signupPrompt: { fontSize: FontSize.sm, color: Colors.textSecondary },
-  signupLink: {
+  inviteOnly: {
     fontSize: FontSize.sm,
-    fontWeight: FontWeight.semibold,
-    color: Colors.primary,
+    color: Colors.textSecondary,
+    lineHeight: 19,
+    textAlign: 'center',
   },
 });

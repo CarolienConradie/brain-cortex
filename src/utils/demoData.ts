@@ -8,6 +8,8 @@ import {
 import { useFactMasteryStore } from '../store/factMasteryStore';
 import { useCalibrationStore, LevelCalibration } from '../store/calibrationStore';
 import { useMistakeStore, MistakeEntry } from '../store/mistakeStore';
+import { useWorkoutStore } from '../store/workoutStore';
+import { useEventLogStore } from '../store/eventLogStore';
 import { FactStats, allFacts, parseFactKey } from './factMastery';
 
 /**
@@ -23,8 +25,9 @@ import { FactStats, allFacts, parseFactKey } from './factMastery';
  *   - Every other registered engine: untouched (L1, locked-feeling but
  *     tappable so the demo can also show a fresh ladder).
  *
- * Imported by authStore.loginAsDemo and (in future) by any reset-demo
- * developer tooling. Pure-data — no React, no side effects until invoked.
+ * Imported by authStore: `loginAsDemo` for the app's "Continue as demo"
+ * button, and `startDemoProfile` for the public demo build. No React, and no
+ * side effects until a function is called.
  */
 
 function todayMinusDays(n: number): string {
@@ -307,6 +310,70 @@ export function applyDemoSnapshot(): void {
   useFactMasteryStore.getState().hydrateFromCloud(buildDemoFactStats());
   useCalibrationStore.getState().hydrateFromCloud(buildDemoCalibration());
   useMistakeStore.getState().hydrateFromCloud(buildDemoMistakes());
+}
+
+/** Anything persisted with zustand's `persist` middleware. */
+interface PersistedStore {
+  persist: {
+    hasHydrated: () => boolean;
+    onFinishHydration: (fn: () => void) => () => void;
+  };
+}
+
+/** Resolves once a persisted store has read back what this browser last saved. */
+function whenHydrated(store: PersistedStore): Promise<void> {
+  return new Promise((resolve) => {
+    if (store.persist.hasHydrated()) return resolve();
+    const off = store.persist.onFinishHydration(() => {
+      off();
+      resolve();
+    });
+  });
+}
+
+/**
+ * How long the demo build waits for persisted stores before seeding anyway.
+ * Storage that never answers (blocked site data, a private window) must not
+ * leave a visitor staring at the loading screen.
+ */
+const HYDRATION_TIMEOUT_MS = 2000;
+
+/**
+ * Open the public demo build on the seeded profile, the same every visit.
+ *
+ * The persisted stores read back from AsyncStorage asynchronously. Seeding
+ * before that finishes would let a previous visit's leftovers land on top of
+ * the seed a moment later, so this waits for them, then clears every
+ * user-scoped store and seeds. Clearing matters because fact mastery and
+ * calibration merge on hydrate rather than overwrite.
+ *
+ * Also what "Reset demo" on the Profile screen calls.
+ */
+export async function startDemoProfile(): Promise<void> {
+  const stores: PersistedStore[] = [
+    useProgressStore,
+    useFactMasteryStore,
+    useCalibrationStore,
+    useMistakeStore,
+    useWorkoutStore,
+    useEventLogStore,
+  ];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.all(stores.map(whenHydrated)),
+    new Promise((resolve) => {
+      timer = setTimeout(resolve, HYDRATION_TIMEOUT_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+
+  useProgressStore.getState().reset();
+  useFactMasteryStore.getState().clearAll();
+  useCalibrationStore.getState().clearAll();
+  useMistakeStore.getState().clearAll();
+  useWorkoutStore.getState().reset();
+  useEventLogStore.getState().reset();
+  applyDemoSnapshot();
 }
 
 // Re-export the snapshot type for callers that want to inspect what they got.

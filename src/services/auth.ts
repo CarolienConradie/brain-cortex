@@ -1,8 +1,6 @@
 import {
-  createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
-  updateProfile,
   onAuthStateChanged,
   GoogleAuthProvider,
   signInWithCredential,
@@ -25,6 +23,10 @@ const ERROR_MESSAGES: Record<string, string> = {
   'auth/operation-not-allowed':  'Email sign-in is not enabled.',
   'auth/requires-recent-login':  'Please sign in again to continue.',
   'auth/popup-closed-by-user':   'Sign-in was cancelled.',
+  // What Firebase answers when sign-up is disabled and a Google account that
+  // was never invited tries to sign in (which would otherwise create it).
+  'auth/admin-restricted-operation':
+    'Brain Cortex is invite-only, and this account has not been invited.',
 };
 
 export function getFriendlyAuthError(error: unknown): string {
@@ -43,16 +45,9 @@ export function getFriendlyAuthError(error: unknown): string {
 
 // ─── Auth operations ──────────────────────────────────────────────────────────
 
-export async function signUpWithEmail(
-  name: string,
-  email: string,
-  password: string
-): Promise<FirebaseUser> {
-  const auth = getFirebaseAuth();
-  const { user } = await createUserWithEmailAndPassword(auth, email, password);
-  await updateProfile(user, { displayName: name.trim() });
-  return user;
-}
+// There is deliberately no sign-up. Brain Cortex is invite-only: accounts are
+// created by the owner in the Firebase console, and "Enable create (sign-up)"
+// is off there, so the client could not create one even if it tried.
 
 export async function signInWithEmail(
   email: string,
