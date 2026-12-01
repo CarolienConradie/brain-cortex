@@ -3,7 +3,7 @@
 Adaptive brain-training app across five cognitive domains — per-exercise mastery ladders, streaks and an opt-in research export.
 
 [![CI](https://github.com/CarolienConradie/brain-cortex/actions/workflows/ci.yml/badge.svg)](https://github.com/CarolienConradie/brain-cortex/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-All_rights_reserved-orange.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 > **Status: work in progress — and a personal passion project.** This is a solo
 > side project I build in my own time, outside of client work. It runs and is
@@ -237,4 +237,4 @@ npm run test:watch
 
 ## License
 
-All rights reserved — provided for viewing purposes only. See [`LICENSE`](./LICENSE).
+MIT — see [`LICENSE`](./LICENSE).

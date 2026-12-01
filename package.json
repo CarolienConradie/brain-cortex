@@ -1,6 +1,6 @@
 {
   "name": "brain-cortex",
-  "license": "UNLICENSED",
+  "license": "MIT",
 
   "version": "1.0.0",
   "main": "index.ts",
