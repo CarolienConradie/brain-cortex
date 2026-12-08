@@ -11,9 +11,9 @@ Adaptive brain-training app across five cognitive domains — per-exercise maste
 > release, no store listing, and the exercise set is whatever I have got round to
 > adding. Expect rough edges and breaking changes.
 >
-> It is one of several projects I work on. The rest stay private while they are
-> in flight — I am happy to walk through any of them, or share read-only access,
-> on request.
+> It is one of several projects I work on. Some are open source; the rest stay
+> private while they are in flight — I am happy to walk through any of them, or
+> share read-only access, on request.
 
 ## Features
 
@@ -55,7 +55,7 @@ Adaptive brain-training app across five cognitive domains — per-exercise maste
 | State | [Zustand](https://github.com/pmndrs/zustand) v5 + AsyncStorage persistence |
 | Auth | Firebase Auth (email/password + Google) via Firebase JS SDK 10 |
 | Cloud | Firestore — progress sync + opt-in research session log |
-| Charts | [victory-native](https://formidable.com/open-source/victory/docs/native/) v36 + react-native-svg |
+| Charts | [victory-native](https://nearform.com/open-source/victory/docs/introduction/native) v36 + react-native-svg |
 | Navigation | React Navigation v7 (native stack + bottom tabs) |
 | Web | react-native-web (shareable PWA build) |
 
