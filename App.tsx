@@ -14,6 +14,7 @@ import { initRecentItems } from './src/store/recentItemsPersistence';
 import { initFactMastery } from './src/store/factMasteryStore';
 import DemoBanner from './src/components/DemoBanner';
 import { IS_DEMO_BUILD } from './src/config/appMode';
+import { activeScheme } from './src/constants/appearance';
 
 // Fire before the component tree mounts so errors during render are captured.
 initSentry();
@@ -23,7 +24,7 @@ initFactMastery();
 
 // Wire the analytics provider if a key is configured. Without a key,
 // `createPostHogProvider` returns null and the default breadcrumb-only
-// provider stays in place — dev/preview builds don't need PostHog. The public
+// provider stays in place, dev/preview builds don't need PostHog. The public
 // demo never sends events: strangers clicking around would bury real usage.
 const posthog = IS_DEMO_BUILD ? null : createPostHogProvider();
 if (posthog) initAnalytics(posthog);
@@ -35,7 +36,7 @@ function AppRoot() {
   useDailyReminder();
 
   useEffect(() => {
-    // Wire up Firebase onAuthStateChanged — returns the unsubscribe function.
+    // Wire up Firebase onAuthStateChanged, returns the unsubscribe function.
     // In the demo build this seeds the demo profile instead; no Firebase.
     const unsubscribe = initAuthListener();
     return unsubscribe;
@@ -51,12 +52,12 @@ function AppRoot() {
     <SafeAreaProvider>
       <NavigationContainer
         documentTitle={{
-          // Web tab title — without this, nested navigators resolve to "undefined".
+          // Web tab title, without this, nested navigators resolve to "undefined".
           formatter: (options) =>
             options?.title ? `${options.title} · Brain Cortex` : 'Brain Cortex',
         }}
       >
-        <StatusBar style="auto" />
+        <StatusBar style={activeScheme() === 'dark' ? 'light' : 'dark'} />
         <WebFrame>
           {IS_DEMO_BUILD && <DemoBanner />}
           <ErrorBoundary>

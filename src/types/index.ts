@@ -21,7 +21,7 @@ export type RootStackParamList = {
     /** Level the player picked, when the exercise has a registered progression. */
     level?: number;
     /**
-     * Daily Skill Marathon mode — rotates through ALL five anchor exercises
+     * Daily Skill Marathon mode, rotates through ALL five anchor exercises
      * (one from each domain), each at *its own* current level. Overrides `mix`.
      * Player-facing title becomes "Daily Marathon".
      */
@@ -98,7 +98,7 @@ export type CognitiveDomain = 'speed' | 'memory' | 'attention' | 'reasoning' | '
 /** Where a session was launched from (for analytics). */
 export type ExerciseSource = 'workout' | 'train' | 'coach' | 'puzzle' | 'baseline' | 'benchmark' | 'marathon';
 
-/** How a question is presented and answered — selects the interaction UI. */
+/** How a question is presented and answered, selects the interaction UI. */
 export type InteractionKind =
   | 'numeric-input'
   | 'multiple-choice'
@@ -126,7 +126,7 @@ export interface ExerciseQuestion {
   payload?: Record<string, unknown>;
   /**
    * Optional per-question override of the engine's default interaction. Lets
-   * an engine mix question formats inside a single session — e.g. Mental Math
+   * an engine mix question formats inside a single session, e.g. Mental Math
    * alternates between numeric-input ("5 + 4 = ?") and multiple-choice
    * ("5 ? 4 = 9"). When unset, the screen falls back to engine.meta.interaction.
    */
@@ -156,7 +156,7 @@ export interface QuestionResult {
   /** True time taken to answer, in ms (there is no time limit). */
   responseTimeMs: number;
   pointsEarned: number;
-  /** Reference "par" time used to scale speed points — not a limit. */
+  /** Reference "par" time used to scale speed points, not a limit. */
   parTimeMs: number;
   /** The live (CAT) difficulty this question was generated at. */
   difficulty: Difficulty;

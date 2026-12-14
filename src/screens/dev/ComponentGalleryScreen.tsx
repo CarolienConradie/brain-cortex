@@ -21,7 +21,7 @@ import { ufovProgression } from '../../utils/engines/levels/ufov.levels';
 import { ufovEngine } from '../../utils/engines/ufov';
 import { UfovStage, UfovStimulus } from '../exercises/interactions/UfovDisplay';
 import { buildWeeklyProgress, WeekPoint } from '../../utils/progressChart';
-import { findRustySkills, RustySkill } from '../../utils/rustySkills';
+import { RustySkill } from '../../utils/rustySkills';
 import { buildMasterySummary } from '../../utils/masterySummary';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -55,7 +55,7 @@ function makeMockHistory(): SessionRecord[] {
 }
 
 function makeMockProgressChart(): WeekPoint[] {
-  const sessions: Array<{ date: string; accuracy: number; exerciseType: any; level?: number }> = [];
+  const sessions: { date: string; accuracy: number; exerciseType: any; level?: number }[] = [];
   const today = new Date();
   for (let i = 0; i < 56; i++) {
     if (Math.random() < 0.35) continue;
@@ -102,7 +102,7 @@ function ChoiceDemo() {
   return (
     <View style={{ gap: Spacing.sm }}>
       <ChoiceAnswer choices={['10', '12', '9', '11']} onPick={setPicked} />
-      <Text style={styles.caption}>Picked: {picked ?? '—'}</Text>
+      <Text style={styles.caption}>Picked: {picked ?? '-'}</Text>
     </View>
   );
 }
@@ -118,14 +118,14 @@ function TilesDemo() {
         onTap={(i) => setUsed((p) => [...p, i])}
         onUndo={() => setUsed((p) => p.slice(0, -1))}
       />
-      <Text style={styles.caption}>Order: {used.map((i) => tiles[i]).join(' ') || '—'}</Text>
+      <Text style={styles.caption}>Order: {used.map((i) => tiles[i]).join(' ') || '-'}</Text>
     </View>
   );
 }
 
 function Boom({ crash }: { crash: boolean }) {
   if (crash) throw new Error('Demo error from the gallery');
-  return <Text style={styles.caption}>Working content ✓ — tap to make the child throw</Text>;
+  return <Text style={styles.caption}>Working content ✓ Tap to make the child throw</Text>;
 }
 
 function ErrorBoundaryDemo() {
@@ -172,7 +172,7 @@ export default function ComponentGalleryScreen() {
         {/* ── Design tokens ─────────────────────────────────────────────── */}
         {/* Every UFOV level's stimulus, rendered statically. On a real trial
             these are on screen for 160–500 ms behind a mask, so this is the
-            only practical way to check the layout — that distractors stay
+            only practical way to check the layout, that distractors stay
             inside the frame, that the peripheral target sits where the
             eccentricity says, and that a car reads as a car at that size. */}
         <Section title="Wide Vision (UFOV) stimuli">
@@ -232,7 +232,7 @@ export default function ComponentGalleryScreen() {
         <Section title="Type scale">
           {Object.entries(FontSize).map(([name, value]) => (
             <Text key={name} style={{ fontSize: value as number, color: Colors.text, marginBottom: 6 }}>
-              {name} · {value} — Brain Cortex
+              {name} · {value} · Brain Cortex
             </Text>
           ))}
         </Section>
@@ -297,7 +297,7 @@ export default function ComponentGalleryScreen() {
             <ProgressBar progress={0.65} label="Level 4 → 5" showPercent animated={false} />
           </Variant>
           <Variant label="90% · custom color & height">
-            <ProgressBar progress={0.9} color={Colors.success} height={12} animated={false} />
+            <ProgressBar progress={0.9} color={Colors.successText} height={12} animated={false} />
           </Variant>
         </Section>
 
@@ -478,7 +478,7 @@ function UnlockProgressDemo({
         <Text style={galleryStyles.unlockTitle}>{title}</Text>
         <Text style={galleryStyles.unlockPct}>{Math.round(percent * 100)}%</Text>
       </View>
-      <ProgressBar progress={percent} animated={false} color={Colors.primary} height={6} />
+      <ProgressBar progress={percent} animated={false} color={Colors.primaryText} height={6} />
       {blockers.length > 0 && (
         <Text style={galleryStyles.unlockBlockers}>{blockers.join(' · ')}</Text>
       )}
@@ -556,7 +556,7 @@ function RustySkillsDemo() {
               Level {s.currentLevel} · {s.daysSinceLastPlay} days idle
             </Text>
           </View>
-          <Text style={{ fontSize: FontSize.xs, color: Colors.warning, fontWeight: FontWeight.bold }}>Rusty</Text>
+          <Text style={{ fontSize: FontSize.xs, color: Colors.warningText, fontWeight: FontWeight.bold }}>Rusty</Text>
         </View>
       ))}
     </View>
@@ -595,7 +595,7 @@ function MasterySummaryDemo() {
           progress={summary.totalLevelsAvailable > 0 ? summary.totalLevelsUnlocked / summary.totalLevelsAvailable : 0}
           showPercent
           animated={false}
-          color={Colors.success}
+          color={Colors.successText}
           height={8}
         />
         {summary.rows.slice(0, 4).map((r) => (
@@ -620,9 +620,9 @@ const galleryStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  mechanicChipBoss: { backgroundColor: '#FFF4E0', borderColor: Colors.warning },
+  mechanicChipBoss: { backgroundColor: Colors.warningLight, borderColor: Colors.warning },
   mechanicChipText: { fontSize: 10, fontWeight: FontWeight.semibold, color: Colors.textSecondary },
-  mechanicChipTextBoss: { color: Colors.warning },
+  mechanicChipTextBoss: { color: Colors.warningText },
 
   levelRow: {
     flexDirection: 'row',
@@ -666,7 +666,7 @@ const galleryStyles = StyleSheet.create({
   },
   unlockHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   unlockTitle: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.text },
-  unlockPct: { fontSize: FontSize.xs, fontWeight: FontWeight.bold, color: Colors.primary },
+  unlockPct: { fontSize: FontSize.xs, fontWeight: FontWeight.bold, color: Colors.primaryText },
   unlockBlockers: { fontSize: FontSize.xs, color: Colors.textSecondary, marginTop: 4 },
 
   closestCard: {
@@ -682,7 +682,7 @@ const galleryStyles = StyleSheet.create({
   closestEyebrow: {
     fontSize: 10,
     fontWeight: FontWeight.bold,
-    color: Colors.success,
+    color: Colors.successText,
     letterSpacing: 0.6,
     marginBottom: 2,
   },
@@ -696,7 +696,7 @@ const galleryStyles = StyleSheet.create({
   },
   closestProgressFill: { height: 5, backgroundColor: Colors.success },
   closestBlockers: { fontSize: FontSize.xs, color: Colors.textSecondary, marginTop: 4 },
-  closestChevron: { fontSize: 28, color: Colors.success, fontWeight: FontWeight.bold },
+  closestChevron: { fontSize: 28, color: Colors.successText, fontWeight: FontWeight.bold },
 
   bossSurface: {
     alignItems: 'center',
@@ -704,7 +704,7 @@ const galleryStyles = StyleSheet.create({
     paddingVertical: Spacing.xl,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.lg,
-    backgroundColor: Colors.warning,
+    backgroundColor: Colors.warningStrong,
     gap: 8,
   },
   bossBanner: {
@@ -722,7 +722,7 @@ const galleryStyles = StyleSheet.create({
     letterSpacing: 1,
   },
   bossCountdownNumber: { fontSize: 64, fontWeight: FontWeight.extrabold, color: Colors.white },
-  bossSub: { fontSize: FontSize.md, color: 'rgba(255,255,255,0.85)' },
+  bossSub: { fontSize: FontSize.md, color: 'rgba(255,255,255,0.9)' },
   bossPill: {
     paddingHorizontal: 14,
     paddingVertical: 6,

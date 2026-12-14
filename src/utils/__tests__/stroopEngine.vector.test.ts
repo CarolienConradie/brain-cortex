@@ -5,7 +5,7 @@ import { getProgression } from '../engines/progressions';
 
 const COLORS = ['RED', 'BLUE', 'GREEN', 'YELLOW', 'PURPLE', 'ORANGE'];
 
-describe('stroopEngine — back-compat (no vector)', () => {
+describe('stroopEngine: back-compat (no vector)', () => {
   it('parTimeMs falls back to legacy table', () => {
     expect(stroopEngine.parTimeMs('beginner')).toBe(8_000);
     expect(stroopEngine.parTimeMs('hard')).toBe(4_000);
@@ -20,7 +20,7 @@ describe('stroopEngine — back-compat (no vector)', () => {
   });
 });
 
-describe('stroopEngine — vector overrides', () => {
+describe('stroopEngine: vector overrides', () => {
   it('parTimeMs overrides legacy when supplied', () => {
     expect(stroopEngine.parTimeMs('hard', { parTimeMs: 1234 })).toBe(1234);
   });
@@ -37,7 +37,7 @@ describe('stroopEngine — vector overrides', () => {
     }
   });
 
-  it('honours congruentRatio = 0 — word never matches ink', () => {
+  it('honours congruentRatio = 0: word never matches ink', () => {
     const v: DifficultyVector = { custom: { congruentRatio: 0 } };
     for (let i = 0; i < 30; i++) {
       const q = stroopEngine.generateOne('beginner', v);
@@ -45,7 +45,7 @@ describe('stroopEngine — vector overrides', () => {
     }
   });
 
-  it('honours congruentRatio = 1 — word always matches ink', () => {
+  it('honours congruentRatio = 1: word always matches ink', () => {
     const v: DifficultyVector = { custom: { congruentRatio: 1 } };
     for (let i = 0; i < 30; i++) {
       const q = stroopEngine.generateOne('beginner', v);

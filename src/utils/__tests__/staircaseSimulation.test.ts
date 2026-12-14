@@ -1,7 +1,6 @@
 import { adaptiveVectorFor, hardTargetFor, stepIntensity, DEFAULT_INTENSITY } from '../adaptiveDifficulty';
 import { ufovEngine, ufovThresholdMs } from '../engines/ufov';
-import { getProgression } from '../engines/progressions';
-import { getProgressedExerciseTypes } from '../engines/progressions';
+import { getProgression , getProgressedExerciseTypes } from '../engines/progressions';
 import { getLevel } from '../engines/levelSpec';
 
 /**

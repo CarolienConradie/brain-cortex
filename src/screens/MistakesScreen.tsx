@@ -13,7 +13,7 @@ import { recordOutcome } from '../utils/engines/recentItems';
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 /**
- * The things you keep getting wrong — and a way to actually work through them.
+ * The things you keep getting wrong, and a way to actually work through them.
  *
  * Every wrong answer has been recorded since the app shipped, but nothing ever
  * read the record back: the store's own read methods weren't called from
@@ -132,7 +132,7 @@ function MistakeRow({ entry }: { entry: MistakeEntry }) {
 
 /**
  * Free-recall review. Show the question, let the player commit to an answer in
- * their head, then reveal. Self-grading is the point — the effort of retrieving
+ * their head, then reveal. Self-grading is the point, the effort of retrieving
  * before checking is what makes it stick.
  */
 function ReviewRun({ queue, onDone }: { queue: MistakeEntry[]; onDone: () => void }) {
@@ -150,7 +150,7 @@ function ReviewRun({ queue, onDone }: { queue: MistakeEntry[]; onDone: () => voi
 
   const advance = (gotIt: boolean) => {
     // Feed the exercise's own spaced schedule, so a word you've just worked
-    // through stops coming straight back in the next session — and one you're
+    // through stops coming straight back in the next session, and one you're
     // still losing comes back sooner.
     //
     // Deliberately not fed into times-table fact mastery: a fact only counts
@@ -199,7 +199,7 @@ function ReviewRun({ queue, onDone }: { queue: MistakeEntry[]; onDone: () => voi
             style={[styles.gradeBtn, styles.gradeMissed]}
             onPress={() => advance(false)}
             accessibilityRole="button"
-            accessibilityLabel="Still learning this one — show it again sooner"
+            accessibilityLabel="Still learning this one, show it again sooner"
             activeOpacity={0.85}
           >
             <Text style={styles.gradeMissedText}>Still learning</Text>
@@ -208,7 +208,7 @@ function ReviewRun({ queue, onDone }: { queue: MistakeEntry[]; onDone: () => voi
             style={[styles.gradeBtn, styles.gradeKnew]}
             onPress={() => advance(true)}
             accessibilityRole="button"
-            accessibilityLabel="I knew it — space this one out"
+            accessibilityLabel="I knew it, space this one out"
             activeOpacity={0.85}
           >
             <Text style={styles.gradeKnewText}>I knew it</Text>
@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
     padding: Spacing.md, alignItems: 'center', gap: 2, ...Shadow.md,
   },
   reviewBtnText: { fontSize: FontSize.lg, fontWeight: FontWeight.bold, color: Colors.white },
-  reviewBtnSub: { fontSize: FontSize.sm, color: 'rgba(255,255,255,0.8)' },
+  reviewBtnSub: { fontSize: FontSize.sm, color: 'rgba(255,255,255,0.9)' },
 
   row: { gap: Spacing.xs },
   rowHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -265,14 +265,14 @@ const styles = StyleSheet.create({
   pipFilled: { backgroundColor: Colors.success },
   rowQuestion: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.text, lineHeight: 21 },
   answers: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, marginTop: 2 },
-  wrongAnswer: { fontSize: FontSize.sm, color: Colors.error },
-  rightAnswer: { fontSize: FontSize.sm, color: Colors.success, fontWeight: FontWeight.semibold },
+  wrongAnswer: { fontSize: FontSize.sm, color: Colors.errorText },
+  rightAnswer: { fontSize: FontSize.sm, color: Colors.successText, fontWeight: FontWeight.semibold },
 
   reviewWrap: { paddingHorizontal: Spacing.md, justifyContent: 'space-between' },
   reviewTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   reviewClose: { fontSize: 20, color: Colors.textSecondary },
   reviewCount: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.textSecondary },
-  reviewScore: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.success },
+  reviewScore: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.successText },
   reviewBody: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.md },
   reviewExercise: {
     fontSize: FontSize.xs, fontWeight: FontWeight.bold, letterSpacing: 0.8,
@@ -287,7 +287,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', gap: 4, padding: Spacing.md,
     backgroundColor: Colors.successLight, borderRadius: Radius.lg, alignSelf: 'stretch',
   },
-  revealLabel: { fontSize: FontSize.xs, fontWeight: FontWeight.bold, letterSpacing: 1, color: Colors.success },
+  revealLabel: { fontSize: FontSize.xs, fontWeight: FontWeight.bold, letterSpacing: 1, color: Colors.successText },
   revealAnswer: { fontSize: FontSize.xl, fontWeight: FontWeight.bold, color: Colors.text, textAlign: 'center' },
   revealPrevious: { fontSize: FontSize.sm, color: Colors.textSecondary },
 
@@ -300,6 +300,6 @@ const styles = StyleSheet.create({
   gradeBtn: { flex: 1, borderRadius: Radius.lg, padding: Spacing.md, alignItems: 'center' },
   gradeMissed: { backgroundColor: Colors.surfaceAlt },
   gradeMissedText: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: Colors.textSecondary },
-  gradeKnew: { backgroundColor: Colors.success },
+  gradeKnew: { backgroundColor: Colors.successStrong },
   gradeKnewText: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: Colors.white },
 });

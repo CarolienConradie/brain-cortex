@@ -2,7 +2,7 @@ import { evaluateLevelUnlock } from '../levelUnlocks';
 import { getProgression } from '../../../utils/engines/progressions';
 import type { SessionRecord } from '../../progressStore';
 
-// Use a real progression — testing against the shipping data catches drift
+// Use a real progression, testing against the shipping data catches drift
 // (e.g. unlock criteria tweaks) that a hand-rolled fake would silently allow.
 const memoryProgression = getProgression('memory-sequence')!;
 
@@ -57,7 +57,7 @@ describe('evaluateLevelUnlock', () => {
   it('does NOT auto-advance currentLevel when replaying below the ceiling', () => {
     // Player is at ceiling L3 but chose to replay L1. New unlock (L2 → L3
     // wouldn't apply here; use a scenario with room). Simpler: ceiling L2,
-    // player picked L1, session unlocks L3 — currentLevel must remain L1.
+    // player picked L1, session unlocks L3, currentLevel must remain L1.
     const r = evaluateLevelUnlock({
       exerciseType: 'memory-sequence',
       playedLevel: 1,
@@ -69,7 +69,7 @@ describe('evaluateLevelUnlock', () => {
     expect(r.levelState.highestUnlocked).toBeGreaterThanOrEqual(2);
   });
 
-  it('ratchets highestUnlocked — never lowers it', () => {
+  it('ratchets highestUnlocked: never lowers it', () => {
     // Even with an empty history, the previous ceiling is preserved.
     const r = evaluateLevelUnlock({
       exerciseType: 'memory-sequence',
@@ -94,7 +94,7 @@ describe('evaluateLevelUnlock', () => {
   });
 });
 
-describe('evaluateLevelUnlock — mastery context is enforced, not just displayed', () => {
+describe('evaluateLevelUnlock: mastery context is enforced, not just displayed', () => {
   const progression: LevelProgression = {
     exerciseType: 'times-tables',
     levels: [

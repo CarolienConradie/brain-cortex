@@ -6,7 +6,7 @@ import { LevelProgression } from '../levelSpec';
  * The engine now reads operand ranges and par time from each level's
  * `vector` directly. `legacyDifficulty` is still carried so callers that
  * haven't moved off the Difficulty string (in-session CAT step, the
- * mistake-replay flow) keep working — but generation honours the vector.
+ * mistake-replay flow) keep working, but generation honours the vector.
  *
  * The ladder intentionally extends past the legacy `hard` ceiling:
  *   - L1–L4 mirror the old beginner→hard difficulties (same ranges).
@@ -105,7 +105,7 @@ export const multiplicationProgression: LevelProgression = {
           bRange: { min: 9, max: 19 },
         },
       },
-      // Top level — no further unlock criteria.
+      // Top level, no further unlock criteria.
       unlock: {},
     },
   ],

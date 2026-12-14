@@ -41,7 +41,7 @@ describe('mistakeStore', () => {
 
   it('graduates a question after three correct reviews', () => {
     // This path existed from the start but was never called from anywhere in
-    // the app — mistakes were recorded and then never surfaced again.
+    // the app, mistakes were recorded and then never surfaced again.
     record('cat→kitten');
     const review = () => useMistakeStore.getState().recordCorrectReview('analogies', 'cat→kitten');
 
@@ -76,7 +76,7 @@ describe('mistakeStore', () => {
   });
 });
 
-describe('mistakeStore — cloud merge', () => {
+describe('mistakeStore: cloud merge', () => {
   beforeEach(() => useMistakeStore.getState().clearAll());
 
   const entry = (prompt: string, lastSeen: string, userAnswer: string): MistakeEntry => ({

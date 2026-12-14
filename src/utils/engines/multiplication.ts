@@ -5,7 +5,7 @@ import { DifficultyVector } from './levelSpec';
 import { ExerciseEngine } from './types';
 
 /**
- * Multiplication — trains processing speed via timed mental arithmetic.
+ * Multiplication, trains processing speed via timed mental arithmetic.
  *
  * When a `DifficultyVector` is supplied (level-driven session), the engine
  * reads par time and operand range from it. When omitted, falls back to the

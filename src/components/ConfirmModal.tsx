@@ -8,12 +8,13 @@ import {
   TouchableOpacity,
   TouchableWithoutFeedback,
 } from 'react-native';
+import { timing, spring } from '../utils/motion';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../constants/theme';
 
 /**
  * A confirmation dialog that works on every platform the app ships to.
  *
- * React Native's `Alert.alert` is a no-op on react-native-web — its entire
+ * React Native's `Alert.alert` is a no-op on react-native-web, its entire
  * implementation is `static alert() {}`. Since this app has a web build and a
  * `deploy:web` script, every Alert-gated action silently did nothing there:
  * you tapped Sign Out on the web build and the app simply ignored you, with
@@ -53,8 +54,8 @@ export default function ConfirmModal({
   useEffect(() => {
     if (visible) {
       Animated.parallel([
-        Animated.spring(scale, { toValue: 1, tension: 110, friction: 10, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: true }),
+        spring(scale, { toValue: 1, tension: 110, friction: 10, useNativeDriver: true }),
+        timing(opacity, { toValue: 1, duration: 180, useNativeDriver: true }),
       ]).start();
     } else {
       scale.setValue(0.85);
@@ -64,7 +65,7 @@ export default function ConfirmModal({
 
   return (
     <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={onCancel}>
-      {/* Tapping the backdrop cancels — the safe outcome, never the action. */}
+      {/* Tapping the backdrop cancels, the safe outcome, never the action. */}
       <TouchableWithoutFeedback onPress={onCancel} accessible={false}>
         <View style={styles.overlay}>
           <TouchableWithoutFeedback accessible={false}>
@@ -127,6 +128,6 @@ const styles = StyleSheet.create({
   btnCancel: { backgroundColor: Colors.surfaceAlt },
   btnCancelText: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: Colors.textSecondary },
   btnConfirm: { backgroundColor: Colors.primary },
-  btnDanger: { backgroundColor: Colors.error },
+  btnDanger: { backgroundColor: Colors.errorStrong },
   btnConfirmText: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: Colors.white },
 });

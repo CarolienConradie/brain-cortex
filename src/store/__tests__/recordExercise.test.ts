@@ -52,7 +52,7 @@ beforeEach(() => {
   resetFactStatsProvider();
 });
 
-describe('recordExercise — counters', () => {
+describe('recordExercise: counters', () => {
   it('counts the session and awards XP', () => {
     record();
     expect(state().totalExercisesCompleted).toBe(1);
@@ -93,7 +93,7 @@ describe('recordExercise — counters', () => {
   });
 });
 
-describe('recordExercise — session history', () => {
+describe('recordExercise: session history', () => {
   it('appends a record carrying the level and boss flag', () => {
     record({ level: 4, isBossRound: true, hintsUsed: 2 });
     const last = state().sessionHistory.at(-1)!;
@@ -122,7 +122,7 @@ describe('recordExercise — session history', () => {
   });
 });
 
-describe('recordExercise — domains', () => {
+describe('recordExercise: domains', () => {
   it('files the session under the domain its exercise trains', () => {
     record({ exerciseType: 'stroop' });
     expect(state().domains.attention.sessions).toBe(1);
@@ -151,7 +151,7 @@ describe('recordExercise — domains', () => {
   });
 });
 
-describe('recordExercise — streaks', () => {
+describe('recordExercise: streaks', () => {
   it('starts a streak on the first session', () => {
     record();
     expect(state().streak).toBeGreaterThanOrEqual(1);
@@ -166,7 +166,7 @@ describe('recordExercise — streaks', () => {
   });
 });
 
-describe('recordExercise — level unlocks', () => {
+describe('recordExercise: level unlocks', () => {
   it('advances the exercise level once the bar is cleared', () => {
     // Pattern L1 needs 2 sessions at 80%+.
     record({ exerciseType: 'pattern', level: 1, accuracy: 1 });
@@ -175,7 +175,7 @@ describe('recordExercise — level unlocks', () => {
   });
 
   it('never walks a level back after a bad session', () => {
-    // highestUnlocked is a ratchet — a bad day must not lock you out.
+    // highestUnlocked is a ratchet, a bad day must not lock you out.
     record({ exerciseType: 'pattern', level: 1, accuracy: 1 });
     record({ exerciseType: 'pattern', level: 1, accuracy: 1 });
     const peak = state().exerciseLevels.pattern!.highestUnlocked;
@@ -185,7 +185,7 @@ describe('recordExercise — level unlocks', () => {
 
   it('holds the Times Tables boss shut until the grid is actually known', () => {
     // The gate sits on level 6, so it guards entry to "Boss: Instant Recall".
-    // Sessions and accuracy alone must not open it — a boss named for recall
+    // Sessions and accuracy alone must not open it, a boss named for recall
     // should require actual recall. This is the path that grants the unlock,
     // so a criterion missed here would be cosmetic.
     useProgressStore.setState({
@@ -208,7 +208,7 @@ describe('recordExercise — level unlocks', () => {
   it('opens it once enough facts are known cold', () => {
     const stats: FactStats = {};
     allFacts().forEach((k) => {
-      // Fast and consistent — genuinely mastered.
+      // Fast and consistent, genuinely mastered.
       let s;
       for (let i = 0; i < 4; i++) s = applyAttempt(s, true, 900);
       stats[k] = s!;
@@ -230,7 +230,7 @@ describe('recordExercise — level unlocks', () => {
   });
 });
 
-describe('recordExercise — achievements', () => {
+describe('recordExercise: achievements', () => {
   it('unlocks the first-session achievement exactly once', () => {
     record();
     const afterOne = state().unlockedAchievements.length;
@@ -241,7 +241,7 @@ describe('recordExercise — achievements', () => {
   });
 });
 
-describe('takeRestDay — spending a shield deliberately', () => {
+describe('takeRestDay: spending a shield deliberately', () => {
   beforeEach(() => useProgressStore.getState().reset());
 
   const yesterday = () => {
@@ -280,7 +280,7 @@ describe('takeRestDay — spending a shield deliberately', () => {
   });
 
   it('starts a fresh streak when the gap was longer than a day', () => {
-    // A rest day cannot resurrect a streak that had already lapsed — it
+    // A rest day cannot resurrect a streak that had already lapsed, it
     // follows the same rule a real training day would.
     useProgressStore.setState({ recoveryShields: 1, lastActiveDate: '2020-01-01', streak: 40 });
     expect(useProgressStore.getState().takeRestDay()).toBe(true);

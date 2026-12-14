@@ -19,7 +19,7 @@ const at = (iso: string) => new Date(iso);
 const NOW = at('2026-08-27T09:00:00.000Z');
 
 /** Build a stat by replaying a series of answers. */
-function stat(answers: Array<{ ok: boolean; ms?: number }>, lastSeen = NOW.toISOString()) {
+function stat(answers: { ok: boolean; ms?: number }[], lastSeen = NOW.toISOString()) {
   let s;
   for (const a of answers) s = applyAttempt(s, a.ok, a.ms ?? 1_000, new Date(lastSeen));
   return s;
@@ -32,7 +32,7 @@ describe('fact keys', () => {
   });
 
   it('covers the 12 x 12 grid as 78 distinct facts', () => {
-    // 144 cells, but the grid is symmetric — 78 unordered pairs.
+    // 144 cells, but the grid is symmetric, 78 unordered pairs.
     expect(allFacts()).toHaveLength(78);
     expect(new Set(allFacts()).size).toBe(78);
     expect(allFacts()).toContain('12x12');
@@ -41,7 +41,7 @@ describe('fact keys', () => {
 
   it('factsForTables picks every fact touching a table', () => {
     const sevens = factsForTables([7]);
-    // 7 x 1 … 7 x 12 — twelve facts, one of which is 7 x 7.
+    // 7 x 1 … 7 x 12, twelve facts, one of which is 7 x 7.
     expect(sevens).toHaveLength(12);
     sevens.forEach((k) => {
       const { a, b } = parseFactKey(k);
@@ -165,7 +165,7 @@ describe('masterySummary', () => {
   });
 });
 
-describe('mergeFactStats — cloud sync', () => {
+describe('mergeFactStats: cloud sync', () => {
   const at = (attempts: number, lastSeen: string) => ({
     attempts, correct: attempts, streak: attempts, lastSeen, lastMs: 900, bestMs: 900,
   });

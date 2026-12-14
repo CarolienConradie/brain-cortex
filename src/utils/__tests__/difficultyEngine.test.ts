@@ -74,7 +74,7 @@ describe('wilsonLowerBound', () => {
   });
 
   it('is well below the point estimate at small n', () => {
-    // 3/3 correct — point estimate 1.0, but with n=3 the lower bound is far below.
+    // 3/3 correct, point estimate 1.0, but with n=3 the lower bound is far below.
     const lb = wilsonLowerBound(3, 3);
     expect(lb).toBeLessThan(0.75);
   });
@@ -87,14 +87,14 @@ describe('wilsonLowerBound', () => {
 });
 
 describe('promotion Wilson gate', () => {
-  it('does NOT promote on 3 sessions of exactly 85% accuracy — evidence too thin', () => {
+  it('does NOT promote on 3 sessions of exactly 85% accuracy: evidence too thin', () => {
     // 3×0.85×10 = ~26 successes / 30 trials. Wilson lower bound ≈ 0.70, below the 0.75 floor.
     const hist = [mkRec('easy', 0.85), mkRec('easy', 0.85), mkRec('easy', 0.85)];
     const a = assessDifficulty(hist, 'easy');
     expect(a.direction).toBe('maintain');
   });
 
-  it('DOES promote on 5 sessions of 90% accuracy — Wilson clears the floor', () => {
+  it('DOES promote on 5 sessions of 90% accuracy: Wilson clears the floor', () => {
     const hist = Array.from({ length: 5 }, () => mkRec('easy', 0.9));
     const a = assessDifficulty(hist, 'easy');
     expect(a.direction).toBe('up');
@@ -111,7 +111,7 @@ describe('promotion Wilson gate', () => {
 describe('recency weighting', () => {
   it('weights a strong recent turnaround over a stale weak streak', () => {
     // 3 old weak sessions + 2 new strong sessions. Unweighted mean ≈ 0.64.
-    // Weighted mean pulls higher — enough to feel improving in reasoning strings.
+    // Weighted mean pulls higher, enough to feel improving in reasoning strings.
     const hist = [
       mkRec('medium', 0.4),
       mkRec('medium', 0.4),
@@ -120,7 +120,7 @@ describe('recency weighting', () => {
       mkRec('medium', 1.0),
     ];
     const a = assessDifficulty(hist, 'medium');
-    // Direction shouldn't be demote — recency should protect the player from
+    // Direction shouldn't be demote, recency should protect the player from
     // being pulled down by stale bad sessions.
     expect(a.direction).not.toBe('down');
     // The weighted avg is meaningfully above the unweighted 0.64.
@@ -144,7 +144,7 @@ describe('exploit / noise guard', () => {
 });
 
 describe('per-engine par time', () => {
-  // Same avg response time and difficulty — but the level's `parTimeMs`
+  // Same avg response time and difficulty, but the level's `parTimeMs`
   // wins over the global difficulty par when set. Analogies L1 has a
   // generous 15s par, so a 5s response scores as *faster* against L1 than
   // against the tighter global "medium" par (8s). Proves the engine reads

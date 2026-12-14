@@ -8,7 +8,7 @@ import { initNotifications, scheduleDailyReminder } from '../services/notificati
 /**
  * Reconciles the OS notification schedule with the user's reminder setting on
  * every app launch. The toggle in Profile schedules immediately, but a schedule
- * can be lost (reinstall, OS housekeeping) — re-applying it here ensures the
+ * can be lost (reinstall, OS housekeeping), re-applying it here ensures the
  * daily reminder actually fires. No-op on web.
  */
 export function useDailyReminder() {

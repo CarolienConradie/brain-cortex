@@ -6,14 +6,11 @@ import { DailyWorkout, AssignedExercise } from '../types/workout';
 import { planWorkout, getTodayDateStr, PlanParams } from '../utils/workoutScheduler';
 import { getEnginesForDomain, getEngine } from '../utils/engines';
 
-/** One balanced daily set — one exercise per cognitive domain. */
+/** One balanced daily set, one exercise per cognitive domain. */
 export const DAILY_WORKOUT_COUNT = 5;
 
-/** Puzzle of the Day configuration — a timed, multi-step bonus challenge. */
+/** Puzzle of the Day configuration, a timed, multi-step bonus challenge. */
 export const PUZZLE_QUESTION_COUNT = 4;
-export const PUZZLE_TIME_MS = 60_000;          // overall countdown to solve them all
-export const PUZZLE_XP_PER_CORRECT = 20;
-export const PUZZLE_PERFECT_BONUS = 20;        // extra for clearing all of them
 
 /** One sub-puzzle inside the daily challenge. */
 export interface PuzzleStep {

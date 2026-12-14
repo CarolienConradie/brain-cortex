@@ -1,11 +1,10 @@
 import {
   assessUnlock,
-  deriveHighestUnlocked,
   MasterySessionLike,
 } from '../masteryEngine';
 import { LevelProgression } from '../engines/levelSpec';
 
-// Two-level progression used for most cases — keeps the unlock target obvious.
+// Two-level progression used for most cases, keeps the unlock target obvious.
 function progressionWith(criteria: Partial<import('../engines/levelSpec').UnlockCriteria>): LevelProgression {
   return {
     exerciseType: 'multiplication',
@@ -37,7 +36,7 @@ const session = (overrides: Partial<MasterySessionLike> = {}): MasterySessionLik
   ...overrides,
 });
 
-describe('assessUnlock — empty / boundary cases', () => {
+describe('assessUnlock: empty / boundary cases', () => {
   it('returns not-ready and zero progress when no sessions yet', () => {
     const r = assessUnlock(progressionWith({ minSessions: 3 }), 1, []);
     expect(r.ready).toBe(false);
@@ -60,14 +59,14 @@ describe('assessUnlock — empty / boundary cases', () => {
   });
 
   it('does not unlock when the level has no criteria (would auto-grant)', () => {
-    // assessUnlock requires at least one criterion to mark ready — guards
+    // assessUnlock requires at least one criterion to mark ready, guards
     // against accidental "always unlocked" behaviour from an empty unlock.
     const r = assessUnlock(progressionWith({}), 1, [session()]);
     expect(r.ready).toBe(false);
   });
 });
 
-describe('assessUnlock — individual criteria', () => {
+describe('assessUnlock: individual criteria', () => {
   it('minSessions unlocks once count is met', () => {
     const prog = progressionWith({ minSessions: 3 });
     const hist = [session(), session(), session()];
@@ -119,7 +118,7 @@ describe('assessUnlock — individual criteria', () => {
   });
 
   it('minStreak uses minAccuracy as the bar when both are set', () => {
-    // All four sessions clear the 0.8 bar but none are perfect — proves the
+    // All four sessions clear the 0.8 bar but none are perfect, proves the
     // streak counts "above bar" rather than "perfect only".
     const prog = progressionWith({ minAccuracy: 0.8, minStreak: 3 });
     const hist = [
@@ -137,7 +136,7 @@ describe('assessUnlock — individual criteria', () => {
     const hist = [
       session({ accuracy: 1 }),
       session({ accuracy: 1 }),
-      session({ accuracy: 0.3 }),  // most recent — breaks the streak
+      session({ accuracy: 0.3 }),  // most recent, breaks the streak
     ];
     const r = assessUnlock(prog, 1, hist);
     expect(r.ready).toBe(false);
@@ -199,7 +198,7 @@ describe('assessUnlock — individual criteria', () => {
   });
 });
 
-describe('assessUnlock — composite & filtering', () => {
+describe('assessUnlock: composite & filtering', () => {
   it('requires every criterion to be met', () => {
     const prog = progressionWith({ minSessions: 3, minAccuracy: 0.9 });
     const hist = [
@@ -208,7 +207,7 @@ describe('assessUnlock — composite & filtering', () => {
       session({ accuracy: 1 }),
     ];
     expect(assessUnlock(prog, 1, hist).ready).toBe(true);
-    // Now break accuracy — should fail even though session count is met.
+    // Now break accuracy, should fail even though session count is met.
     const hist2 = [
       session({ accuracy: 0.5 }),
       session({ accuracy: 0.5 }),
@@ -220,7 +219,7 @@ describe('assessUnlock — composite & filtering', () => {
   it('ignores sessions from other levels', () => {
     const prog = progressionWith({ minSessions: 2 });
     const hist = [
-      session({ level: 2 }),  // wrong level — ignored
+      session({ level: 2 }),  // wrong level, ignored
       session({ level: 1 }),
     ];
     const r = assessUnlock(prog, 1, hist);
@@ -237,36 +236,7 @@ describe('assessUnlock — composite & filtering', () => {
   });
 });
 
-describe('deriveHighestUnlocked', () => {
-  it('walks forward through cleared levels and stops at the first gap', () => {
-    const prog: LevelProgression = {
-      exerciseType: 'multiplication',
-      levels: [
-        { level: 1, label: 'L1', mechanics: [], vector: {}, unlock: { minSessions: 1 } },
-        { level: 2, label: 'L2', mechanics: [], vector: {}, unlock: { minSessions: 2 } },
-        { level: 3, label: 'L3', mechanics: [], vector: {}, unlock: {} },
-      ],
-    };
-    const hist = [
-      session({ level: 1 }),
-      session({ level: 2 }),  // only one at level 2 — short of the bar
-    ];
-    expect(deriveHighestUnlocked(prog, hist)).toBe(2);
-  });
-
-  it('caps at the last level number', () => {
-    const prog: LevelProgression = {
-      exerciseType: 'multiplication',
-      levels: [
-        { level: 1, label: 'L1', mechanics: [], vector: {}, unlock: { minSessions: 1 } },
-        { level: 2, label: 'L2', mechanics: [], vector: {}, unlock: {} },
-      ],
-    };
-    expect(deriveHighestUnlocked(prog, [session({ level: 1 })])).toBe(2);
-  });
-});
-
-describe('minItemsMastered — gating on the body of facts, not the session count', () => {
+describe('minItemsMastered: gating on the body of facts, not the session count', () => {
   const prog = progressionWith({ minSessions: 1, minItemsMastered: 52 });
   const hist = [session({ level: 1, accuracy: 1 })];
 
@@ -292,7 +262,7 @@ describe('minItemsMastered — gating on the body of facts, not the session coun
 
   it('treats a missing context as nothing mastered rather than as a pass', () => {
     // A caller that forgets to supply the count must not accidentally unlock
-    // the level — fail closed.
+    // the level, fail closed.
     expect(assessUnlock(prog, 1, hist).ready).toBe(false);
   });
 

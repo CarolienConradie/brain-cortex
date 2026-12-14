@@ -18,7 +18,7 @@ const SESSIONS = 'sessions';
  * the record of what they keep getting wrong. All were local-only, so a
  * reinstall silently wiped months of work.
  *
- * Every extra field is optional — documents written before they existed load
+ * Every extra field is optional, documents written before they existed load
  * fine.
  */
 export interface CloudSnapshot extends ProgressSnapshot {
@@ -30,7 +30,7 @@ export interface CloudSnapshot extends ProgressSnapshot {
 /**
  * Fetch a user's progress snapshot from Firestore.
  * Returns null if no cloud document exists. Throws on network/permission errors
- * (callers swallow — the app is local-first).
+ * (callers swallow, the app is local-first).
  */
 export async function pullProgress(uid: string): Promise<CloudSnapshot | null> {
   const db = getFirebaseDb();
@@ -50,7 +50,7 @@ export async function pushProgress(uid: string, snapshot: CloudSnapshot): Promis
 
 /**
  * Append one finished session to the cloud event log as an immutable document
- * (`sessions/{id}`), tagged with the owner's uid. Idempotent — re-uploading the
+ * (`sessions/{id}`), tagged with the owner's uid. Idempotent, re-uploading the
  * same session id overwrites the identical doc. Offline writes are queued by
  * Firestore and flushed on reconnect. Callers fire-and-forget (best effort);
  * the local event log remains the source of truth on-device.

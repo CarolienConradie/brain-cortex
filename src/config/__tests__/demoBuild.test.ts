@@ -257,7 +257,7 @@ describe('sign-up is gone from the screens', () => {
   it('shows the demo banner only in the demo build', () => {
     expect(read('App.tsx')).toContain('{IS_DEMO_BUILD && <DemoBanner />}');
     expect(read('src/config/appMode.ts')).toContain(
-      "DEMO_BANNER_TEXT = 'Demo — nothing here is saved to an account.'",
+      "DEMO_BANNER_TEXT = 'Demo: nothing here is saved to an account.'",
     );
   });
 });

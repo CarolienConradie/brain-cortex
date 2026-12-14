@@ -19,7 +19,7 @@ export { buildSessionLog, manualToSessionLog } from '../utils/sessionLog';
 const CAP = 5000; // plenty for a personal study; export regularly to keep everything
 
 /**
- * Best-effort upload of a finished session to the cloud event log — only for a
+ * Best-effort upload of a finished session to the cloud event log, only for a
  * signed-in (non-demo) user who has opted in to research. Fire-and-forget: offline writes
  * are queued by Firestore, and the local log is always the on-device source of
  * truth, so a failure here is harmless.

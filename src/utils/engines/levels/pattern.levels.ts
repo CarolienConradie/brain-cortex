@@ -6,7 +6,7 @@ import { LevelProgression } from '../levelSpec';
  * The mechanic axis here is rule complexity + distractor count, with a final
  * boss that adds time pressure on top:
  *
- *   L1 small arithmetic only, 3 distractors — the trainer level
+ *   L1 small arithmetic only, 3 distractors, the trainer level
  *   L2 wider arithmetic step (mechanic: extraRules)
  *   L3 + increasing-difference rules mixed in
  *   L4 + geometric mixed in; 4 distractors (mechanic: distractors)
@@ -131,7 +131,7 @@ export const patternProgression: LevelProgression = {
       mechanics: ['distractors', 'timePressure'],
       vector: {
         parTimeMs: 6_500,
-        // Extra distractor — now 7 tiles to scan instead of 6.
+        // Extra distractor, now 7 tiles to scan instead of 6.
         distractorCount: 6,
         custom: {
           legacyDifficulty: 'hard',

@@ -24,7 +24,7 @@ describe('every reasoning variant', () => {
       expect(p.clues.length).toBeGreaterThan(0);
       // The answer must be among the choices, or the puzzle is unwinnable.
       expect(p.choices).toContain(p.answer);
-      // No duplicate options — two identical choices means two right answers.
+      // No duplicate options, two identical choices means two right answers.
       expect(new Set(p.choices).size).toBe(p.choices.length);
       expect(p.choices.length).toBeGreaterThanOrEqual(2);
       expect(p.title && p.emoji && p.blurb).toBeTruthy();
@@ -108,7 +108,7 @@ describe('knights and knaves', () => {
       for (let mask = 0; mask < 1 << people.length; mask++) {
         const w = people.map((_, i) => Boolean(mask & (1 << i)));
         const ok = conditions.every((c) => {
-          // "X and Y are the same kind" — the speaker is always X here.
+          // "X and Y are the same kind", the speaker is always X here.
           const claim = c.sameKind
             ? w[c.speaker] === w[people.findIndex((n, i) => i !== c.speaker && c.sameKind && quotedTarget(p.clues, c.speaker, people) === i)]
             : c.claimsKnave ? !w[c.target] : w[c.target];
@@ -145,7 +145,7 @@ describe('balance', () => {
 });
 
 describe('weighing', () => {
-  it('answers with ceil(log3 n) — each weighing splits three ways', () => {
+  it('answers with ceil(log3 n): each weighing splits three ways', () => {
     sample('weighing', 40).forEach((p) => {
       const n = Number(p.scenario.match(/have (\d+) coins/)![1]);
       expect(Number(p.answer)).toBe(Math.ceil(Math.log(n) / Math.log(3) - 1e-9));

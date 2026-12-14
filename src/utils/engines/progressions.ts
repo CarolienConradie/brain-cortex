@@ -36,7 +36,7 @@ const SCAFFOLDED: ExerciseType[] = [
  *   - This lets us roll out the new level system one exercise at a time
  *     without forcing every engine to be migrated in lockstep.
  *
- * Exercises with no progression registered behave as before — the store
+ * Exercises with no progression registered behave as before, the store
  * sees `getProgression(type) === undefined` and skips unlock evaluation
  * entirely (no levels tracked, no toast events, no behaviour change).
  */

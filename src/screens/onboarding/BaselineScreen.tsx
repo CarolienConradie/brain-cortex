@@ -9,8 +9,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CognitiveDomain, ExerciseQuestion, ExerciseType, InteractionKind } from '../../types';
 import { baselineEngines } from './baselineScript';
-import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../constants/theme';
-import { getAvailableEngines, ExerciseEngine } from '../../utils/engines';
+import { Colors, DomainText, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../constants/theme';
+import { ExerciseEngine } from '../../utils/engines';
 import { useProgressStore } from '../../store/progressStore';
 import { useEventLogStore, QuestionLog } from '../../store/eventLogStore';
 import { DOMAIN_META } from '../../constants/domains';
@@ -180,7 +180,7 @@ export default function BaselineScreen() {
           <Text style={styles.introEmoji}>🧠</Text>
           <Text style={styles.introTitle}>Let's find your starting point</Text>
           <Text style={styles.introBody}>
-            A quick calibration across {domainCount} skills — about 2 minutes. There's no pass or fail;
+            A quick calibration across {domainCount} skills, about 2 minutes. There's no pass or fail;
             just answer as best you can so we can track your progress from day one.
           </Text>
           <View style={styles.introActions}>
@@ -223,7 +223,7 @@ export default function BaselineScreen() {
                 <View style={{ flex: 1 }}>
                   <View style={styles.summaryRowTop}>
                     <Text style={styles.summaryRowLabel}>{meta.label}</Text>
-                    <Text style={[styles.summaryRowScore, { color: meta.color }]}>
+                    <Text style={[styles.summaryRowScore, { color: DomainText[domain] }]}>
                       {score}
                       <Text style={styles.summaryRowMax}>/100</Text>
                     </Text>
@@ -264,11 +264,11 @@ export default function BaselineScreen() {
         <View style={styles.quizHeaderTop}>
           <View style={[styles.domainChip, { backgroundColor: `${meta.color}18` }]}>
             <Text style={styles.domainChipIcon}>{meta.icon}</Text>
-            <Text style={[styles.domainChipLabel, { color: meta.color }]}>{meta.label}</Text>
+            <Text style={[styles.domainChipLabel, { color: DomainText[current.engine.meta.domain] }]}>{meta.label}</Text>
           </View>
           <Text style={styles.quizCounter}>{index + 1} / {script.length}</Text>
         </View>
-        <ProgressBar progress={(index + 1) / script.length} color={Colors.primary} height={6} />
+        <ProgressBar progress={(index + 1) / script.length} color={Colors.primaryText} height={6} />
       </View>
 
       <View style={styles.quizBody}>

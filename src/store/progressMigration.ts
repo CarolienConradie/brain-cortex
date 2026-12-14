@@ -4,7 +4,7 @@ import { getEngine } from '../utils/engines';
 /**
  * Per-exercise-type level state. Lives here (and is re-exported from
  * progressStore) so the migration can reference it without pulling in the
- * full Zustand/AsyncStorage module graph — keeps the migrate function
+ * full Zustand/AsyncStorage module graph, keeps the migrate function
  * unit-testable in node.
  */
 export interface ExerciseLevelState {
@@ -105,7 +105,7 @@ export function migrateProgressStore(persisted: any, version: number): any {
         const level = DIFF_TO_LEVEL[adaptive] ?? 1;
         exerciseLevels[type] = { highestUnlocked: level, currentLevel: level };
       } catch {
-        // Unknown / unregistered engine — skip silently.
+        // Unknown / unregistered engine, skip silently.
       }
     });
     current = { ...current, exerciseLevels };

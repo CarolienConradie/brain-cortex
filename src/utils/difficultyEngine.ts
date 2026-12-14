@@ -15,7 +15,7 @@ const PROMOTE_SPEED      = 0.35;  // answered 35%+ faster than par time
 const PROMOTE_THRESHOLD  = 0.72;  // weighted readiness score needed
 
 // Confidence gate. We require the Wilson lower bound on accuracy to sit above
-// this floor before promoting — this stops a lucky 3-session streak from
+// this floor before promoting, this stops a lucky 3-session streak from
 // pushing a coin-flip player up a tier. See ADR-0003.
 const PROMOTE_WILSON_FLOOR = 0.80;
 // Approximate questions per session (used to convert per-session accuracy back
@@ -33,7 +33,7 @@ const DEMOTE_COMBINED_S  = 0.12;  // AND below 12% speed ratio → demote
 
 // Recency weight: the most recent session in the window gets weight 1, the
 // second-most-recent 0.8, then 0.64, etc. Keeps a stale hot streak from
-// blocking a demotion when the player has plainly stalled, and vice versa —
+// blocking a demotion when the player has plainly stalled, and vice versa,
 // a strong recent turnaround is felt before the trailing average catches up.
 const RECENCY_DECAY = 0.8;
 
@@ -52,7 +52,7 @@ export interface PerformanceMetrics {
   avgSpeedRatio: number;     // 0–1 (how far under par time, 1 = instant)
   consistency: number;       // 0–1 (1 = perfectly consistent)
   accuracyTrend: number;     // −1 to +1 (positive = improving)
-  /** Wilson lower bound on accuracy at 90% confidence — used to gate promotion. */
+  /** Wilson lower bound on accuracy at 90% confidence, used to gate promotion. */
   accuracyLowerBound: number;
 }
 
@@ -71,8 +71,8 @@ export interface DifficultyAssessment {
 
 /**
  * Resolve the reference par time for a session. Prefers the per-(engine, level)
- * value authored in the level spec — Number Memory at "medium" is not the same
- * pace as Mental Math at "medium" — and falls back to the global per-difficulty
+ * value authored in the level spec, Number Memory at "medium" is not the same
+ * pace as Mental Math at "medium", and falls back to the global per-difficulty
  * table for legacy sessions that predate the level system (`level` unset) or
  * for engines that haven't been level-migrated yet.
  */
@@ -153,7 +153,7 @@ export function assessDifficulty(
   const sessionCount = relevant.length;
 
   // Recency weights: [w^(n-1), ..., w^1, w^0]. Oldest gets the smallest weight,
-  // newest gets 1. Normalised so they sum to `sessionCount` — that way the
+  // newest gets 1. Normalised so they sum to `sessionCount`, that way the
   // weighted average has the same scale as an unweighted average and the
   // downstream thresholds don't need re-tuning.
   const rawWeights = relevant.map((_, i) => RECENCY_DECAY ** (sessionCount - 1 - i));
@@ -186,7 +186,7 @@ export function assessDifficulty(
   const trials = sessionCount * ASSUMED_QUESTIONS_PER_SESSION;
   // Recency-weighted successes: same weights as the accuracy average, so the
   // Wilson gate reflects "how the player is trending", not "how they used to
-  // look". Kept continuous — rounding per-session can round *up* a borderline
+  // look". Kept continuous, rounding per-session can round *up* a borderline
   // 0.85 to a value that clears the gate by accident.
   const successes = relevant.reduce(
     (s, r, i) => s + r.accuracy * ASSUMED_QUESTIONS_PER_SESSION * weights[i],
@@ -215,7 +215,7 @@ export function assessDifficulty(
       confidence: 0,
       reasoning: sessionCount === 0
         ? `No sessions yet at ${DIFFICULTY_LABELS[currentDifficulty]}.`
-        : `${sessionCount} session so far — need ${needed} more to calibrate.`,
+        : `${sessionCount} session so far, need ${needed} more to calibrate.`,
       encouragement: `Play ${needed + 1} session${needed !== 0 ? 's' : ''} at this difficulty to unlock adaptive tracking 🎯`,
       metrics: { ...metrics, accuracyLowerBound: 0 },
     };
@@ -271,28 +271,28 @@ export function assessDifficulty(
   let encouragement: string;
 
   if (direction === 'up') {
-    reasoning = `${accPct}% accuracy, ${spdPct}% speed — you've mastered ${DIFFICULTY_LABELS[currentDifficulty]}.`;
+    reasoning = `${accPct}% accuracy, ${spdPct}% speed. You've mastered ${DIFFICULTY_LABELS[currentDifficulty]}.`;
     encouragement = `Time for ${nextLabel}! You've earned it 🔥`;
   } else if (direction === 'down') {
-    reasoning = `${accPct}% accuracy at ${DIFFICULTY_LABELS[currentDifficulty]} — let's build more consistency.`;
+    reasoning = `${accPct}% accuracy at ${DIFFICULTY_LABELS[currentDifficulty]}. Let's build more consistency.`;
     encouragement = `${prevLabel} will rebuild your momentum 🌱`;
   } else if (readinessScore >= 0.85 && canPromote) {
-    reasoning = `${accPct}% accuracy — almost ready for the next level!`;
+    reasoning = `${accPct}% accuracy, almost ready for the next level!`;
     encouragement = `One more strong session could unlock ${nextLabel}! ⭐`;
   } else if (readinessScore >= 0.55 && canPromote) {
     reasoning = `${accPct}% accuracy · ${spdPct}% speed · ${rdnPct}% readiness.`;
     encouragement = accuracyTrend > 0.15
-      ? `You're trending up — keep that momentum! 📈`
+      ? `You're trending up. Keep that momentum! 📈`
       : `Consistency is building. Focus on speed next 💪`;
   } else if (readinessScore >= 0.30) {
-    reasoning = `${accPct}% accuracy — you're finding your groove at ${DIFFICULTY_LABELS[currentDifficulty]}.`;
+    reasoning = `${accPct}% accuracy. You're finding your groove at ${DIFFICULTY_LABELS[currentDifficulty]}.`;
     encouragement = accuracyTrend > 0
-      ? `Accuracy improving — you're on the right track 🧠`
+      ? `Accuracy improving: you're on the right track 🧠`
       : `Aim for 85% accuracy to unlock ${nextLabel ?? 'the next level'}`;
   } else {
-    reasoning = `${accPct}% accuracy — this difficulty is a good challenge.`;
+    reasoning = `${accPct}% accuracy. This difficulty is a good challenge.`;
     encouragement = accuracyTrend > 0.1
-      ? `You're improving — keep pushing! 📈`
+      ? `You're improving. Keep pushing! 📈`
       : `Focus on getting each answer right before going fast 🎯`;
   }
 
@@ -330,7 +330,7 @@ export function stepWithinSession(current: Difficulty, recentCorrect: boolean[])
   return current;
 }
 
-// Convenience wrapper — returns just the recommended difficulty
+// Convenience wrapper, returns just the recommended difficulty
 export function getAdaptiveDifficulty(
   history: SessionRecord[],
   currentAdaptive: Difficulty,

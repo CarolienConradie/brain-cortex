@@ -1,4 +1,4 @@
-// Streak arithmetic. Pure — no store, no side effects. All the "did today
+// Streak arithmetic. Pure, no store, no side effects. All the "did today
 // count, did we bank a shield" reasoning lives here.
 
 const SHIELD_INTERVAL = 7;     // one shield banked every N consecutive days
@@ -38,7 +38,7 @@ export function nextStreakAfterActivity(prev: {
         : prev.recoveryShields;
     return { streak, recoveryShields };
   }
-  // Missed one or more days — reset to a fresh streak of 1.
+  // Missed one or more days, reset to a fresh streak of 1.
   return { streak: 1, recoveryShields: prev.recoveryShields };
 }
 
@@ -65,7 +65,7 @@ export function resolveStreakBreak(prev: {
 /**
  * Proactive rest day: the user explicitly spends a banked shield to "cover"
  * today so they can skip training without losing their streak. Distinct from
- * `resolveStreakBreak` — that one runs automatically at cold-start, this one
+ * `resolveStreakBreak`, that one runs automatically at cold-start, this one
  * runs on a deliberate tap. Returns null when the player cannot rest today:
  *   - no shields banked
  *   - already trained (or rested) today
@@ -84,7 +84,7 @@ export function applyRestDay(prev: {
   if (prev.recoveryShields <= 0) return null;
   if (prev.lastActiveDate === prev.today) return null;
 
-  // Advance the streak the same way an actual training day would — but only
+  // Advance the streak the same way an actual training day would, but only
   // if the previous state was contiguous. A rest day after a multi-day gap
   // starts a fresh streak of 1 (same rule as a real training day would).
   const isContiguous = prev.lastActiveDate === null || prev.lastActiveDate === prev.yesterday;

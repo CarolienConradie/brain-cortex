@@ -99,7 +99,7 @@ describe('manualToSessionLog', () => {
   });
 });
 
-describe('sessionLog — research completeness', () => {
+describe('sessionLog: research completeness', () => {
   const q = (over: Partial<QuestionResult> = {}): QuestionResult => ({
     question: { id: 'q', displayText: '2 + 2', payload: {} },
     exerciseType: 'mental-math',
@@ -162,7 +162,7 @@ describe('sessionLog — research completeness', () => {
     expect(log.calibration).toBe(0.82);
   });
 
-  it('captures the UFOV exposure — the measure that paradigm exists to produce', () => {
+  it('captures the UFOV exposure: the measure that paradigm exists to produce', () => {
     const log = buildSessionLog(
       session({
         exerciseType: 'ufov',

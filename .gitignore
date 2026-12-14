@@ -13,10 +13,6 @@ expo-env.d.ts
 # Test coverage output
 coverage/
 
-# Next.js (docs site)
-.next/
-docs/out/
-
 # Analysis outputs + exported personal data
 analysis/plots/
 analysis/deep_plots/
@@ -45,18 +41,18 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files — keep the .example template committed
+# local env files, keep the .example template committed
 .env
 .env.*
 .env*.local
 !.env.example
 !.env.example
 
-# Firebase deploy cache — a local record of which files were last uploaded,
+# Firebase deploy cache, a local record of which files were last uploaded,
 # rewritten on every deploy and meaningless to anyone else.
 .firebase/
 
-# Firebase native config (contains API keys — add your own)
+# Firebase native config (contains API keys, add your own)
 google-services.json
 GoogleService-Info.plist
 firebase-adminsdk*.json

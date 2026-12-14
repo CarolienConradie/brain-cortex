@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Brain Cortex — analysis runner.
+# Brain Cortex, analysis runner.
 # Activates the local venv (creating it on first run), optionally pulls every
 # user's sessions from Firestore, then runs the improvement analysis. No need to
 # remember the activate/deactivate dance.
@@ -17,7 +17,7 @@ PY="$VENV/bin/python"
 
 # First run: create the isolated env and install deps (keeps your base env clean).
 if [ ! -x "$PY" ]; then
-  echo "First run — setting up the analysis venv..."
+  echo "First run, setting up the analysis venv..."
   python3 -m venv "$VENV"
   "$VENV/bin/pip" install -q --upgrade pip
   "$VENV/bin/pip" install -q firebase-admin pandas numpy matplotlib

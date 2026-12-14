@@ -22,7 +22,7 @@ describe('baseline engine selection', () => {
   });
 
   it('still covers every cognitive domain', () => {
-    // The filter must not quietly drop a whole domain — the baseline's job is
+    // The filter must not quietly drop a whole domain, the baseline's job is
     // to give each one a starting score.
     const covered = new Set(baselineEngines().map((e) => e.meta.domain));
     DOMAIN_ORDER.forEach((d) => {

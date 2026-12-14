@@ -191,7 +191,7 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 /**
- * Resolve a hint level (0/1/2) from a vector, defaulting to 2 — the legacy
+ * Resolve a hint level (0/1/2) from a vector, defaulting to 2, the legacy
  * "hint is the question" behaviour.
  *   - 2: hint shown inline as displayText (original UX)
  *   - 1: hint hidden behind an on-demand "💡 Hint" button (counts toward

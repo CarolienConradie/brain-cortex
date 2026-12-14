@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, ViewStyle } from 'react-native';
+import { spring } from '../utils/motion';
 import { Colors, FontSize, FontWeight } from '../constants/theme';
 
 interface Props {
@@ -17,7 +18,7 @@ export default function ProgressBar({
   progress,
   label,
   showPercent = false,
-  color = Colors.primary,
+  color = Colors.primaryText,
   trackColor = Colors.surfaceAlt,
   height = 8,
   style,
@@ -28,7 +29,7 @@ export default function ProgressBar({
 
   useEffect(() => {
     if (animated) {
-      Animated.spring(widthAnim, {
+      spring(widthAnim, {
         toValue: clampedProgress,
         useNativeDriver: false,
         tension: 60,
@@ -86,7 +87,7 @@ const styles = StyleSheet.create({
   percent: {
     fontSize: FontSize.sm,
     fontWeight: FontWeight.semibold,
-    color: Colors.primary,
+    color: Colors.primaryText,
   },
   track: { width: '100%', overflow: 'hidden' },
   fill: {},

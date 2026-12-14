@@ -1,6 +1,6 @@
 import { migrateProgressStore } from '../../store/progressMigration';
 
-describe('migrateProgressStore — null / empty input', () => {
+describe('migrateProgressStore: null / empty input', () => {
   it('returns null untouched', () => {
     expect(migrateProgressStore(null, 1)).toBeNull();
   });
@@ -11,7 +11,7 @@ describe('migrateProgressStore — null / empty input', () => {
   });
 });
 
-describe('migrateProgressStore — v0 → v2', () => {
+describe('migrateProgressStore: v0 → v2', () => {
   it('folds legacy multiplication state into the speed domain and seeds exerciseLevels', () => {
     const v0 = {
       brainScore: 72,
@@ -40,7 +40,7 @@ describe('migrateProgressStore — v0 → v2', () => {
   });
 });
 
-describe('migrateProgressStore — v1 → v2', () => {
+describe('migrateProgressStore: v1 → v2', () => {
   it('seeds exerciseLevels from each session-history exercise type', () => {
     const v1 = {
       domains: {

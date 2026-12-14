@@ -7,14 +7,14 @@ import { Colors } from '../../../constants/theme';
  *
  * These were emoji (🚗 / 🚚), which is a real problem for this exercise
  * specifically: emoji are rendered by the platform's own font, so the two
- * targets look materially different on iOS, Android and web — different
+ * targets look materially different on iOS, Android and web, different
  * shapes, different colours, different amounts of ink. In an exercise where
  * how easily you can tell the two apart *is* the measurement, that means the
  * task was quietly harder or easier depending on the device, and a threshold
  * measured on one wouldn't mean the same on another.
  *
  * Drawn instead: the same two silhouettes everywhere, matched in bounding box
- * and roughly in ink area, distinguished by outline — a car is low with a
+ * and roughly in ink area, distinguished by outline, a car is low with a
  * sloped cabin, a truck is tall and boxy. That's the contrast the original
  * ACTIVE task used, and it survives being flashed for 160ms.
  */

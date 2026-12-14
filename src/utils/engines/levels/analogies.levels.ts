@@ -104,7 +104,7 @@ export const analogiesProgression: LevelProgression = {
       mechanics: ['distractors', 'timePressure', 'abstraction'],
       vector: {
         hintLevel: 0,
-        // Six distractors — three rows of two for a longer scan.
+        // Six distractors, three rows of two for a longer scan.
         distractorCount: 6,
         parTimeMs: 5_500,
         custom: { pool: 'hard', closeDistractors: true, legacyDifficulty: 'hard' },

@@ -1,7 +1,7 @@
 import { memoryEngine } from '../engines/memory';
 import { DifficultyVector } from '../engines/levelSpec';
 
-describe('memoryEngine — back-compat (no vector)', () => {
+describe('memoryEngine: back-compat (no vector)', () => {
   it('parTimeMs and studyDurationMs fall back to legacy values', () => {
     expect(memoryEngine.parTimeMs('medium')).toBe(18_000);
     expect(memoryEngine.studyDurationMs?.('hard')).toBe(6_500);
@@ -12,12 +12,12 @@ describe('memoryEngine — back-compat (no vector)', () => {
     const seq = q.payload?.sequence as string[];
     expect(seq).toHaveLength(3); // easy = 3
     expect(q.payload?.recall).toBe('forward');
-    // Default pool is fruits — every sequence symbol should be an emoji.
+    // Default pool is fruits, every sequence symbol should be an emoji.
     seq.forEach((s) => expect(s.length).toBeGreaterThan(0));
   });
 });
 
-describe('memoryEngine — vector overrides', () => {
+describe('memoryEngine: vector overrides', () => {
   it('uses vector itemCount / distractorCount / studyMs / parTimeMs', () => {
     const v: DifficultyVector = {
       itemCount: 5,
@@ -64,7 +64,7 @@ describe('memoryEngine — vector overrides', () => {
     }
   });
 
-  it('shape glyphs are all visually distinct — no near-identical pairs', () => {
+  it('shape glyphs are all visually distinct: no near-identical pairs', () => {
     // Regression guard for the old pool, which paired ◆/◇, ⬢/⬟, ▲/▽/◢ and ●/◐.
     // Those made the exercise a discrimination test rather than a memory test.
     const v: DifficultyVector = { itemCount: 12, distractorCount: 0, custom: { pool: 'shapes' } };
@@ -101,7 +101,7 @@ describe('memoryEngine — vector overrides', () => {
   });
 
   it('partial vector falls back per-field to legacy defaults', () => {
-    // Only parTimeMs overridden — length/distractors should still be from `hard`.
+    // Only parTimeMs overridden, length/distractors should still be from `hard`.
     const v: DifficultyVector = { parTimeMs: 99_999 };
     expect(memoryEngine.parTimeMs('hard', v)).toBe(99_999);
     const q = memoryEngine.generateOne('hard', v);

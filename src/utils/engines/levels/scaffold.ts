@@ -2,7 +2,7 @@ import { ExerciseType } from '../../../types';
 import { LevelProgression } from '../levelSpec';
 
 /**
- * Scaffold progression — a 4-level ladder mapped to the legacy beginner /
+ * Scaffold progression, a 4-level ladder mapped to the legacy beginner /
  * easy / medium / hard difficulties.
  *
  * Used for engines that haven't yet been migrated to consume `DifficultyVector`
@@ -56,7 +56,7 @@ export function makeScaffoldProgression(type: ExerciseType): LevelProgression {
           parTimeMs: 6_000,
           custom: { legacyDifficulty: 'hard' },
         },
-        // Top of the scaffold — future per-engine PRs add a real boss above.
+        // Top of the scaffold, future per-engine PRs add a real boss above.
         unlock: {},
       },
     ],

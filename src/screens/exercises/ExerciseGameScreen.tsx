@@ -6,10 +6,10 @@ import {
   StyleSheet,
   Animated,
   TouchableOpacity,
-  Alert,
   Platform,
   KeyboardAvoidingView,
 } from 'react-native';
+import { timing, spring } from '../../utils/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
@@ -61,7 +61,7 @@ const FEEDBACK_MS = 900;
 const COUNTDOWN_START = 3;
 const RESPONSE_TIME_CAP_MS = 60_000; // data hygiene: ignore "walked away" outliers
 /** Side of the square UFOV display. Fixed so eccentricity means the same
- *  thing on every device — a peripheral target that drifts closer on a small
+ *  thing on every device, a peripheral target that drifts closer on a small
  *  screen would quietly make the exercise easier there. */
 const UFOV_SIZE = 300;
 
@@ -94,7 +94,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const useVector = levelVector != null;
 
   // ── Difficulty sweet spot ──
-  // Hold the player near 85% correct — the training accuracy that maximises
+  // Hold the player near 85% correct, the training accuracy that maximises
   // rate of learning (Wilson et al., 2019). `intensity` is where they sit
   // inside the chosen level; it rides a weighted staircase during the session
   // and is remembered between them. See utils/adaptiveDifficulty.
@@ -103,7 +103,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const progression = useMemo(() => getProgression(exerciseType), [exerciseType]);
   const calibrationAtStart = useMemo(
     () => (level == null ? null : getCalibration(exerciseType, level)),
-    // Read once per session — this must not change underneath a running game.
+    // Read once per session, this must not change underneath a running game.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [exerciseType, level],
   );
@@ -193,8 +193,8 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     countdownScale.setValue(0.4);
     countdownOpacity.setValue(0);
     Animated.parallel([
-      Animated.spring(countdownScale, { toValue: 1, tension: 120, friction: 6, useNativeDriver: true }),
-      Animated.timing(countdownOpacity, { toValue: 1, duration: 150, useNativeDriver: true }),
+      spring(countdownScale, { toValue: 1, tension: 120, friction: 6, useNativeDriver: true }),
+      timing(countdownOpacity, { toValue: 1, duration: 150, useNativeDriver: true }),
     ]).start();
   }, []);
 
@@ -259,7 +259,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     currentQuestionRef.current = q;
     currentParTimeRef.current = qEngine.parTimeMs(diff, vectorForCall);
 
-    // Per-question interaction wins over the engine's default — lets a single
+    // Per-question interaction wins over the engine's default, lets a single
     // engine emit different question formats (Mental Math mixes solve,
     // missing-operator, and compare formats per session).
     const questionInteraction = q.interaction ?? qEngine.meta.interaction;
@@ -271,7 +271,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     setHintRevealed(false);
 
     const studyMs = qEngine.studyDurationMs?.(diff, vectorForCall);
-    // Any interaction that declares a study duration gets a study phase —
+    // Any interaction that declares a study duration gets a study phase,
     // memory sequences show their symbols, UFOV runs its fixation → flash →
     // mask sequence.
     if (studyMs && (questionInteraction === 'sequence-recall' || questionInteraction === 'ufov')) {
@@ -284,7 +284,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
   const beginStudy = useCallback((index: number, studyMs: number, _q: ExerciseQuestion) => {
     setPhase('study');
     studyBarAnim.setValue(1);
-    const anim = Animated.timing(studyBarAnim, { toValue: 0, duration: studyMs, useNativeDriver: false });
+    const anim = timing(studyBarAnim, { toValue: 0, duration: studyMs, useNativeDriver: false });
     studyAnimRef.current = anim;
     anim.start();
     studyTimeoutRef.current = setTimeout(() => {
@@ -300,8 +300,8 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     questionSlide.setValue(24);
     questionOpacity.setValue(0);
     Animated.parallel([
-      Animated.spring(questionSlide, { toValue: 0, tension: 80, friction: 10, useNativeDriver: true }),
-      Animated.timing(questionOpacity, { toValue: 1, duration: 200, useNativeDriver: true }),
+      spring(questionSlide, { toValue: 0, tension: 80, friction: 10, useNativeDriver: true }),
+      timing(questionOpacity, { toValue: 1, duration: 200, useNativeDriver: true }),
     ]).start();
 
     // Focus the input only when *this question* uses numeric-input. Engines
@@ -353,12 +353,12 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     if (!question) return;
     const qEngine = currentEngineRef.current;
 
-    // No time limit — record the true time taken (capped only to keep an
+    // No time limit, record the true time taken (capped only to keep an
     // accidental "walked away" answer from skewing the speed data).
     const responseTime = Math.min(timer.getQuestionElapsed(), RESPONSE_TIME_CAP_MS);
 
     // Every decision about this answer is made in one place. See
-    // answerPipeline — the screen's job here is only to apply the result.
+    // answerPipeline, the screen's job here is only to apply the result.
     const outcome = resolveAnswer({
       engine: qEngine,
       question,
@@ -419,7 +419,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     }
 
     feedbackOpacity.setValue(0.9);
-    Animated.timing(feedbackOpacity, {
+    timing(feedbackOpacity, {
       toValue: 0,
       duration: FEEDBACK_MS - 100,
       useNativeDriver: true,
@@ -463,7 +463,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       sessionResult,
       source ?? (workoutDate ? 'workout' : 'train'),
       timer.getSessionStartMs(),
-      // Where the staircase settled — two sessions at "level 5" aren't
+      // Where the staircase settled, two sessions at "level 5" aren't
       // comparable without it.
       useVector && !marathon ? intensityRef.current : undefined,
     );
@@ -520,7 +520,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
         : mix
           ? `${DOMAIN_META[domain].label} mix`
           : engine.meta.title;
-  const tierBadgeColor = isBossRound ? Colors.warning : Colors.primary;
+  const tierBadgeColor = isBossRound ? Colors.warningText : Colors.primaryText;
 
   const STROOP_COLORS: Record<string, string> = {
     RED: '#E53E3E', BLUE: '#3182CE', GREEN: '#38A169',
@@ -552,8 +552,8 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     const label = phase === 'loading' ? '' : countdownNum === 0 ? 'GO!' : String(countdownNum);
     // Boss rounds get their own colour and label so the player knows this
     // session counts differently from a regular play.
-    const screenBg = isBossRound ? Colors.warning : Colors.primary;
-    // Countdown pill copy is keyed off the level system — the legacy
+    const screenBg = isBossRound ? Colors.warningStrong : Colors.primary;
+    // Countdown pill copy is keyed off the level system, the legacy
     // beginner/easy/medium/hard word never appears here. Sessions launched
     // outside the level ladder (workouts, "domain mix") show their context
     // instead of a fake difficulty.
@@ -649,7 +649,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
           </View>
         </View>
 
-        {/* Study countdown bar — only while memorising a sequence. A UFOV
+        {/* Study countdown bar, only while memorising a sequence. A UFOV
             trial is over in a couple of hundred milliseconds, so a countdown
             there would be pure distraction (and a cue to when the flash lands). */}
         {isStudy && !isUfov && (
@@ -686,7 +686,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
                 {/* Tier label: prefer the player-chosen level (e.g.
                     "Lv 1 · Apprentice"). Falls back to the engine title when a
                     legacy session has no level. We never surface the internal
-                    beginner/easy/medium/hard enum here — that would just
+                    beginner/easy/medium/hard enum here, that would just
                     contradict the level the player already picked. */}
                 <View style={[styles.difficultyBadgeSmall, { backgroundColor: `${tierBadgeColor}20` }]}>
                   <Text style={[styles.difficultyBadgeText, { color: tierBadgeColor }]}>
@@ -756,7 +756,7 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
               )}
 
               {/* On-demand hint for engines that emit payload.hintLevel === 1.
-                  Generic — any future engine with a `hint` field gets it free. */}
+                  Generic, any future engine with a `hint` field gets it free. */}
               {liveInteraction === 'multiple-choice' && question?.payload?.hintLevel === 1 && (
                 hintRevealed ? (
                   <Text style={styles.hintRevealed} numberOfLines={3}>
@@ -890,7 +890,7 @@ const styles = StyleSheet.create({
   },
   quitBtnText: { fontSize: 16, color: Colors.white, fontWeight: FontWeight.semibold },
   countdownNumber: { fontSize: 120, fontWeight: FontWeight.extrabold, color: Colors.white, lineHeight: 130 },
-  countdownSub: { fontSize: FontSize.lg, color: 'rgba(255,255,255,0.75)' },
+  countdownSub: { fontSize: FontSize.lg, color: 'rgba(255,255,255,0.9)' },
   difficultyPill: { marginTop: Spacing.lg, paddingHorizontal: 16, paddingVertical: 8, borderRadius: Radius.full },
   difficultyPillText: {
     fontSize: FontSize.sm,
@@ -931,17 +931,17 @@ const styles = StyleSheet.create({
   dotCorrect: { backgroundColor: Colors.success },
   dotWrong: { backgroundColor: Colors.error },
   scoreChip: { backgroundColor: Colors.primaryLight, paddingHorizontal: 10, paddingVertical: 5, borderRadius: Radius.full },
-  scoreChipText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.primary },
+  scoreChipText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.primaryText },
   topBarRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   bossChip: {
-    backgroundColor: '#FFF4E0',
+    backgroundColor: Colors.warningLight,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: Radius.full,
     borderWidth: 1,
     borderColor: Colors.warning,
   },
-  bossChipText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.warning },
+  bossChipText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.warningText },
   bossBanner: {
     position: 'absolute',
     top: 90,
@@ -972,8 +972,8 @@ const styles = StyleSheet.create({
   },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.md },
   questionCounter: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.textSecondary },
-  streakBadge: { backgroundColor: '#FFF4E0', paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.full },
-  streakText: { fontSize: FontSize.xs, fontWeight: FontWeight.bold, color: Colors.warning },
+  streakBadge: { backgroundColor: Colors.warningLight, paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.full },
+  streakText: { fontSize: FontSize.xs, fontWeight: FontWeight.bold, color: Colors.warningText },
   difficultyBadgeSmall: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.full },
   difficultyBadgeText: {
     fontSize: FontSize.xs,
@@ -1003,7 +1003,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  hintButtonText: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.primary },
+  hintButtonText: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.primaryText },
   hintRevealed: {
     marginTop: Spacing.sm,
     fontSize: FontSize.sm,

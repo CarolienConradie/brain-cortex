@@ -8,7 +8,7 @@ import {
 import { WorkoutCategory } from '../../types/workout';
 import { DifficultyVector } from './levelSpec';
 
-/** Static descriptor for an exercise type — drives catalog, scheduler, and UI. */
+/** Static descriptor for an exercise type, drives catalog, scheduler, and UI. */
 export interface ExerciseMeta {
   type: ExerciseType;
   title: string;
@@ -19,7 +19,7 @@ export interface ExerciseMeta {
   interaction: InteractionKind;
   /**
    * When true, this engine is excluded from the Train list and the workout
-   * scheduler — but it remains registered so historical session records that
+   * scheduler, but it remains registered so historical session records that
    * reference this type still render in Analytics and Results. Used to retire
    * an exercise when a successor lands (e.g. Mental Math superseded the
    * separate Addition and Multiplication drills).
@@ -29,7 +29,7 @@ export interface ExerciseMeta {
 
 /**
  * The contract every exercise type implements. The game screen, scheduler, and
- * scoring layer all talk to exercises through this interface — never to a
+ * scoring layer all talk to exercises through this interface, never to a
  * concrete exercise type. Adding a new exercise means implementing this once
  * and registering it in the engine registry.
  */
@@ -46,7 +46,7 @@ export interface ExerciseEngine {
   /** Generate a single question (for adaptive sessions). See `generate`. */
   generateOne(difficulty: Difficulty, vector?: DifficultyVector): ExerciseQuestion;
 
-  /** Per-question "par" time in ms — the reference for scaling speed points (not a limit). */
+  /** Per-question "par" time in ms, the reference for scaling speed points (not a limit). */
   parTimeMs(difficulty: Difficulty, vector?: DifficultyVector): number;
 
   /** Whether the user's raw answer string is correct for this question. */

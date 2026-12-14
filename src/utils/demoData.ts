@@ -1,4 +1,4 @@
-import { CognitiveDomain, ExerciseType, SessionResult } from '../types';
+import { CognitiveDomain, ExerciseType } from '../types';
 import {
   getProgressSnapshot,
   useProgressStore,
@@ -18,7 +18,7 @@ import { FactStats, allFacts, parseFactKey } from './factMastery';
  * Builds a realistic progress snapshot that showcases the level system:
  *   - User is at app level 3 with a 5-day streak.
  *   - Times Tables: cleared L1–L3, currently grinding L4 (partway to the L5
- *     unlock — accuracy bar met, streak bar not).
+ *     unlock, accuracy bar met, streak bar not).
  *   - Memory-sequence: cleared L1–L2, sitting on L3 Investigator.
  *   - Wide Vision: cleared L1, sitting on L2.
  *   - Pattern: cleared nothing yet, sitting on L1.
@@ -198,7 +198,7 @@ export function buildDemoSnapshot(): ProgressSnapshot {
     level: 3,
     brainScore: 68,
     streak: 6,
-    // One banked shield, and yesterday as the last active day — so the demo
+    // One banked shield, and yesterday as the last active day, so the demo
     // lands on the state where a rest day is actually available, rather than
     // showing the feature greyed out.
     recoveryShields: 1,
@@ -249,7 +249,7 @@ export function buildDemoFactStats(): FactStats {
       // Still losing these.
       stats[key] = { attempts: 5, correct: 2, streak: 0, lastSeen: seen, lastMs: 6_200, bestMs: 4_100 };
     } else if (anchored) {
-      // Known cold — fast enough to count as recall.
+      // Known cold, fast enough to count as recall.
       stats[key] = { attempts: 6, correct: 6, streak: 4, lastSeen: seen, lastMs: 1_100, bestMs: 900 };
     } else if (!hard) {
       // Right but still visibly working it out.
@@ -264,7 +264,7 @@ export function buildDemoFactStats(): FactStats {
 /** Where the staircase has settled for the exercises the demo has played. */
 export function buildDemoCalibration(): Record<string, LevelCalibration> {
   return {
-    // Comfortably on top of this level — the ladder should read "ready to move up".
+    // Comfortably on top of this level, the ladder should read "ready to move up".
     'times-tables:4': { intensity: 0.86, trials: 72, sessions: 6 },
     'memory-sequence:3': { intensity: 0.48, trials: 44, sessions: 4 },
     // Barely started, so the UI should say it's still calibrating.
@@ -303,7 +303,7 @@ export function buildDemoMistakes(): MistakeEntry[] {
  *
  * Covers the sibling stores too. The demo used to seed progress alone, which
  * meant every surface built on fact mastery, calibration or mistakes showed up
- * empty — the demo was quietly advertising a smaller app than the real one.
+ * empty, the demo was quietly advertising a smaller app than the real one.
  */
 export function applyDemoSnapshot(): void {
   useProgressStore.getState().hydrateFromCloud(buildDemoSnapshot());
@@ -379,7 +379,7 @@ export async function startDemoProfile(): Promise<void> {
 // Re-export the snapshot type for callers that want to inspect what they got.
 export type { ProgressSnapshot };
 
-// Silence unused-import lint if getProgressSnapshot is ever removed above —
+// Silence unused-import lint if getProgressSnapshot is ever removed above,
 // retained so future tooling (e.g. a "save current state as demo" button) can
 // round-trip through this module without an extra import.
 void getProgressSnapshot;

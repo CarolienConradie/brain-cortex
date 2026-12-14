@@ -55,7 +55,7 @@ export function applyLevelBest(
     previousBestScore,
     newBestScore: merged.bestScore,
     sessionScore: result.totalScore,
-    // Strictly greater than the previous best — a session that ties the
+    // Strictly greater than the previous best, a session that ties the
     // previous best is not a "new" best, just a repeat.
     isNewBest: result.totalScore > previousBestScore,
     previousStars,

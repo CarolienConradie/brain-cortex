@@ -79,21 +79,21 @@ export function getLast7DayStats(history: SessionRecord[]): DayStats[] {
 
 // ─── Per-session chart points (last N sessions) ───────────────────────────────
 
-export function getAccuracyPoints(history: SessionRecord[], n = 15): Array<{ x: number; y: number }> {
+export function getAccuracyPoints(history: SessionRecord[], n = 15): { x: number; y: number }[] {
   return history.slice(-n).map((r, i) => ({
     x: i + 1,
     y: Math.round(r.accuracy * 100),
   }));
 }
 
-export function getResponseTimePoints(history: SessionRecord[], n = 15): Array<{ x: number; y: number }> {
+export function getResponseTimePoints(history: SessionRecord[], n = 15): { x: number; y: number }[] {
   return history.slice(-n).map((r, i) => ({
     x: i + 1,
     y: parseFloat((r.avgResponseTimeMs / 1000).toFixed(2)),
   }));
 }
 
-export function getScorePoints(history: SessionRecord[], n = 15): Array<{ x: number; y: number }> {
+export function getScorePoints(history: SessionRecord[], n = 15): { x: number; y: number }[] {
   return history.slice(-n).map((r, i) => ({
     x: i + 1,
     y: r.totalScore,

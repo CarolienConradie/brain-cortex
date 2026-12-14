@@ -4,7 +4,7 @@ import { resetRecentItems } from '../engines/recentItems';
 import { DifficultyVector, validateProgression } from '../engines/levelSpec';
 import { getProgression } from '../engines/progressions';
 
-describe('patternEngine — back-compat (no vector)', () => {
+describe('patternEngine: back-compat (no vector)', () => {
   it('parTimeMs falls back to legacy table', () => {
     expect(patternEngine.parTimeMs('beginner')).toBe(14_000);
     expect(patternEngine.parTimeMs('hard')).toBe(10_000);
@@ -18,7 +18,7 @@ describe('patternEngine — back-compat (no vector)', () => {
   });
 });
 
-describe('patternEngine — vector overrides', () => {
+describe('patternEngine: vector overrides', () => {
   it('vector.parTimeMs overrides legacy', () => {
     expect(patternEngine.parTimeMs('beginner', { parTimeMs: 6_543 })).toBe(6_543);
   });
@@ -32,7 +32,7 @@ describe('patternEngine — vector overrides', () => {
   });
 
   it('custom.rules restricts which rule generators get used', () => {
-    // Only geometric — every generated sequence must double or triple from term to term.
+    // Only geometric, every generated sequence must double or triple from term to term.
     const v: DifficultyVector = { custom: { rules: ['geometric'] } };
     for (let i = 0; i < 10; i++) {
       const q = patternEngine.generateOne('beginner', v);
@@ -81,7 +81,7 @@ describe('pattern progression', () => {
 });
 
 
-describe('patternEngine — question variety', () => {
+describe('patternEngine: question variety', () => {
   beforeEach(() => resetRecentItems());
 
   it('every level can produce hundreds of distinct questions', () => {
@@ -95,7 +95,7 @@ describe('patternEngine — question variety', () => {
       for (let i = 0; i < 1500; i++) {
         seen.add(patternEngine.generateOne('beginner', lv.vector)!.displayText!);
       }
-      // 250 in 1500 draws is a floor, not the pool size — level 1's universe
+      // 250 in 1500 draws is a floor, not the pool size, level 1's universe
       // is 300 and every other level's runs past 1000.
       expect({ level: lv.level, atLeast250: seen.size >= 250 }).toEqual({
         level: lv.level,

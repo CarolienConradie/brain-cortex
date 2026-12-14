@@ -6,9 +6,9 @@ import { LevelProgression } from '../levelSpec';
  * The ladder follows the three UFOV subtests in the order the literature
  * establishes them:
  *
- *   L1–L2   central identification alone — pure processing speed
- *   L3–L4   + a peripheral target to localise — divided attention
- *   L5–L7   + a field of distractors — selective attention
+ *   L1–L2   central identification alone, pure processing speed
+ *   L3–L4   + a peripheral target to localise, divided attention
+ *   L5–L7   + a field of distractors, selective attention
  *
  * `studyMs` is the stimulus exposure, and it is the main difficulty knob. It
  * is also one of the values the in-session staircase interpolates, so the app
@@ -19,7 +19,7 @@ import { LevelProgression } from '../levelSpec';
  *
  * Eccentricity is how far out the peripheral target sits, as a fraction of the
  * display radius. Pushing it outward is what actually widens the useful field
- * — the trained outcome ACTIVE measured.
+ * the trained outcome ACTIVE measured.
  */
 export const ufovProgression: LevelProgression = {
   exerciseType: 'ufov',
@@ -53,7 +53,7 @@ export const ufovProgression: LevelProgression = {
       label: 'Corner of the Eye',
       mechanics: ['extraRules'],
       vector: {
-        // Exposure eases back when divided attention arrives — one new thing
+        // Exposure eases back when divided attention arrives, one new thing
         // at a time. The staircase will tighten it again from here.
         studyMs: 420,
         parTimeMs: 9_000,

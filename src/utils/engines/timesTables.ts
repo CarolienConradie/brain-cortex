@@ -12,7 +12,7 @@ import { DifficultyVector } from './levelSpec';
 import { ExerciseEngine } from './types';
 
 /**
- * Times Tables — drills the 1…12 multiplication facts to the point of recall.
+ * Times Tables, drills the 1…12 multiplication facts to the point of recall.
  *
  * Unlike the retired `multiplication` engine, which sampled operands from a
  * numeric range, this one picks each question from the player's own per-fact
@@ -32,7 +32,7 @@ function resolveTables(vector: DifficultyVector | undefined): number[] {
   if (Array.isArray(custom) && custom.length > 0 && custom.every((t) => typeof t === 'number')) {
     return custom as number[];
   }
-  // No vector (workout, mistake replay) — the whole grid is fair game.
+  // No vector (workout, mistake replay), the whole grid is fair game.
   return Array.from({ length: MAX_TABLE }, (_, i) => i + 1);
 }
 
@@ -40,7 +40,7 @@ const PAR_TIMES: Record<Difficulty, number> = {
   beginner: 9_000, easy: 8_000, medium: 6_500, hard: 5_000,
 };
 
-function makeQuestion(difficulty: Difficulty, vector?: DifficultyVector): ExerciseQuestion {
+function makeQuestion(vector?: DifficultyVector): ExerciseQuestion {
   const tables = resolveTables(vector);
   const candidates = tables.length >= MAX_TABLE ? allFacts() : factsForTables(tables);
   const key = selectNextFact(candidates, currentFactStats(), { exclude: recentInSession });
@@ -66,19 +66,19 @@ export const timesTablesEngine: ExerciseEngine = {
   meta: {
     type: 'times-tables',
     title: 'Times Tables',
-    description: 'Master every fact from 1 × 1 to 12 × 12 — tracked fact by fact.',
+    description: 'Master every fact from 1 × 1 to 12 × 12, tracked fact by fact.',
     icon: '✖️',
     domain: 'speed',
     category: 'arithmetic',
     interaction: 'numeric-input',
   },
 
-  generate(difficulty, count, vector) {
-    return Array.from({ length: count }, () => makeQuestion(difficulty, vector));
+  generate(_difficulty, count, vector) {
+    return Array.from({ length: count }, () => makeQuestion(vector));
   },
 
-  generateOne(difficulty, vector) {
-    return makeQuestion(difficulty, vector);
+  generateOne(_difficulty, vector) {
+    return makeQuestion(vector);
   },
 
   parTimeMs(difficulty, vector) {
@@ -98,8 +98,3 @@ export const timesTablesEngine: ExerciseEngine = {
     return rawAnswer.trim();
   },
 };
-
-/** Test helper — clears the in-session no-repeat window. */
-export function __resetTimesTablesSession(): void {
-  recentInSession.length = 0;
-}

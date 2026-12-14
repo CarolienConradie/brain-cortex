@@ -15,7 +15,7 @@ describe('demo snapshot', () => {
   const snapshot = buildDemoSnapshot();
 
   it('only showcases exercises the player can actually open', () => {
-    // It used to seed `multiplication` and `addition`, both since retired —
+    // It used to seed `multiplication` and `addition`, both since retired,
     // so the demo was demonstrating exercises that no longer appear anywhere.
     Object.keys(snapshot.exerciseLevels).forEach((type) => {
       expect({ type, playable: isExerciseAvailable(type as never) })
@@ -79,7 +79,7 @@ describe('demo calibration', () => {
       exerciseLevels: buildDemoSnapshot().exerciseLevels,
     });
     // A calibration keyed to a level the demo isn't on would silently show
-    // nothing — which is exactly the bug this guards.
+    // nothing, which is exactly the bug this guards.
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.map((r) => r.exerciseType)).toContain('times-tables');
   });
@@ -97,7 +97,7 @@ describe('demo calibration', () => {
 describe('demo weekly comparison', () => {
   it('has a previous week to compare against', () => {
     // Without one, "Week in review" falls back to "first week" everywhere and
-    // the comparison — the whole point of the card — never shows.
+    // the comparison, the whole point of the card, never shows.
     const summary = buildWeeklySummary({
       history: buildDemoSnapshot().sessionHistory,
       today: new Date().toISOString().slice(0, 10),

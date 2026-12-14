@@ -1,4 +1,4 @@
-import { CognitiveDomain, ExerciseType } from '../types';
+import { ExerciseType } from '../types';
 import { ExerciseLevelState } from '../store/progressMigration';
 import { LevelProgression } from './engines/levelSpec';
 import { getProgression, getProgressedExerciseTypes } from './engines/progressions';
@@ -23,7 +23,7 @@ export interface MasteryRow {
   /** Boss-round sessions the player has played for this exercise. */
   bossSessions: number;
   /** Sessions completed at hintsUsed === 0 (only meaningful when the
-   *  progression actually exposes a hint mechanic — caller can use
+   *  progression actually exposes a hint mechanic, caller can use
    *  `hasHintMechanic` to gate UI). */
   noHintSessions: number;
   /** True if any level in the progression uses hintLevel < 2. */
@@ -43,7 +43,7 @@ export interface MasterySummary {
 }
 
 /**
- * Minimal session shape — engineered to match SessionRecord but stated locally
+ * Minimal session shape, engineered to match SessionRecord but stated locally
  * so this module doesn't depend on the store's exact field set.
  */
 export interface SessionLike {

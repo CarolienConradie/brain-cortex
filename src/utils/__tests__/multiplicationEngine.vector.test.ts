@@ -3,7 +3,7 @@ import { DifficultyVector } from '../engines/levelSpec';
 import { MultiplicationQuestion } from '../../types';
 import { PAR_TIMES_MS } from '../scoringEngine';
 
-describe('multiplicationEngine — back-compat (no vector)', () => {
+describe('multiplicationEngine: back-compat (no vector)', () => {
   it('parTimeMs falls back to the Difficulty table when no vector is passed', () => {
     expect(multiplicationEngine.parTimeMs('medium')).toBe(PAR_TIMES_MS.medium);
     expect(multiplicationEngine.parTimeMs('hard')).toBe(PAR_TIMES_MS.hard);
@@ -21,7 +21,7 @@ describe('multiplicationEngine — back-compat (no vector)', () => {
   });
 });
 
-describe('multiplicationEngine — vector overrides', () => {
+describe('multiplicationEngine: vector overrides', () => {
   it('parTimeMs uses vector.parTimeMs when present', () => {
     const v: DifficultyVector = { parTimeMs: 4_321 };
     expect(multiplicationEngine.parTimeMs('hard', v)).toBe(4_321);
@@ -46,7 +46,7 @@ describe('multiplicationEngine — vector overrides', () => {
   });
 
   it('vector range overrides the legacy difficulty range', () => {
-    // Beginner normally caps a at 3 — the vector should win and let a reach 9.
+    // Beginner normally caps a at 3, the vector should win and let a reach 9.
     const v: DifficultyVector = {
       custom: { aRange: { min: 9, max: 9 }, bRange: { min: 9, max: 9 } },
     };

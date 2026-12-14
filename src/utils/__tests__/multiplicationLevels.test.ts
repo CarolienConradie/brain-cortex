@@ -46,7 +46,7 @@ describe('multiplication progression', () => {
   });
 });
 
-describe('progressions registry — multiplication auto-registration', () => {
+describe('progressions registry: multiplication auto-registration', () => {
   it('exposes the multiplication progression by default', () => {
     expect(getProgression('multiplication')).toBe(multiplicationProgression);
   });

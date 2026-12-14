@@ -3,7 +3,7 @@ import type { AchievementId } from '../../constants/achievements';
 
 // Typed event catalogue. One tagged union per event; adding a new event is
 // one entry here and every provider gets it for free. Values in payloads are
-// deliberately primitives — no PII, no full session objects — so provider
+// deliberately primitives, no PII, no full session objects, so provider
 // choice (PostHog, Amplitude, self-host) is free.
 
 export type AnalyticsEvent =

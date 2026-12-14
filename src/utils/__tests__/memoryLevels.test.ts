@@ -38,7 +38,7 @@ describe('memory progression', () => {
   it('never introduces a new mechanic and a longer sequence at once', () => {
     // One new thing at a time: the level where a rule, a symbol pool or a time
     // squeeze first appears must not also push the sequence past the longest
-    // one the player has already cleared. `memoryLoad` is exempt — it *is* the
+    // one the player has already cleared. `memoryLoad` is exempt, it *is* the
     // length-growth mechanic, and those levels introduce nothing else.
     const seen = new Set<string>(['memoryLoad']);
     let longestSoFar = 0;

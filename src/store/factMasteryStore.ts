@@ -53,7 +53,7 @@ export const useFactMasteryStore = create<FactMasteryState>()(
 );
 
 /**
- * Point the engines' stats provider at this store. Called once at startup —
+ * Point the engines' stats provider at this store. Called once at startup,
  * engines stay free of store (and AsyncStorage) imports so they remain
  * testable in plain Node.
  */

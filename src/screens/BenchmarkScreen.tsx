@@ -9,7 +9,7 @@ import {
   InteractionKind,
   RootStackParamList,
 } from '../types';
-import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../constants/theme';
+import { Colors, DomainText, FontSize, FontWeight, Spacing, Radius, Shadow } from '../constants/theme';
 import { getEngineForDomain, ExerciseEngine } from '../utils/engines';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
 import { useProgressStore } from '../store/progressStore';
@@ -192,7 +192,7 @@ export default function BenchmarkScreen({ navigation }: Props) {
           <Text style={styles.introEmoji}>📋</Text>
           <Text style={styles.introTitle}>Weekly check-in</Text>
           <Text style={styles.introBody}>
-            A short, fixed test — the same {DOMAIN_ORDER.length} tasks at the same level every week. Because it
+            A short, fixed test: the same {DOMAIN_ORDER.length} tasks at the same level every week. Because it
             never changes, it's the cleanest way to see if you're truly getting faster over time. About 3 minutes.
           </Text>
           <View style={styles.introActions}>
@@ -222,7 +222,7 @@ export default function BenchmarkScreen({ navigation }: Props) {
         <Text style={styles.summaryEmoji}>✅</Text>
         <Text style={styles.summaryTitle}>Check-in complete</Text>
         <Text style={styles.summaryBody}>
-          Your speed on the fixed test, by skill — compared with your last check-in.
+          Your speed on the fixed test, by skill, compared with your last check-in.
         </Text>
 
         <View style={styles.summaryList}>
@@ -232,8 +232,8 @@ export default function BenchmarkScreen({ navigation }: Props) {
             let deltaColor = Colors.textMuted;
             if (s.priorRtMs && s.avgRtMs > 0) {
               const pct = ((s.priorRtMs - s.avgRtMs) / s.priorRtMs) * 100;
-              if (pct >= 3) { delta = `▼ ${Math.round(pct)}% faster`; deltaColor = Colors.success; }
-              else if (pct <= -3) { delta = `▲ ${Math.round(-pct)}% slower`; deltaColor = Colors.error; }
+              if (pct >= 3) { delta = `▼ ${Math.round(pct)}% faster`; deltaColor = Colors.successText; }
+              else if (pct <= -3) { delta = `▲ ${Math.round(-pct)}% slower`; deltaColor = Colors.errorText; }
               else { delta = '≈ about the same'; }
             } else {
               delta = 'first check-in';
@@ -244,7 +244,7 @@ export default function BenchmarkScreen({ navigation }: Props) {
                 <View style={{ flex: 1 }}>
                   <View style={styles.summaryRowTop}>
                     <Text style={styles.summaryRowLabel}>{meta.label}</Text>
-                    <Text style={[styles.summaryRowScore, { color: meta.color }]}>
+                    <Text style={[styles.summaryRowScore, { color: DomainText[s.domain] }]}>
                       {(s.avgRtMs / 1000).toFixed(1)}s
                     </Text>
                   </View>
@@ -285,11 +285,11 @@ export default function BenchmarkScreen({ navigation }: Props) {
         <View style={styles.quizHeaderTop}>
           <View style={[styles.domainChip, { backgroundColor: `${meta.color}18` }]}>
             <Text style={styles.domainChipIcon}>{meta.icon}</Text>
-            <Text style={[styles.domainChipLabel, { color: meta.color }]}>{meta.label}</Text>
+            <Text style={[styles.domainChipLabel, { color: DomainText[current.engine.meta.domain] }]}>{meta.label}</Text>
           </View>
           <Text style={styles.quizCounter}>{index + 1} / {script.length}</Text>
         </View>
-        <ProgressBar progress={(index + 1) / script.length} color={Colors.primary} height={6} />
+        <ProgressBar progress={(index + 1) / script.length} color={Colors.primaryText} height={6} />
       </View>
 
       <View style={styles.quizBody}>

@@ -1,4 +1,4 @@
-// Pure level/XP curve — no React Native imports, so it can be shared with the
+// Pure level/XP curve, no React Native imports, so it can be shared with the
 // docs site (and unit-tested) directly.
 
 /** Cumulative total XP required to reach each level (index 0 = Level 1). */

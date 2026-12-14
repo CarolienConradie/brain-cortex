@@ -38,7 +38,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
         <Text style={styles.emoji}>🧠</Text>
         <Text style={styles.title}>Something went wrong</Text>
         <Text style={styles.body}>
-          The app hit an unexpected error. Your progress is saved — give it another go.
+          The app hit an unexpected error. Your progress is saved, so give it another go.
         </Text>
         {__DEV__ && this.state.message ? (
           <Text style={styles.detail}>{this.state.message}</Text>
@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
   body: { fontSize: FontSize.md, color: Colors.textSecondary, textAlign: 'center', lineHeight: 22 },
   detail: {
     fontSize: FontSize.xs,
-    color: Colors.error,
+    color: Colors.errorText,
     textAlign: 'center',
     marginTop: Spacing.sm,
     fontFamily: 'System',

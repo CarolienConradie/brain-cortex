@@ -1,5 +1,5 @@
 import { LEVEL_THRESHOLDS, getLevelFromXP, getLevelProgress } from '../../constants/levels';
-import { ACHIEVEMENTS, ACHIEVEMENT_ORDER, RARITY_COLORS } from '../../constants/achievements';
+import { ACHIEVEMENTS, ACHIEVEMENT_ORDER } from '../../constants/achievements';
 
 describe('getLevelFromXP', () => {
   it('starts at level 1 with no XP', () => {
@@ -45,11 +45,11 @@ describe('achievement catalog', () => {
     expect([...ACHIEVEMENT_ORDER].sort()).toEqual(Object.keys(ACHIEVEMENTS).sort());
   });
 
-  it('every achievement is well-formed with a colored rarity', () => {
+  it('every achievement is well-formed with a known rarity', () => {
     Object.values(ACHIEVEMENTS).forEach((a) => {
       expect(a.title).toBeTruthy();
       expect(a.icon).toBeTruthy();
-      expect(RARITY_COLORS[a.rarity]).toBeDefined();
+      expect(['common', 'rare', 'epic']).toContain(a.rarity);
     });
   });
 });

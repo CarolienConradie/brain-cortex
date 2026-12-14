@@ -3,7 +3,7 @@ import { spellingProgression } from '../engines/levels/spelling.levels';
 import { DifficultyVector, validateProgression } from '../engines/levelSpec';
 import { getProgression } from '../engines/progressions';
 
-describe('spellingEngine — hintLevel knob', () => {
+describe('spellingEngine: hintLevel knob', () => {
   it('hintLevel 2 (default) shows the meaning as displayText', () => {
     const q = spellingEngine.generateOne('beginner');
     expect(q.payload?.hintLevel).toBe(2);
@@ -54,7 +54,7 @@ describe('spelling progression', () => {
 
   it('peels back the hint across the ladder', () => {
     const levels = spellingProgression.levels.map((l) => l.vector.hintLevel ?? 2);
-    // Monotonic non-increasing — hints get scarcer, never more abundant.
+    // Monotonic non-increasing, hints get scarcer, never more abundant.
     for (let i = 1; i < levels.length; i++) {
       expect(levels[i]).toBeLessThanOrEqual(levels[i - 1]);
     }

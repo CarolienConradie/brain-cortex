@@ -3,7 +3,7 @@
  *
  * The unit suite runs in plain Node, where the real module has no native
  * backing and throws on the first write. Mapping it here (see jest.config.js)
- * lets the persisted zustand stores — mistakes, fact mastery, calibration — be
+ * lets the persisted zustand stores, mistakes, fact mastery, calibration, be
  * tested for what they actually do, rather than only their pure helpers.
  */
 const store = new Map<string, string>();

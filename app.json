@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "scheme": "braincortex",
     "ios": {
       "supportsTablet": true,
@@ -14,7 +14,7 @@
     "android": {
       "package": "com.carolienconradie.braincortex",
       "adaptiveIcon": {
-        "backgroundColor": "#6C63FF",
+        "backgroundColor": "#5A51F0",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
@@ -32,7 +32,7 @@
       [
         "expo-notifications",
         {
-          "color": "#6C63FF",
+          "color": "#5A51F0",
           "defaultChannel": "default"
         }
       ],

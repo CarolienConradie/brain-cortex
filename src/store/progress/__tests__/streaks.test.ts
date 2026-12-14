@@ -95,7 +95,7 @@ describe('applyRestDay', () => {
     const r = applyRestDay({
       streak: 8, recoveryShields: 1, lastActiveDate: '2026-01-01', today: T, yesterday: Y,
     });
-    // Rest after a multi-day gap starts a fresh streak — you can't rest your
+    // Rest after a multi-day gap starts a fresh streak, you can't rest your
     // way back into a streak you already broke.
     expect(r).toEqual({ lastActiveDate: T, streak: 1, recoveryShields: 0 });
   });

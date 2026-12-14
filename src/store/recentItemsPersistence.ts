@@ -16,7 +16,7 @@ let unsubscribe: (() => void) | null = null;
 
 /**
  * Load the saved history and start persisting changes. Safe to call more than
- * once — later calls replace the previous subscription. Failures are
+ * once, later calls replace the previous subscription. Failures are
  * non-fatal: the app just falls back to an in-memory history for the session.
  */
 export async function initRecentItems(): Promise<void> {

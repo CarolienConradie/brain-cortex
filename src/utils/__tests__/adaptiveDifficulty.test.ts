@@ -15,7 +15,7 @@ describe('the 85% staircase', () => {
     expect(stepIntensity(0.5, false)).toBeLessThan(0.5);
   });
 
-  it('drops far faster than it climbs — that ratio is what sets the target', () => {
+  it('drops far faster than it climbs: that ratio is what sets the target', () => {
     // Kaernbach weighted up-down: step ratio = p / (1 - p). At 85% that's 5.67.
     const up = stepIntensity(0.5, true) - 0.5;
     const down = 0.5 - stepIntensity(0.5, false);
@@ -30,7 +30,7 @@ describe('the 85% staircase', () => {
 
   it('keeps the 85% target while step sizes shrink', () => {
     // Scaling both directions equally must not move the convergence point.
-    // Pivot at 0.75 so even the largest warm-up step lands inside the level —
+    // Pivot at 0.75 so even the largest warm-up step lands inside the level,
     // clamping at a rail would distort the ratio and make this vacuous.
     [0, 20, 100].forEach((trials) => {
       const up = stepIntensity(0.75, true, trials) - 0.75;
@@ -39,7 +39,7 @@ describe('the 85% staircase', () => {
     });
   });
 
-  it('starts a brand-new level gently — first contact should be winnable', () => {
+  it('starts a brand-new level gently: first contact should be winnable', () => {
     expect(DEFAULT_INTENSITY).toBeLessThan(0.25);
   });
 
@@ -76,7 +76,7 @@ describe('the 85% staircase', () => {
 
 describe('vector blending', () => {
   const base = { itemCount: 4, distractorCount: 2, studyMs: 4_000, parTimeMs: 20_000, custom: { pool: 'fruits' } };
-  // Per-knob "intensity 1" values — each in the direction that is *harder*,
+  // Per-knob "intensity 1" values, each in the direction that is *harder*,
   // which is not always the next level's value. See hardTargetFor.
   const next = { itemCount: 6, distractorCount: 4, studyMs: 5_000, parTimeMs: 24_000 };
 
@@ -99,7 +99,7 @@ describe('vector blending', () => {
     expect(mid.studyMs).toBe(4_500);
   });
 
-  it('never interpolates mechanics — the rules must not change mid-session', () => {
+  it('never interpolates mechanics: the rules must not change mid-session', () => {
     // Blending `custom` would flip backward recall or swap the symbol pool
     // partway through, which reads as the app breaking rather than adapting.
     [0, 0.25, 0.5, 0.75, 1].forEach((t) => {
@@ -109,7 +109,7 @@ describe('vector blending', () => {
 
   it('holds a knob still when nothing above is harder on it', () => {
     // At the top of a ladder, or where every level above relaxes this knob,
-    // there is no harder value to move toward — so it must not move.
+    // there is no harder value to move toward, so it must not move.
     const held = blendVectors(base, {}, 0.7);
     expect(held).toMatchObject({
       itemCount: 4, distractorCount: 2, studyMs: 4_000, parTimeMs: 20_000,

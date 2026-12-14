@@ -27,14 +27,14 @@ export interface QuestionLog {
   /**
    * The engine that produced this question. Marathon and Mix sessions rotate
    * engines, so without this every question in them was filed under whichever
-   * exercise happened to open the session — most of the dataset, once the
+   * exercise happened to open the session, most of the dataset, once the
    * Marathon became the daily default.
    */
   exerciseType?: ExerciseType;
   /**
    * Stimulus exposure in ms, for the briefly-flashed Useful Field of View
-   * task. It is the independent variable of that paradigm — the threshold the
-   * exercise exists to measure — so a log without it can't be analysed.
+   * task. It is the independent variable of that paradigm, the threshold the
+   * exercise exists to measure, so a log without it can't be analysed.
    */
   exposureMs?: number;
   /** Canonical times-table fact, e.g. "7x8". Lets facts be analysed per cell. */
@@ -72,7 +72,7 @@ export interface SessionLog {
    * may be at the floor of it and another at the ceiling.
    */
   calibration?: number;
-  /** Distinct engines the session drew from — more than one for Marathon/Mix. */
+  /** Distinct engines the session drew from, more than one for Marathon/Mix. */
   engines?: ExerciseType[];
   questions: QuestionLog[];
 }

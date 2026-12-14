@@ -5,7 +5,7 @@ import path from 'path';
  * Every tappable thing needs a name a screen reader can announce.
  *
  * When this check was written only 16% of them had one. For an app about
- * thinking clearly, being unusable without sight is a poor look — and the gap
+ * thinking clearly, being unusable without sight is a poor look, and the gap
  * is invisible in a browser, so nothing was going to surface it except a test.
  *
  * The debt is now zero, and this keeps it there: a control added without a
@@ -61,7 +61,7 @@ describe('touchable accessibility', () => {
 
   it('actually finds the controls it claims to be checking', () => {
     // A guard against the check passing because the parser silently found
-    // nothing — which is how a green test lies.
+    // nothing, which is how a green test lies.
     const total = files.reduce(
       (n, f) => n + fs.readFileSync(f, 'utf8').split('<TouchableOpacity').length - 1,
       0,

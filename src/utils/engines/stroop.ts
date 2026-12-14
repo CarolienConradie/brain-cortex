@@ -3,14 +3,14 @@ import { DifficultyVector } from './levelSpec';
 import { ExerciseEngine } from './types';
 
 /**
- * Stroop — attention / inhibition. The classic colour-vs-word interference task.
+ * Stroop, attention / inhibition. The classic colour-vs-word interference task.
  *
  * Vector-aware. Three memory-specific knobs live under `vector.custom`:
- *   - `colorCount`     — pool size (4..6) — more colours = harder pick + more distractors.
- *   - `congruentRatio` — 0..1 — fraction of questions where word matches ink.
- *   - `mode`           — 'color' | 'word' | 'mixed'
+ *   - `colorCount`    , pool size (4..6), more colours = harder pick + more distractors.
+ *   - `congruentRatio`, 0..1, fraction of questions where word matches ink.
+ *   - `mode`          , 'color' | 'word' | 'mixed'
  *       color: name the INK (classic Stroop, default)
- *       word:  name the WORD (anti-Stroop — fights the same instinct in the opposite direction)
+ *       word:  name the WORD (anti-Stroop, fights the same instinct in the opposite direction)
  *       mixed: prompt switches per question (highest cognitive flexibility load)
  *
  * Without a vector, falls back to legacy Difficulty-keyed defaults so non-level
@@ -82,7 +82,7 @@ function makeStroopQuestion(
     : pick(spec.colors.filter((c) => c !== inkColor));
 
   // Per-question prompt for mixed mode flips between "ink" and "word" so each
-  // question forces a fresh inhibition choice — the hardest mechanic this
+  // question forces a fresh inhibition choice, the hardest mechanic this
   // engine offers.
   const effectiveMode: 'color' | 'word' = spec.mode === 'mixed'
     ? (Math.random() < 0.5 ? 'color' : 'word')

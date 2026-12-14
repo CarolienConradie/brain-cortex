@@ -5,8 +5,7 @@ import {
   resolveLevelSpec,
   resolveQuestionVector,
   generateNonDuplicateQuestion,
-} from '../gameSetup';
-import { pickMarathonAnchors } from '../gameSetup';
+ pickMarathonAnchors } from '../gameSetup';
 import { getEngine, getAvailableEngines } from '../../../utils/engines';
 import { DOMAIN_ORDER } from '../../../constants/domains';
 
@@ -49,7 +48,7 @@ describe('resolveEnginePool', () => {
   it('marathon: exactly one anchor per domain', () => {
     // The Marathon promises "one round each of Math, Memory, Attention,
     // Reasoning, Language". Handing it every available engine broke that the
-    // moment a domain gained a second exercise — that domain got double the
+    // moment a domain gained a second exercise, that domain got double the
     // airtime, and the pool stopped dividing evenly into the question count.
     const pool = resolveEnginePool({ primary, marathon: true });
     const domains = pool.map((e) => e.meta.domain);
@@ -146,7 +145,7 @@ describe('resolveQuestionVector', () => {
       marathon: true,
       marathonLevels: { 'mental-math': 1 } as any,
     });
-    // Not the primary's vector — it's mental-math's L1 vector or undefined.
+    // Not the primary's vector, it's mental-math's L1 vector or undefined.
     expect(v).not.toBe(primaryVector);
   });
 });

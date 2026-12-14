@@ -3,15 +3,15 @@ import { DifficultyVector } from './levelSpec';
 import { ExerciseEngine } from './types';
 
 /**
- * Memory Sequence — trains working memory. Study a sequence of symbols, then
+ * Memory Sequence, trains working memory. Study a sequence of symbols, then
  * tap them back in order (or in reverse, at higher levels).
  *
  * Vector-aware: when a DifficultyVector is provided the engine reads
  * sequence length, distractor count, study/recall times, and two
  * memory-specific knobs from `vector.custom`:
- *   - `recall: 'forward' | 'backward'` — order the user must tap.
- *   - `pool:   'fruits' | 'shapes' | 'digits'` — symbol set (abstraction).
- *   - `colorCoded: boolean` — render shapes in fixed per-shape colours as a
+ *   - `recall: 'forward' | 'backward'`, order the user must tap.
+ *   - `pool:   'fruits' | 'shapes' | 'digits'`, symbol set (abstraction).
+ *   - `colorCoded: boolean`, render shapes in fixed per-shape colours as a
  *     redundant cue (see SHAPE_COLORS).
  * Without a vector, falls back to the legacy Difficulty-keyed defaults so
  * non-progression callers (workouts, mistake-replay) keep working.
@@ -22,13 +22,13 @@ type RecallDir = 'forward' | 'backward';
 
 const POOLS: Record<SymbolPool, string[]> = {
   fruits: ['🍎', '🍌', '🍇', '🍓', '🍊', '🥝', '🍉', '🫐', '🍒', '🥥', '🍍', '🥭'],
-  // Geometric shapes are harder to subvocalise than named fruits — true
+  // Geometric shapes are harder to subvocalise than named fruits, true
   // abstraction load, not just a re-skin.
   //
   // Every silhouette here is distinguishable at a glance. The old set paired
   // near-identical glyphs (◆/◇, ⬢/⬟, ▲/▽/◢, ●/◐) which made the exercise a
   // test of visual discrimination under time pressure rather than of working
-  // memory — players lost sequences they had actually remembered correctly.
+  // memory, players lost sequences they had actually remembered correctly.
   // Kept to glyphs with near-universal font coverage (geometric block + card
   // suits + common dingbats) so nothing renders as tofu on Android.
   shapes: ['▲', '■', '●', '★', '✚', '◆', '⬢', '▬', '➤', '♥', '♠', '♣'],

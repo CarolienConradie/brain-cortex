@@ -8,6 +8,7 @@ import {
   ViewStyle,
   TextStyle,
 } from 'react-native';
+import { spring } from '../utils/motion';
 import { Colors, Radius, FontSize, FontWeight, Spacing } from '../constants/theme';
 import { playSound } from '../utils/sound';
 
@@ -43,11 +44,11 @@ export default function PrimaryButton({
   }, [sound, onPress]);
 
   const handlePressIn = useCallback(() => {
-    Animated.spring(scaleAnim, { toValue: 0.95, tension: 150, friction: 6, useNativeDriver: true }).start();
+    spring(scaleAnim, { toValue: 0.95, tension: 150, friction: 6, useNativeDriver: true }).start();
   }, []);
 
   const handlePressOut = useCallback(() => {
-    Animated.spring(scaleAnim, { toValue: 1, tension: 150, friction: 6, useNativeDriver: true }).start();
+    spring(scaleAnim, { toValue: 1, tension: 150, friction: 6, useNativeDriver: true }).start();
   }, []);
 
   return (
@@ -72,7 +73,7 @@ export default function PrimaryButton({
       >
         {loading ? (
           <ActivityIndicator
-            color={variant === 'primary' ? Colors.white : Colors.primary}
+            color={variant === 'primary' ? Colors.white : Colors.primaryText}
             size="small"
           />
         ) : (
@@ -116,6 +117,6 @@ const styles = StyleSheet.create({
   labelSize_md: { fontSize: FontSize.md },
   labelSize_lg: { fontSize: FontSize.md },
   labelVariant_primary: { color: Colors.white },
-  labelVariant_secondary: { color: Colors.primary },
+  labelVariant_secondary: { color: Colors.primaryText },
   labelVariant_ghost: { color: Colors.textSecondary },
 });

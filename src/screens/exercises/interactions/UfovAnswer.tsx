@@ -5,8 +5,8 @@ import { SPOKES, SPOKE_LABELS } from '../../../utils/engines/ufov';
 import { Vehicle, VehicleKind } from './UfovShapes';
 
 /**
- * Answering a Useful Field of View trial: what was at fixation, and — when the
- * level includes a peripheral target — which direction it was in.
+ * Answering a Useful Field of View trial: what was at fixation, and, when the
+ * level includes a peripheral target, which direction it was in.
  *
  * The direction picker is a ring rather than a list, because the answer is
  * spatial. Reading "upper left" off a menu makes the player translate a

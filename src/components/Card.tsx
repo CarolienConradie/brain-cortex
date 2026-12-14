@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { View, StyleSheet, ViewStyle, Animated } from 'react-native';
+import { timing, spring } from '../utils/motion';
 import { Colors, Radius, Spacing, Shadow } from '../constants/theme';
 
 interface Props {
@@ -26,8 +27,8 @@ export default function Card({
     if (!animated) return;
     const timer = setTimeout(() => {
       Animated.parallel([
-        Animated.spring(scaleAnim, { toValue: 1, tension: 100, friction: 10, useNativeDriver: true }),
-        Animated.timing(opacityAnim, { toValue: 1, duration: 350, useNativeDriver: true }),
+        spring(scaleAnim, { toValue: 1, tension: 100, friction: 10, useNativeDriver: true }),
+        timing(opacityAnim, { toValue: 1, duration: 350, useNativeDriver: true }),
       ]).start();
     }, animationDelay);
     return () => clearTimeout(timer);

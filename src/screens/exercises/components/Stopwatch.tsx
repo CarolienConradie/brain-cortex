@@ -7,13 +7,13 @@ interface Props {
   running: boolean;
   resetKey: number;
   style?: TextStyle;
-  /** Defaults to seconds with tenths ("4.2s") — right for a single question. */
+  /** Defaults to seconds with tenths ("4.2s"), right for a single question. */
   format?: (ms: number) => string;
 }
 
 const secondsWithTenths = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 
-// A subtle count-up stopwatch shown during a question. No limit, no failure state —
+// A subtle count-up stopwatch shown during a question. No limit, no failure state,
 // it just reflects how long the player is taking. Self-updating on its own interval
 // so the parent screen does not re-render every tick.
 function StopwatchImpl({ getElapsed, running, resetKey, style, format = secondsWithTenths }: Props) {

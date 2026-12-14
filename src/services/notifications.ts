@@ -23,7 +23,7 @@ export async function initNotifications(): Promise<void> {
       importance: Notifications.AndroidImportance.DEFAULT,
     });
   } catch {
-    // ignore — not available (e.g. Expo Go limitations)
+    // ignore, not available (e.g. Expo Go limitations)
   }
 }
 
@@ -47,7 +47,7 @@ export async function scheduleDailyReminder(hour: number, minute = 0): Promise<b
     await Notifications.scheduleNotificationAsync({
       content: {
         title: '🧠 Brain Cortex',
-        body: "Time for today's brain workout — keep your streak alive!",
+        body: "Time for today's brain workout. Keep your streak alive!",
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DAILY,
@@ -65,6 +65,6 @@ export async function cancelDailyReminder(): Promise<void> {
   try {
     await Notifications.cancelAllScheduledNotificationsAsync();
   } catch {
-    // ignore — not available (e.g. Expo Go limitations)
+    // ignore, not available (e.g. Expo Go limitations)
   }
 }

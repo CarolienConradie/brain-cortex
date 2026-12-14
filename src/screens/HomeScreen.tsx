@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   Animated,
 } from 'react-native';
+import { timing, prefersReducedMotion } from '../utils/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -14,7 +15,7 @@ import { useAuthStore } from '../store/authStore';
 import { useWorkoutStore, DAILY_WORKOUT_COUNT } from '../store/workoutStore';
 import { generateDailyPuzzle } from '../utils/puzzleGenerator';
 import { pickMarathonAnchors } from './exercises/gameSetup';
-import { useProgressStore, getLevelProgress, ACHIEVEMENTS, RARITY_COLORS } from '../store/progressStore';
+import { useProgressStore, getLevelProgress, ACHIEVEMENTS } from '../store/progressStore';
 import { ExerciseType, RootStackParamList } from '../types';
 import { AssignedExercise } from '../types/workout';
 import {
@@ -24,6 +25,8 @@ import {
   Spacing,
   Radius,
   Shadow,
+  DomainText,
+  RARITY_COLORS,
 } from '../constants/theme';
 import Card from '../components/Card';
 import ProgressBar from '../components/ProgressBar';
@@ -45,7 +48,7 @@ export default function HomeScreen() {
   const navigation = useNavigation<Nav>();
   const user = useAuthStore((s) => s.user);
   const getTodaysWorkout = useWorkoutStore((s) => s.getTodaysWorkout);
-  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, baselineScores, sessionHistory, exerciseLevels, puzzleSolvedDate, lastBenchmarkDate, checkAndUpdateStreak, setExerciseLevel } =
+  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, baselineScores, sessionHistory, exerciseLevels, puzzleSolvedDate, checkAndUpdateStreak, setExerciseLevel } =
     useProgressStore();
 
   useEffect(() => {
@@ -90,13 +93,6 @@ export default function HomeScreen() {
 
   const todayKey = getTodayDateStr();
   const puzzleSolved = puzzleSolvedDate === todayKey;
-
-  // Weekly check-in is due if never done or ≥7 days since the last one.
-  const benchmarkDue = (() => {
-    if (!lastBenchmarkDate) return true;
-    const days = (Date.parse(todayKey) - Date.parse(lastBenchmarkDate)) / 86_400_000;
-    return days >= 7;
-  })();
 
   const mistakeCount = useMistakeStore((s) => s.mistakes.length);
 
@@ -167,9 +163,9 @@ export default function HomeScreen() {
 
       {/* Stats row */}
       <View style={styles.statsRow}>
-        <StatCard icon="🧠" value={`${brainScore}`} label="Brain Score" color={Colors.primaryLight} textColor={Colors.primary} delay={0} />
-        <StatCard icon="🔥" value={`${streak}`} label="Day Streak" color="#FFF4E0" textColor={Colors.warning} delay={80} />
-        <StatCard icon="⚡" value={`${xpEarnedToday}`} label="XP Today" color={Colors.accentLight} textColor={Colors.accent} delay={160} />
+        <StatCard icon="🧠" value={`${brainScore}`} label="Brain Score" color={Colors.primaryLight} textColor={Colors.primaryText} delay={0} />
+        <StatCard icon="🔥" value={`${streak}`} label="Day Streak" color={Colors.warningLight} textColor={Colors.warningText} delay={80} />
+        <StatCard icon="⚡" value={`${xpEarnedToday}`} label="XP Today" color={Colors.accentLight} textColor={Colors.accentText} delay={160} />
       </View>
 
       {/* Level progress */}
@@ -188,7 +184,7 @@ export default function HomeScreen() {
         <View style={{ marginTop: Spacing.md }}>
           <ProgressBar
             progress={levelProgress.progress}
-            color={Colors.primary}
+            color={Colors.primaryText}
             trackColor={Colors.primaryLight}
             height={10}
             showPercent
@@ -204,7 +200,7 @@ export default function HomeScreen() {
       <MarathonBanner navigation={navigation} />
 
       {/* Questions you've missed. Sits in the daily loop rather than buried in
-          Profile — retrieval practice on your own errors only helps if you
+          Profile, retrieval practice on your own errors only helps if you
           actually come back to it. */}
       {mistakeCount > 0 && (
         <TouchableOpacity
@@ -226,7 +222,7 @@ export default function HomeScreen() {
         </TouchableOpacity>
       )}
 
-      {/* Rusty skills — haven't been practised in 5+ days */}
+      {/* Rusty skills, haven't been practised in 5+ days */}
       {rustySkills.length > 0 && (
         <View style={styles.rustySection}>
           <Text style={styles.rustyTitle}>🧹 Getting Rusty</Text>
@@ -249,8 +245,7 @@ export default function HomeScreen() {
         </View>
       )}
 
-      {/* Weekly check-in intentionally omitted from Home — too cluttered.
-          The benchmark screen is still navigable from Profile / Analytics. */}
+      {/* The weekly check-in lives in Profile, to keep Home uncluttered. */}
 
       {/* Puzzle of the Day */}
       <PuzzleCard solved={puzzleSolved} onOpen={() => navigation.navigate('Puzzle')} />
@@ -291,7 +286,7 @@ export default function HomeScreen() {
                   <View style={{ flex: 1 }}>
                     <View style={styles.domainChipTop}>
                       <Text style={styles.domainChipLabel}>{meta.label}</Text>
-                      <Text style={[styles.domainChipScore, { color: meta.color }]}>{stat.score}</Text>
+                      <Text style={[styles.domainChipScore, { color: DomainText[d] }]}>{stat.score}</Text>
                     </View>
                     <View style={styles.domainTrack}>
                       <View style={[styles.domainFill, { width: `${stat.score}%`, backgroundColor: meta.color }]} />
@@ -369,7 +364,7 @@ function ExerciseItem({
             </Text>
           </View>
           <View style={[styles.exerciseStatus, exercise.completed && styles.exerciseStatusDone]}>
-            <Text style={{ fontSize: 14, color: exercise.completed ? Colors.success : Colors.primary }}>
+            <Text style={{ fontSize: 14, color: exercise.completed ? Colors.successText : Colors.primaryText }}>
               {exercise.completed ? '✓' : '▶'}
             </Text>
           </View>
@@ -390,13 +385,13 @@ function ExerciseItem({
 
 // Workout exercises don't have a player-picked level (they're scheduled by
 // the coach with whatever target the player can handle next). Rather than
-// exposing the internal beginner/easy/medium/hard knob — which would compete
-// with the Train-tab level system — we just label these as "Adaptive" so the
+// exposing the internal beginner/easy/medium/hard knob, which would compete
+// with the Train-tab level system, we just label these as "Adaptive" so the
 // player knows the workout will calibrate itself.
 function DifficultyPill(_props: { difficulty: string }) {
   return (
     <View style={[styles.difficultyPill, { backgroundColor: `${Colors.primary}18` }]}>
-      <Text style={[styles.difficultyPillText, { color: Colors.primary }]}>ADAPTIVE</Text>
+      <Text style={[styles.difficultyPillText, { color: Colors.primaryText }]}>ADAPTIVE</Text>
     </View>
   );
 }
@@ -420,8 +415,8 @@ function StatCard({
  * each at that engine's own current level.
  *
  * This is the hero action on Home rather than a card below the fold. Mixed
- * (interleaved) practice reliably beats blocked practice — drilling one
- * exercise at a time — for retention and transfer, even though it feels harder
+ * (interleaved) practice reliably beats blocked practice, drilling one
+ * exercise at a time, for retention and transfer, even though it feels harder
  * while you're doing it. Which exercise represents each domain rotates by day.
  */
 function MarathonBanner({ navigation }: { navigation: Nav }) {
@@ -432,12 +427,15 @@ function MarathonBanner({ navigation }: { navigation: Nav }) {
 
   const pulseAnim = useRef(new Animated.Value(1)).current;
   useEffect(() => {
-    if (doneToday) return;
+    if (doneToday || prefersReducedMotion()) return;
+    // Three pulses to draw the eye, then it stops: anything that moves for
+    // longer than five seconds needs a pause control.
     const anim = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 1.05, duration: 1000, useNativeDriver: true }),
-        Animated.timing(pulseAnim, { toValue: 1, duration: 1000, useNativeDriver: true }),
+        timing(pulseAnim, { toValue: 1.05, duration: 800, useNativeDriver: true }),
+        timing(pulseAnim, { toValue: 1, duration: 800, useNativeDriver: true }),
       ]),
+      { iterations: 3 },
     );
     anim.start();
     return () => anim.stop();
@@ -475,7 +473,7 @@ function MarathonBanner({ navigation }: { navigation: Nav }) {
           </Text>
         </View>
         <View style={styles.completeCheck}>
-          <Text style={{ fontSize: 18, color: Colors.success }}>✓</Text>
+          <Text style={{ fontSize: 18, color: Colors.successText }}>✓</Text>
         </View>
       </View>
     );
@@ -511,7 +509,7 @@ function PuzzleCard({ solved, onOpen }: { solved: boolean; onOpen: () => void })
     return (
       <View style={styles.puzzleCard}>
         <Text style={styles.puzzleKicker}>🧩 PUZZLE OF THE DAY</Text>
-        <Text style={styles.puzzleSolved}>Solved today 🎉 — a fresh challenge unlocks tomorrow.</Text>
+        <Text style={styles.puzzleSolved}>Solved today 🎉 A fresh challenge unlocks tomorrow.</Text>
       </View>
     );
   }
@@ -557,30 +555,15 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: Radius.full,
   },
-  levelPillText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.primary },
+  levelPillText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.primaryText },
 
   statsRow: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md },
 
-  benchmarkCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    backgroundColor: Colors.primaryLight,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    marginBottom: Spacing.md,
-    borderWidth: 1.5,
-    borderColor: Colors.primary,
-  },
-  benchmarkEmoji: { fontSize: 28 },
-  benchmarkTitle: { fontSize: FontSize.md, fontWeight: FontWeight.extrabold, color: Colors.primary },
-  benchmarkBody: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 2 },
-  benchmarkChevron: { fontSize: 28, color: Colors.primary, fontWeight: FontWeight.bold },
   marathonCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    backgroundColor: '#FFF4E0',
+    backgroundColor: Colors.warningLight,
     borderRadius: Radius.lg,
     padding: Spacing.md,
     marginBottom: Spacing.md,
@@ -602,7 +585,7 @@ const styles = StyleSheet.create({
   marathonEyebrow: {
     fontSize: 10,
     fontWeight: FontWeight.bold,
-    color: Colors.warning,
+    color: Colors.warningText,
     letterSpacing: 0.6,
     marginBottom: 2,
   },
@@ -616,7 +599,7 @@ const styles = StyleSheet.create({
   marathonStreakBadge: {
     fontSize: 10,
     fontWeight: FontWeight.bold,
-    color: Colors.warning,
+    color: Colors.warningText,
     letterSpacing: 0.2,
   },
   marathonTitle: {
@@ -637,29 +620,29 @@ const styles = StyleSheet.create({
   },
   marathonChevron: {
     fontSize: 20,
-    color: Colors.warning,
+    color: Colors.warningText,
     fontWeight: FontWeight.bold,
   },
   puzzleCard: {
-    backgroundColor: '#FFF7ED',
+    backgroundColor: Colors.warningLight,
     borderRadius: Radius.lg,
     padding: Spacing.md,
     marginBottom: Spacing.md,
     borderWidth: 1.5,
-    borderColor: '#FED7AA',
+    borderColor: Colors.warningBorder,
   },
   puzzleKicker: {
     fontSize: FontSize.xs,
     fontWeight: FontWeight.extrabold,
-    color: '#C2410C',
+    color: Colors.warningText,
     letterSpacing: 0.8,
     marginBottom: 6,
   },
   puzzlePrompt: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold, color: Colors.text, marginTop: 2 },
   puzzleQuestion: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 4, lineHeight: 19 },
-  puzzleSolved: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: '#C2410C' },
+  puzzleSolved: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.warningText },
   puzzleCta: { marginTop: Spacing.sm, alignSelf: 'flex-start' },
-  puzzleCtaText: { fontSize: FontSize.sm, fontWeight: FontWeight.extrabold, color: '#C2410C' },
+  puzzleCtaText: { fontSize: FontSize.sm, fontWeight: FontWeight.extrabold, color: Colors.warningText },
   statCard: { flex: 1, padding: Spacing.md, borderRadius: Radius.lg, alignItems: 'center', gap: 4 },
   statValue: { fontSize: FontSize.xl, fontWeight: FontWeight.extrabold, marginTop: 2 },
   statLabel: { fontSize: FontSize.xs, color: Colors.textSecondary, fontWeight: FontWeight.medium, textAlign: 'center' },
@@ -676,9 +659,9 @@ const styles = StyleSheet.create({
     ...Shadow.lg,
   },
   workoutBannerLeft: { flex: 1, marginRight: Spacing.md },
-  workoutKicker: { fontSize: FontSize.xs, fontWeight: FontWeight.extrabold, color: 'rgba(255,255,255,0.85)', letterSpacing: 1, marginBottom: 4 },
+  workoutKicker: { fontSize: FontSize.xs, fontWeight: FontWeight.extrabold, color: 'rgba(255,255,255,0.9)', letterSpacing: 1, marginBottom: 4 },
   workoutBannerTitle: { fontSize: FontSize.xxl, fontWeight: FontWeight.extrabold, color: Colors.white },
-  workoutBannerSub: { fontSize: FontSize.md, color: 'rgba(255,255,255,0.8)', marginTop: 4, marginBottom: Spacing.md },
+  workoutBannerSub: { fontSize: FontSize.md, color: 'rgba(255,255,255,0.9)', marginTop: 4, marginBottom: Spacing.md },
   workoutProgressTrack: { height: 7, backgroundColor: 'rgba(255,255,255,0.3)', borderRadius: 4, overflow: 'hidden' },
   workoutProgressFill: { height: 7, backgroundColor: Colors.white, borderRadius: 4 },
   workoutBannerBtn: {
@@ -704,7 +687,7 @@ const styles = StyleSheet.create({
   },
   completeEmoji: { fontSize: 28 },
   completeBannerText: { flex: 1 },
-  completeBannerTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold, color: Colors.success },
+  completeBannerTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold, color: Colors.successText },
   completeBannerSub: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 2 },
   completeCheck: {
     width: 36,
@@ -722,7 +705,7 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.semibold, color: Colors.text },
   cardSubtitle: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 2 },
   xpBadge: { backgroundColor: Colors.primaryLight, paddingHorizontal: 10, paddingVertical: 5, borderRadius: Radius.full },
-  xpBadgeText: { fontSize: FontSize.xs, fontWeight: FontWeight.bold, color: Colors.primary },
+  xpBadgeText: { fontSize: FontSize.xs, fontWeight: FontWeight.bold, color: Colors.primaryText },
 
   sectionHeader: {
     flexDirection: 'row',
@@ -735,7 +718,7 @@ const styles = StyleSheet.create({
   sectionCount: {
     fontSize: FontSize.sm,
     fontWeight: FontWeight.semibold,
-    color: Colors.primary,
+    color: Colors.primaryText,
     backgroundColor: Colors.primaryLight,
     paddingHorizontal: 10,
     paddingVertical: 3,
@@ -774,8 +757,8 @@ const styles = StyleSheet.create({
     borderTopColor: Colors.border,
   },
   scoreLabel: { fontSize: FontSize.sm, color: Colors.textSecondary },
-  scoreValue: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.primary },
-  viewStats: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.primary },
+  scoreValue: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.primaryText },
+  viewStats: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.primaryText },
   difficultyPill: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: Radius.full },
   difficultyPillText: { fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.4 },
 
@@ -811,17 +794,17 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     fontWeight: FontWeight.bold,
     letterSpacing: 0.8,
-    color: Colors.warning,
+    color: Colors.warningText,
   },
   mistakesTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.bold, color: Colors.text },
   mistakesSub: { fontSize: FontSize.sm, color: Colors.textSecondary },
-  mistakesChevron: { fontSize: 24, color: Colors.warning },
+  mistakesChevron: { fontSize: 24, color: Colors.warningText },
 
   rustySection: { marginBottom: Spacing.md },
-  rustyTitle: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.warning, letterSpacing: 0.3, marginBottom: Spacing.sm },
+  rustyTitle: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: Colors.warningText, letterSpacing: 0.3, marginBottom: Spacing.sm },
   rustyScroll: { flexDirection: 'row' },
   rustyChip: {
-    backgroundColor: '#FFF4E0',
+    backgroundColor: Colors.warningLight,
     borderRadius: Radius.lg,
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.md,
@@ -829,12 +812,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     borderWidth: 1,
-    borderColor: '#FED7AA',
+    borderColor: Colors.warningBorder,
     minWidth: 90,
   },
   rustyIcon: { fontSize: 22 },
   rustyName: { fontSize: FontSize.xs, fontWeight: FontWeight.semibold, color: Colors.text, maxWidth: 80 },
-  rustyDays: { fontSize: FontSize.xs, color: Colors.warning, fontWeight: FontWeight.bold },
+  rustyDays: { fontSize: FontSize.xs, color: Colors.warningText, fontWeight: FontWeight.bold },
   achievementStrip: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.md },
   achievementChip: {
     flexDirection: 'row',

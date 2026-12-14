@@ -5,10 +5,6 @@ type SoundName = 'correct' | 'wrong' | 'countdown' | 'levelup' | 'tap' | 'confet
 let enabled = true;
 const cache = new Map<SoundName, Audio.Sound>();
 
-export function isSoundEnabled() {
-  return enabled;
-}
-
 export function setSoundEnabled(value: boolean) {
   enabled = value;
   if (!value) {
@@ -312,7 +308,7 @@ export async function preloadSounds() {
     const names = Object.keys(SOUND_SOURCES) as SoundName[];
     await Promise.all(names.map(loadSound));
   } catch {
-    // Silent fail — sounds are non-critical
+    // Silent fail, sounds are non-critical
   }
 }
 
@@ -326,13 +322,4 @@ export async function playSound(name: SoundName) {
   } catch {
     // Silent fail
   }
-}
-
-export async function cleanupSounds() {
-  for (const sound of cache.values()) {
-    try {
-      await sound.unloadAsync();
-    } catch {}
-  }
-  cache.clear();
 }

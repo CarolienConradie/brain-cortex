@@ -15,11 +15,11 @@ export interface LevelUnlockResult {
  *
  * Two invariants worth stating:
  *
- *   1. `highestUnlocked` is a ratchet — it only ever grows. A bad session at
+ *   1. `highestUnlocked` is a ratchet, it only ever grows. A bad session at
  *      L5 does not lock the player back to L4.
  *   2. The active `currentLevel` auto-advances **only** when the player was
  *      already at the previous ceiling. If the player deliberately revisited
- *      an earlier level, they stay there after the session — they chose that
+ *      an earlier level, they stay there after the session, they chose that
  *      level for a reason (streak farm, replay for stars, warm-up).
  */
 export function evaluateLevelUnlock(input: {
@@ -29,7 +29,7 @@ export function evaluateLevelUnlock(input: {
   prevState: ExerciseLevelState | undefined;
   historyForType: readonly Pick<SessionRecord, 'level' | 'accuracy' | 'avgResponseTimeMs' | 'hintsUsed' | 'isBossRound'>[];
   /**
-   * Mastery facts that don't live in session history — for Times Tables, how
+   * Mastery facts that don't live in session history, for Times Tables, how
    * much of the 12 x 12 grid is known. This is the path that actually *grants*
    * an unlock, so a criterion the caller forgets to feed here would be
    * cosmetic: shown as a blocker on the ladder but never enforced.

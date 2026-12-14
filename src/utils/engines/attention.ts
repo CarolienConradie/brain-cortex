@@ -54,7 +54,7 @@ function makeAttentionQuestion(difficulty: Difficulty): ExerciseQuestion {
 }
 
 /**
- * Focus Count — trains sustained attention. Count how many target symbols
+ * Focus Count, trains sustained attention. Count how many target symbols
  * appear in a cluttered row of distractors.
  */
 export const attentionEngine: ExerciseEngine = {

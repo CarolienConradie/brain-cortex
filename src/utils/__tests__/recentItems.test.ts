@@ -103,7 +103,7 @@ describe('spaced review', () => {
 
   it('expands the interval as the streak grows', () => {
     // Two days after one correct answer, an item is due. After three correct
-    // answers it is not — that expansion is the whole mechanism.
+    // answers it is not, that expansion is the whole mechanism.
     recordOutcome('b', 'one', true, daysAgo(2));
     [0, 1, 2].forEach(() => recordOutcome('b', 'three', true, daysAgo(2)));
     expect(reviewWeight('b', 'one', NOW)).toBeGreaterThan(reviewWeight('b', 'three', NOW));

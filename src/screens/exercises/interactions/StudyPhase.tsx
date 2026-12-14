@@ -66,7 +66,7 @@ export function UfovStudy({
         size={size}
       />
       {/* The instruction is the task: scanning defeats the measurement. */}
-      <Text style={styles.hint}>Don&apos;t look around — let it come to you</Text>
+      <Text style={styles.hint}>Don&apos;t look around. Let it come to you</Text>
     </View>
   );
 }

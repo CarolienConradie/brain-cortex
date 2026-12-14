@@ -38,15 +38,8 @@ import {
   DayStats,
 } from '../utils/analyticsHelpers';
 import { getDomainTrends, DomainTrend } from '../utils/insightsEngine';
-import { Colors, FontSize, FontWeight, Spacing, Radius } from '../constants/theme';
+import { Colors, DomainText, FontSize, FontWeight, Spacing, Radius } from '../constants/theme';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
-import {
-  COMMUNITY_BENCHMARKS,
-  COMMUNITY_AVG_BRAIN_SCORE,
-  scoreToPercentile,
-  topPercent,
-  overallPercentile,
-} from '../constants/communityBenchmarks';
 import Card from '../components/Card';
 
 // ─── Chart palette ────────────────────────────────────────────────────────────
@@ -101,8 +94,8 @@ const FACT_BAND_LABEL = {
  *
  * Score, accuracy and the Wide Vision threshold were three near-identical
  * forty-line blocks differing only in colour, y-axis format and domain.
- * Keeping them separate meant any change to the chart style — or a fix to one
- * of them — had to be made three times, and was easy to make twice.
+ * Keeping them separate meant any change to the chart style, or a fix to one
+ * of them, had to be made three times, and was easy to make twice.
  */
 function TrendChart({
   points,
@@ -120,7 +113,7 @@ function TrendChart({
   yDomain?: [number, number];
   /**
    * Shade under the line. Off for response time, where the area under the
-   * curve carries no meaning — the value is a rate, not a quantity.
+   * curve carries no meaning, the value is a rate, not a quantity.
    */
   filled?: boolean;
 }) {
@@ -158,7 +151,7 @@ function TrendChart({
 /**
  * One measure, this week against last.
  *
- * The delta is the point — a bare "12 sessions" says nothing about whether
+ * The delta is the point, a bare "12 sessions" says nothing about whether
  * that is a good week. With no prior week to compare against it stays silent
  * rather than inventing a baseline of zero, which would read as a triumph.
  */
@@ -175,7 +168,7 @@ function WeekCompare({
 }) {
   const delta = now - before;
   const hasBaseline = before > 0;
-  const colour = delta > 0 ? Colors.success : delta < 0 ? Colors.textMuted : Colors.textSecondary;
+  const colour = delta > 0 ? Colors.successText : delta < 0 ? Colors.textMuted : Colors.textSecondary;
   return (
     <View style={styles.weeklyCell}>
       <Text style={styles.weeklyValue}>{now}{suffix}</Text>
@@ -232,7 +225,7 @@ export default function AnalyticsScreen() {
   );
 
   // Threshold trend for Wide Vision. Drawn from the event log rather than
-  // session history — it's the only place per-question exposure is kept.
+  // session history, it's the only place per-question exposure is kept.
   const ufovPoints = useMemo(
     () => ufovThresholdSeries(eventSessions).map((p, i) => ({ x: i + 1, y: p.thresholdMs })),
     [eventSessions],
@@ -262,11 +255,11 @@ export default function AnalyticsScreen() {
   );
   const trendMap = useMemo(() => {
     const m: Record<string, DomainTrend> = {};
-    getDomainTrends({ domains, baselineScores, history: sessionHistory, streak }).forEach((t) => {
+    getDomainTrends({ domains, baselineScores, history: sessionHistory }).forEach((t) => {
       m[t.domain] = t;
     });
     return m;
-  }, [domains, baselineScores, sessionHistory, streak]);
+  }, [domains, baselineScores, sessionHistory]);
 
   const allTimeAvgAcc =
     sessionHistory.length > 0
@@ -280,7 +273,7 @@ export default function AnalyticsScreen() {
   const hasLinear = sessionHistory.length >= 2;
   const hasAny    = sessionHistory.length >= 1;
 
-  // Bar chart domain max — at least 1 to avoid empty domain
+  // Bar chart domain max, at least 1 to avoid empty domain
   const xpMax = Math.max(...dayStats.map((d) => d.xpEarned), 10);
   const catMax = catStats.length > 0 ? Math.max(...catStats.map((c) => c.count), 1) : 1;
 
@@ -299,22 +292,7 @@ export default function AnalyticsScreen() {
       <View style={styles.header}>
         <View>
           <Text style={styles.headerTitle}>Analytics</Text>
-          {/* Pivot the subhead to a comparison hook when we have enough data
-              to compute an overall percentile. Falls back to the original
-              copy on fresh accounts so we never assert anything misleading. */}
-          {(() => {
-            const domainScoreMap = Object.fromEntries(
-              DOMAIN_ORDER.map((d) => [d, domains[d]?.score])
-            ) as Partial<Record<typeof DOMAIN_ORDER[number], number>>;
-            const overall = overallPercentile(domainScoreMap);
-            if (overall == null) return <Text style={styles.headerSub}>Your brain performance</Text>;
-            const top = topPercent(overall);
-            return (
-              <Text style={styles.headerSub}>
-                Top {top}% overall · community avg {COMMUNITY_AVG_BRAIN_SCORE}
-              </Text>
-            );
-          })()}
+          <Text style={styles.headerSub}>Your brain performance</Text>
         </View>
         <View style={styles.brainScorePill}>
           <Text style={styles.brainScorePillLabel}>🧠</Text>
@@ -329,28 +307,28 @@ export default function AnalyticsScreen() {
           label="Sessions"
           value={totalExercisesCompleted.toString()}
           color={Colors.primaryLight}
-          textColor={Colors.primary}
+          textColor={Colors.primaryText}
         />
         <SummaryCard
           icon="🎯"
           label="Avg Accuracy"
-          value={allTimeAvgAcc > 0 ? `${Math.round(allTimeAvgAcc * 100)}%` : '—'}
+          value={allTimeAvgAcc > 0 ? `${Math.round(allTimeAvgAcc * 100)}%` : '-'}
           color={Colors.accentLight}
-          textColor={Colors.accent}
+          textColor={Colors.accentText}
         />
         <SummaryCard
           icon="⚡"
           label="Avg Score"
-          value={allTimeAvgScore > 0 ? allTimeAvgScore.toLocaleString() : '—'}
-          color="#FFF4E0"
-          textColor={Colors.warning}
+          value={allTimeAvgScore > 0 ? allTimeAvgScore.toLocaleString() : '-'}
+          color={Colors.warningLight}
+          textColor={Colors.warningText}
         />
         <SummaryCard
           icon="⏱"
           label="Best Time"
-          value={fastestAvgResponseTimeMs > 0 ? `${(fastestAvgResponseTimeMs / 1000).toFixed(1)}s` : '—'}
-          color="#F3E8FF"
-          textColor="#7C3AED"
+          value={fastestAvgResponseTimeMs > 0 ? `${(fastestAvgResponseTimeMs / 1000).toFixed(1)}s` : '-'}
+          color={Colors.violetLight}
+          textColor={Colors.violetText}
         />
       </View>
 
@@ -366,7 +344,7 @@ export default function AnalyticsScreen() {
           <WeekStat value={weekSum.totalXP.toLocaleString()} label="XP Earned" />
           <WeekDivider />
           <WeekStat
-            value={weekSum.avgAccuracy > 0 ? `${Math.round(weekSum.avgAccuracy * 100)}%` : '—'}
+            value={weekSum.avgAccuracy > 0 ? `${Math.round(weekSum.avgAccuracy * 100)}%` : '-'}
             label="Avg Accuracy"
           />
           <WeekDivider />
@@ -472,7 +450,7 @@ export default function AnalyticsScreen() {
         <Card variant="elevated" style={styles.domainCard}>
           <Text style={styles.sectionTitle}>🎚 Where you're being pitched</Text>
           <Text style={styles.domainSubtitle}>
-            Difficulty is tuned to keep you near 85% correct — the accuracy where learning is fastest
+            Difficulty is tuned to keep you near 85% correct, the accuracy where learning is fastest
           </Text>
           <View style={styles.calibrationList}>
             {calibration.map((row) => (
@@ -498,7 +476,7 @@ export default function AnalyticsScreen() {
                 </View>
                 <Text style={styles.calibrationBand}>
                   {row.provisional
-                    ? `Still calibrating — ${row.trials} answers in`
+                    ? `Still calibrating: ${row.trials} answers in`
                     : describeBand(row.band)}
                 </Text>
               </View>
@@ -511,7 +489,7 @@ export default function AnalyticsScreen() {
       {playedDomains.length > 0 && (
         <Card variant="elevated" style={styles.domainCard}>
           <Text style={styles.sectionTitle}>Cognitive Domains</Text>
-          <Text style={styles.domainSubtitle}>Your score vs the community average</Text>
+          <Text style={styles.domainSubtitle}>Your score, and how far it has moved since your baseline</Text>
           <View style={styles.domainList}>
             {playedDomains.map((d) => {
               const stat = domains[d];
@@ -520,19 +498,15 @@ export default function AnalyticsScreen() {
               const tr = trendMap[d];
               const arrow = tr?.direction === 'up' ? '↑' : tr?.direction === 'down' ? '↓' : '';
               const trendSuffix = tr?.projected ? `  ·  ${arrow || '→'} ~${tr.projected}` : '';
-              const benchmark = COMMUNITY_BENCHMARKS[d];
-              const delta = stat.score - benchmark.avgScore;
-              const above = delta >= 3;
-              const below = delta <= -3;
-              const pct = scoreToPercentile(stat.score, benchmark);
-              const top = topPercent(pct);
-              // Position of the community average marker as a % across the
-              // domain's progress track. Used to render a small vertical
-              // notch the player's score is compared against.
-              const avgMarkerPct = `${benchmark.avgScore}%` as `${number}%`;
+              // Compared only against the player's own baseline: there is no
+              // real population data to compare against.
+              const base = baselineScores[d];
+              const delta = base != null ? stat.score - base : null;
+              const above = delta != null && delta >= 3;
+              const below = delta != null && delta <= -3;
               // Star totals: sum stars across every level of this domain's
               // anchor exercise. Shows nothing when the player hasn't earned
-              // any yet — no discouraging "0 stars" pill.
+              // any yet, no discouraging "0 stars" pill.
               const anchor = getEngineForDomain(d);
               const starTotal = anchor ? totalStarsForExercise(bestPerLevel, anchor.meta.type) : 0;
               return (
@@ -547,7 +521,7 @@ export default function AnalyticsScreen() {
                             <Text style={styles.starTotalText}>★ {starTotal}</Text>
                           </View>
                         )}
-                        <Text style={[styles.domainRowScore, { color: meta.color }]}>
+                        <Text style={[styles.domainRowScore, { color: DomainText[d] }]}>
                           {stat.score}
                           <Text style={styles.domainRowScoreMax}>/100</Text>
                         </Text>
@@ -555,29 +529,22 @@ export default function AnalyticsScreen() {
                     </View>
                     <View style={styles.domainRowTrack}>
                       <View style={[styles.domainRowFill, { width: `${stat.score}%`, backgroundColor: meta.color }]} />
-                      {/* Community-average marker. Sits on top of the bar at
-                          the position equal to avgScore. */}
-                      <View
-                        style={[styles.communityAvgMarker, { left: avgMarkerPct }]}
-                      />
                     </View>
-                    {/* Comparison line — explicit delta + percentile. */}
-                    <View style={styles.comparisonRow}>
-                      <Text style={styles.comparisonAvg}>Avg ~{benchmark.avgScore}</Text>
-                      <Text
-                        style={[
-                          styles.comparisonDelta,
-                          above && { color: Colors.success },
-                          below && { color: Colors.warning },
-                          !above && !below && { color: Colors.textMuted },
-                        ]}
-                      >
-                        {delta > 0 ? '+' : ''}{delta} {above ? 'above' : below ? 'below' : 'around'} avg
-                      </Text>
-                      <Text style={styles.comparisonPercentile}>
-                        Top {top}%
-                      </Text>
-                    </View>
+                    {delta != null && (
+                      <View style={styles.comparisonRow}>
+                        <Text style={styles.comparisonAvg}>Baseline {base}</Text>
+                        <Text
+                          style={[
+                            styles.comparisonDelta,
+                            above && { color: Colors.successText },
+                            below && { color: Colors.warningText },
+                            !above && !below && { color: Colors.textSecondary },
+                          ]}
+                        >
+                          {above ? `+${delta}` : below ? `${delta}` : 'about level'}
+                        </Text>
+                      </View>
+                    )}
                     <Text style={styles.domainRowMeta}>
                       {(stat.sessions === 0
                         ? 'Baseline score'
@@ -601,7 +568,7 @@ export default function AnalyticsScreen() {
               const meta = DOMAIN_META[t.domain];
               const faster = t.pctFaster >= 3;
               const slower = t.pctFaster <= -3;
-              const deltaColor = faster ? Colors.success : slower ? Colors.error : Colors.textMuted;
+              const deltaColor = faster ? Colors.successText : slower ? Colors.errorText : Colors.textMuted;
               const deltaLabel = faster
                 ? `▼ ${Math.round(t.pctFaster)}% faster`
                 : slower
@@ -620,9 +587,9 @@ export default function AnalyticsScreen() {
         </Card>
       )}
 
-      {/* ── XP per day — bar chart ──────────────────────────────────────────── */}
+      {/* ── XP per day, bar chart ──────────────────────────────────────────── */}
       <ChartCard
-        title="XP Earned — Last 7 Days"
+        title="XP earned, last 7 days"
         subtitle="Points awarded per day including streak bonus"
         color={CHART_COLORS.score}
       >
@@ -652,7 +619,7 @@ export default function AnalyticsScreen() {
         </VictoryChart>
       </ChartCard>
 
-      {/* ── Score per session — line + area ─────────────────────────────────── */}
+      {/* ── Score per session, line + area ─────────────────────────────────── */}
       <ChartCard
         title="Score Trend"
         subtitle={hasLinear ? `Last ${scrPoints.length} sessions` : 'Play at least 2 sessions to see the trend'}
@@ -673,7 +640,7 @@ export default function AnalyticsScreen() {
       {/* ── Wide Vision threshold ────────────────────────────────────────────
           The one measure in the app with durable transfer evidence behind it,
           and what improves is the threshold rather than the score. Lower is
-          better here, which is the opposite of every other chart — hence the
+          better here, which is the opposite of every other chart, hence the
           explicit label. */}
       {ufovPoints.length >= 2 && (
         <ChartCard
@@ -776,12 +743,12 @@ export default function AnalyticsScreen() {
             <BestStat
               icon="⏱"
               label="Fastest Response"
-              value={fastestAvgResponseTimeMs > 0 ? `${(fastestAvgResponseTimeMs / 1000).toFixed(1)}s` : '—'}
+              value={fastestAvgResponseTimeMs > 0 ? `${(fastestAvgResponseTimeMs / 1000).toFixed(1)}s` : '-'}
             />
             <BestStat
               icon="🔥"
               label="Best Streak"
-              value={streak > 0 ? `${streak} days` : '—'}
+              value={streak > 0 ? `${streak} days` : '-'}
             />
             <BestStat
               icon="⚡"
@@ -789,7 +756,7 @@ export default function AnalyticsScreen() {
               value={
                 sessionHistory.length > 0
                   ? Math.max(...sessionHistory.map((r) => r.totalScore)).toLocaleString()
-                  : '—'
+                  : '-'
               }
             />
           </View>
@@ -935,7 +902,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: Radius.full,
   },
-  weeklyTagGood: { backgroundColor: Colors.successLight, color: Colors.success },
+  weeklyTagGood: { backgroundColor: Colors.successLight, color: Colors.successText },
 
   factBar: {
     flexDirection: 'row',
@@ -986,7 +953,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
   },
   brainScorePillLabel: { fontSize: 16 },
-  brainScorePillValue: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold, color: Colors.primary },
+  brainScorePillValue: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold, color: Colors.primaryText },
 
   // Summary grid
   summaryGrid: {
@@ -1063,42 +1030,27 @@ const styles = StyleSheet.create({
   domainRowLabel: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.text },
   domainRowRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   starTotalPill: {
-    backgroundColor: '#FFF4E0',
+    backgroundColor: Colors.warningLight,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: Radius.full,
     borderWidth: 1,
-    borderColor: '#F5A62340',
+    borderColor: Colors.warningBorder,
   },
   starTotalText: {
     fontSize: FontSize.xs,
     fontWeight: FontWeight.bold,
-    color: '#B8860B',
+    color: Colors.warningText,
   },
   domainRowScore: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold },
   domainRowScoreMax: { fontSize: FontSize.xs, fontWeight: FontWeight.medium, color: Colors.textMuted },
   domainRowTrack: { height: 6, backgroundColor: Colors.surfaceAlt, borderRadius: 3, overflow: 'visible' },
   domainRowFill: { height: 6, borderRadius: 3 },
-  // Vertical notch sitting above the bar at the community-average position.
-  // We deliberately use `overflow: 'visible'` on the track so this can poke
-  // a little above the fill line — it reads more like a marker than part of
-  // the bar itself.
-  communityAvgMarker: {
-    position: 'absolute',
-    top: -3,
-    width: 2,
-    height: 12,
-    marginLeft: -1,
-    backgroundColor: Colors.textSecondary,
-    borderRadius: 1,
-    opacity: 0.7,
-  },
   comparisonRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: 6,
-    gap: 6,
+    gap: 8,
   },
   comparisonAvg: {
     fontSize: FontSize.xs,
@@ -1107,13 +1059,6 @@ const styles = StyleSheet.create({
   },
   comparisonDelta: {
     fontSize: FontSize.xs,
-    fontWeight: FontWeight.bold,
-    flex: 1,
-    textAlign: 'center',
-  },
-  comparisonPercentile: {
-    fontSize: FontSize.xs,
-    color: Colors.primary,
     fontWeight: FontWeight.bold,
   },
   domainRowMeta: { fontSize: FontSize.xs, color: Colors.textSecondary, marginTop: 5 },

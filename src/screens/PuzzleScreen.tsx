@@ -9,7 +9,6 @@ import { useEventLogStore } from '../store/eventLogStore';
 import { getTodayDateStr } from '../utils/workoutScheduler';
 import {
   generateDailyPuzzle,
-  DailyPuzzleData,
   NumberCrossPuzzle,
   AnagramPuzzle,
   LogicPuzzle,
@@ -41,7 +40,7 @@ export default function PuzzleScreen({ navigation }: Props) {
   const puzzle = useMemo(() => generateDailyPuzzle(), []);
   const alreadySolved = puzzleSolvedDate === getTodayDateStr();
 
-  // A stopwatch, not a countdown: no time limit and no way to fail — the
+  // A stopwatch, not a countdown: no time limit and no way to fail, the
   // clock just records how long the solve took.
   const [phase, setPhase] = useState<Phase>('intro');
   const [solveMs, setSolveMs] = useState(0);
@@ -77,7 +76,7 @@ export default function PuzzleScreen({ navigation }: Props) {
         userAnswer: 'solved',
         isCorrect: true,
         responseTimeMs: elapsedMs,
-        parTimeMs: 0, // untimed — the clock records, it doesn't limit
+        parTimeMs: 0, // untimed, the clock records, it doesn't limit
         difficulty: 'hard',
         pointsEarned: PUZZLE_XP_REWARD,
       }],
@@ -110,7 +109,7 @@ export default function PuzzleScreen({ navigation }: Props) {
         <Text style={styles.bigEmoji}>{meta.emoji}</Text>
         <Text style={styles.kicker}>PUZZLE OF THE DAY</Text>
         <Text style={styles.title}>{meta.name}</Text>
-        <Text style={styles.body}>{meta.desc}{'\n\n'}No time limit — the clock just shows how long you take. Solve it to earn {PUZZLE_XP_REWARD} XP!</Text>
+        <Text style={styles.body}>{meta.desc}{'\n\n'}No time limit. The clock just shows how long you take. Solve it to earn {PUZZLE_XP_REWARD} XP!</Text>
         <View style={styles.actions}>
           <PrimaryButton label="Start the puzzle" onPress={start} variant="primary" />
           <PrimaryButton label="Maybe later" onPress={close} variant="ghost" style={{ marginTop: Spacing.sm }} />
@@ -229,7 +228,7 @@ const gridStyles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 2 },
   targetCorner: { width: 52, height: 52 },
   targetCell: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.primaryLight, borderRadius: Radius.sm },
-  targetText: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold, color: Colors.primary },
+  targetText: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold, color: Colors.primaryText },
   cell: { width: 52, height: 52, borderRadius: Radius.sm, backgroundColor: Colors.surface, borderWidth: 1.5, borderColor: Colors.border, alignItems: 'center', justifyContent: 'center' },
   cellLocked: { backgroundColor: Colors.surfaceAlt, borderColor: Colors.surfaceAlt },
   cellLockedText: { fontSize: FontSize.xl, fontWeight: FontWeight.bold, color: Colors.textSecondary },
@@ -294,7 +293,7 @@ function AnagramUI({ puzzle, onSolved }: { puzzle: AnagramPuzzle; onSolved: () =
         returnKeyType="go"
       />
       <PrimaryButton label="Check" onPress={handleSubmit} variant="primary" />
-      {feedback === 'wrong' && <Text style={anagramStyles.wrongText}>Not quite — try again!</Text>}
+      {feedback === 'wrong' && <Text style={anagramStyles.wrongText}>Not quite. Try again!</Text>}
     </View>
   );
 }
@@ -308,14 +307,14 @@ const anagramStyles = StyleSheet.create({
     width: 48, height: 56, borderRadius: Radius.md, backgroundColor: Colors.primaryLight,
     alignItems: 'center', justifyContent: 'center',
   },
-  letterText: { fontSize: 26, fontWeight: FontWeight.extrabold, color: Colors.primary },
+  letterText: { fontSize: 26, fontWeight: FontWeight.extrabold, color: Colors.primaryText },
   input: {
     width: '100%', borderWidth: 2, borderColor: Colors.border, borderRadius: Radius.md,
     paddingVertical: 14, paddingHorizontal: Spacing.md,
     fontSize: FontSize.xl, fontWeight: FontWeight.bold, color: Colors.text,
     textAlign: 'center', backgroundColor: Colors.surface, letterSpacing: 4,
   },
-  wrongText: { fontSize: FontSize.sm, color: Colors.error, fontWeight: FontWeight.medium },
+  wrongText: { fontSize: FontSize.sm, color: Colors.errorText, fontWeight: FontWeight.medium },
 });
 
 // ─── Logic UI ─────────────────────────────────────────────────────────────────
@@ -367,14 +366,14 @@ function LogicUI({ puzzle, onSolved }: { puzzle: LogicPuzzle; onSolved: () => vo
             >
               <Text style={[
                 logicStyles.choiceText,
-                isCorrectPick && { color: Colors.success },
-                isWrongPick && { color: Colors.error },
+                isCorrectPick && { color: Colors.successText },
+                isWrongPick && { color: Colors.errorText },
               ]}>{c}</Text>
             </TouchableOpacity>
           );
         })}
       </View>
-      {feedback === 'wrong' && <Text style={logicStyles.wrongHint}>Not right — re-read the clues!</Text>}
+      {feedback === 'wrong' && <Text style={logicStyles.wrongHint}>Not right. Re-read the clues!</Text>}
     </View>
   );
 }
@@ -383,7 +382,7 @@ const logicStyles = StyleSheet.create({
   container: { gap: Spacing.md, paddingHorizontal: Spacing.sm },
   scenario: { fontSize: FontSize.md, color: Colors.text, lineHeight: 24, textAlign: 'center' },
   clueBox: { backgroundColor: Colors.surfaceAlt, borderRadius: Radius.md, padding: Spacing.md, gap: 6 },
-  clueHeader: { fontSize: FontSize.xs, fontWeight: FontWeight.extrabold, color: Colors.primary, letterSpacing: 1, marginBottom: 4 },
+  clueHeader: { fontSize: FontSize.xs, fontWeight: FontWeight.extrabold, color: Colors.primaryText, letterSpacing: 1, marginBottom: 4 },
   clue: { fontSize: FontSize.md, color: Colors.text, lineHeight: 22 },
   question: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold, color: Colors.text, textAlign: 'center' },
   choices: { gap: Spacing.sm },
@@ -391,7 +390,7 @@ const logicStyles = StyleSheet.create({
   choiceCorrect: { borderColor: Colors.success, backgroundColor: Colors.successLight },
   choiceWrong: { borderColor: Colors.error, backgroundColor: Colors.errorLight },
   choiceText: { fontSize: FontSize.lg, fontWeight: FontWeight.bold, color: Colors.text },
-  wrongHint: { fontSize: FontSize.sm, color: Colors.error, textAlign: 'center', fontWeight: FontWeight.medium },
+  wrongHint: { fontSize: FontSize.sm, color: Colors.errorText, textAlign: 'center', fontWeight: FontWeight.medium },
 });
 
 // ─── Main styles ──────────────────────────────────────────────────────────────
@@ -402,16 +401,16 @@ const styles = StyleSheet.create({
   closeBtn: { position: 'absolute', right: 20, width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.surfaceAlt, alignItems: 'center', justifyContent: 'center', zIndex: 10 },
   closeBtnText: { fontSize: 18, fontWeight: FontWeight.bold, color: Colors.textSecondary },
   bigEmoji: { fontSize: 64, marginBottom: Spacing.md },
-  kicker: { fontSize: FontSize.sm, fontWeight: FontWeight.extrabold, color: Colors.primary, letterSpacing: 1, marginBottom: Spacing.xs },
+  kicker: { fontSize: FontSize.sm, fontWeight: FontWeight.extrabold, color: Colors.primaryText, letterSpacing: 1, marginBottom: Spacing.xs },
   title: { fontSize: FontSize.xxl, fontWeight: FontWeight.extrabold, color: Colors.text, textAlign: 'center', marginBottom: Spacing.sm },
   body: { fontSize: FontSize.md, color: Colors.textSecondary, textAlign: 'center', lineHeight: 24, marginBottom: Spacing.lg },
   solveTime: { fontSize: FontSize.lg, fontWeight: FontWeight.bold, color: Colors.textSecondary, marginBottom: Spacing.sm },
-  reward: { fontSize: FontSize.xxl, fontWeight: FontWeight.extrabold, color: Colors.success, marginBottom: Spacing.md },
+  reward: { fontSize: FontSize.xxl, fontWeight: FontWeight.extrabold, color: Colors.successText, marginBottom: Spacing.md },
   actions: { alignSelf: 'stretch', marginTop: Spacing.md },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg, marginBottom: Spacing.sm },
   topClose: { width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
   topTitle: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: Colors.text },
   timerChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: Radius.full, backgroundColor: Colors.primaryLight },
-  timerText: { fontSize: FontSize.sm, fontWeight: FontWeight.extrabold, color: Colors.primary, marginBottom: 0 },
+  timerText: { fontSize: FontSize.sm, fontWeight: FontWeight.extrabold, color: Colors.primaryText, marginBottom: 0 },
   playArea: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: Spacing.md, paddingVertical: Spacing.lg },
 });

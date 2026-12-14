@@ -15,7 +15,7 @@ function errMessage(e: unknown): string {
   if (e && typeof e === 'object') {
     const code = (e as { code?: string }).code;
     const message = (e as { message?: string }).message;
-    if (code && message) return `${code} — ${message}`;
+    if (code && message) return `${code}: ${message}`;
     if (code) return code;
     if (message) return message;
   }
@@ -30,7 +30,7 @@ function errMessage(e: unknown): string {
  *   Otherwise it seeds the cloud with local data.
  * - While signed in: pushes a full snapshot (debounced) whenever progress
  *   changes. Each write is the complete state, so it's idempotent and
- *   self-healing — a failed/offline write is corrected by the next one.
+ *   self-healing, a failed/offline write is corrected by the next one.
  *
  * Cloud failures never affect the local-first app, but they ARE surfaced:
  * logged to the console in dev and stored on `authStore.cloudSyncError`.
@@ -59,7 +59,7 @@ export function useCloudSync() {
     const prevUserId = prevUserIdRef.current;
     prevUserIdRef.current = userId;
 
-    // Demo sessions are entirely local — never touch Firestore, never wipe
+    // Demo sessions are entirely local, never touch Firestore, never wipe
     // the seeded progress (the demo's data IS what we want to show).
     if (isDemo) {
       setCloudSyncResolved(true);

@@ -8,7 +8,7 @@ import type { ExerciseType, Difficulty } from '../types';
  *
  * This store is the *record* of what went wrong. It deliberately does not
  * schedule anything: biasing a live session toward missed items is handled
- * where the questions are actually generated — Leitner boxes for bank-backed
+ * where the questions are actually generated, Leitner boxes for bank-backed
  * exercises (see engines/recentItems) and per-fact weighting for the times
  * tables (see factMastery). A read method here for in-session replay sat
  * unused for the app's whole life and was removed rather than left looking

@@ -6,7 +6,7 @@ import { getLevel } from './engines/levelSpec';
 import { getAvailableEngines } from './engines';
 
 /**
- * Where the player currently sits inside each exercise's level — the thing the
+ * Where the player currently sits inside each exercise's level, the thing the
  * 85% staircase has been quietly deciding on their behalf.
  *
  * The app tunes difficulty every session and never says so. That's fine while
@@ -45,9 +45,9 @@ export function bandFor(intensity: number): CalibrationBand {
 export function describeBand(band: CalibrationBand): string {
   switch (band) {
     case 'easing':
-      return 'Eased back — the level is being kept gentle while you settle';
+      return 'Eased back: the level is being kept gentle while you settle';
     case 'topping-out':
-      return 'Near the top of this level — ready to move up';
+      return 'Near the top of this level, ready to move up';
     case 'settled':
       return 'Pitched to keep you around 85% correct';
   }
@@ -87,7 +87,7 @@ export function calibrationRows(input: {
     });
   });
 
-  // Closest to moving up first — that's the most actionable end of the list.
+  // Closest to moving up first, that's the most actionable end of the list.
   return rows.sort((a, b) => b.intensity - a.intensity);
 }
 
@@ -121,8 +121,8 @@ const PLATEAU_INTENSITY = 0.8;
  * ever putting them together. The staircase has pushed difficulty to the top
  * of this level, meaning the level itself has no harder setting left; and a
  * higher level is already unlocked. `currentLevel` deliberately does not
- * auto-advance when someone revisited an earlier level on purpose — that
- * choice is respected — but nothing ever told them the way on was open, so
+ * auto-advance when someone revisited an earlier level on purpose, that
+ * choice is respected, but nothing ever told them the way on was open, so
  * the two facts sat in the store unnoticed.
  *
  * Returns null when a nudge would be premature or wrong: too few answers to

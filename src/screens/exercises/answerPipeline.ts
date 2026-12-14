@@ -5,14 +5,14 @@ import { stepIntensity } from '../../utils/adaptiveDifficulty';
 import { stepWithinSession } from '../../utils/difficultyEngine';
 
 /**
- * Everything that happens when a question is answered — decided in one place,
+ * Everything that happens when a question is answered, decided in one place,
  * as data.
  *
  * This used to live inline in the game screen: scoring, streaks, the 85%
  * staircase, per-fact mastery, spaced-review outcomes, mistake recording and
  * the legacy CAT step, all interleaved with `setState` and refs. It was the
  * busiest code in the app and the only way to exercise it was to open a
- * browser and play, which is how several wiring bugs got in — a question
+ * browser and play, which is how several wiring bugs got in, a question
  * attributed to the wrong engine, a review key that was recorded but never
  * carried, a staircase that ran on sessions it shouldn't have.
  *
@@ -50,7 +50,7 @@ export interface AnswerOutcome {
   nextTrials?: number;
   /**
    * New internal difficulty for legacy (non-level) sessions. Undefined means
-   * hold — level-driven sessions keep the chosen tier all the way through.
+   * hold, level-driven sessions keep the chosen tier all the way through.
    */
   nextDifficulty?: Difficulty;
   /** Recent-correctness window for the CAT, reset when it steps. */
@@ -74,7 +74,7 @@ export interface AnswerInput {
   marathon: boolean;
   /** Current staircase position within the level. */
   intensity: number;
-  /** Questions answered at this level so far — sets the staircase step size. */
+  /** Questions answered at this level so far, sets the staircase step size. */
   trials: number;
   /** Correctness of recent answers, for the legacy CAT. */
   recent: boolean[];
@@ -102,7 +102,7 @@ export function resolveAnswer(input: AnswerInput): AnswerOutcome {
     result: {
       question,
       // The rotating engine pool means this is not necessarily the session's
-      // own type — attributing every question to that mislabels Marathon runs.
+      // own type, attributing every question to that mislabels Marathon runs.
       exerciseType: engine.meta.type,
       userAnswerLabel: answered ? engine.formatUserAnswer(rawAnswer) : null,
       correctAnswerLabel: engine.correctAnswerLabel(question),
@@ -115,7 +115,7 @@ export function resolveAnswer(input: AnswerInput): AnswerOutcome {
   };
 
   // A skipped question is not evidence about anything, so it updates no
-  // mastery record — but it still counts against the session's accuracy.
+  // mastery record, but it still counts against the session's accuracy.
   if (answered && factKey) {
     outcome.factAttempt = { key: factKey, correct: isCorrect, responseMs: responseTimeMs };
   }

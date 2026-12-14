@@ -14,7 +14,7 @@ const RANGES: Record<Difficulty, OperandRange> = {
   hard:     { aMin: 7,  aMax: 15, bMin: 7,  bMax: 15 },
 };
 
-/** Operand range for a given legacy difficulty — exported for engines that
+/** Operand range for a given legacy difficulty, exported for engines that
  *  need to compose it with vector-derived ranges. */
 export function operandRangeFor(difficulty: Difficulty): OperandRange {
   return RANGES[difficulty];

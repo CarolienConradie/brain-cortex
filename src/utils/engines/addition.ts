@@ -22,7 +22,7 @@ function makeAddition(difficulty: Difficulty): ExerciseQuestion {
   };
 }
 
-/** Quick Add — processing-speed arithmetic (sibling to multiplication). */
+/** Quick Add, processing-speed arithmetic (sibling to multiplication). */
 export const additionEngine: ExerciseEngine = {
   meta: {
     type: 'addition',

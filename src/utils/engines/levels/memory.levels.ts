@@ -5,7 +5,7 @@ import { LevelProgression } from '../levelSpec';
  *
  * Each level introduces a single new mechanic so the difficulty curve is
  * legible to the player and to the engine. The engine reads everything off
- * `vector` — no `legacyDifficulty` fallback here (memory has been migrated
+ * `vector`, no `legacyDifficulty` fallback here (memory has been migrated
  * fully). `vector.custom.recall` and `vector.custom.pool` are memory-specific
  * knobs that don't fit the generic vector.
  *
@@ -14,7 +14,7 @@ import { LevelProgression } from '../levelSpec';
  * 1. STUDY TIME SCALES WITH LENGTH. Study time is a budget for the whole
  *    sequence, so a fixed 2.5s means 833ms per item at length 3 but 250ms at
  *    length 10. The old curve shrank the budget from 1333ms/item at L1 to
- *    220ms/item at L12 *while tripling the length* — two things getting
+ *    220ms/item at L12 *while tripling the length*, two things getting
  *    harder in opposite directions. Every level below now derives studyMs
  *    from a per-item budget that tightens slowly: ~1150ms early, ~800ms at
  *    the top. Keep it that way when adding levels.
@@ -22,7 +22,7 @@ import { LevelProgression } from '../levelSpec';
  * 2. ONE NEW THING AT A TIME. When a level introduces a mechanic (backward
  *    recall, a new pool), the sequence gets SHORTER, not longer. Length grows
  *    only on levels that introduce nothing new. The old L4 jumped straight to
- *    backward-5 — already the average adult backward span — as the very first
+ *    backward-5, already the average adult backward span, as the very first
  *    taste of reverse recall.
  *
  * Spans are calibrated against typical human working memory: forward span
@@ -31,7 +31,7 @@ import { LevelProgression } from '../levelSpec';
  * ceiling was backward-10, which essentially nobody can hit.
  *
  *   L1 baseline
- *   L2 + distractors (same length — distractors are the new thing)
+ *   L2 + distractors (same length, distractors are the new thing)
  *   L3 + length
  *   L4 + extra rule: backward recall (length drops back to 3)
  *   L5 + abstraction: colour-coded shapes, forward again
@@ -49,7 +49,7 @@ export const memoryProgression: LevelProgression = {
     itemCountStep: 0,           // step handled below via customOverrides
     bossEveryTiers: 6,
     // Every 3rd tier bump the item count via the engine's `custom.length`
-    // reader — the memory engine already respects itemCount → sequence length.
+    // reader, the memory engine already respects itemCount → sequence length.
   },
   levels: [
     {
@@ -105,7 +105,7 @@ export const memoryProgression: LevelProgression = {
         // 1400ms per item
         studyMs: 4_200,
         parTimeMs: 19_000,
-        // First taste of reverse recall — drop back to 3 items so the new
+        // First taste of reverse recall, drop back to 3 items so the new
         // rule is the only thing being tested.
         custom: { recall: 'backward', pool: 'fruits' },
       },
@@ -122,7 +122,7 @@ export const memoryProgression: LevelProgression = {
         studyMs: 4_600,
         parTimeMs: 20_000,
         // Shapes are harder to subvocalise than fruit names. Colour-coded
-        // here and at L6 because abstraction is the *new* mechanic — the
+        // here and at L6 because abstraction is the *new* mechanic, the
         // player should be fighting the memory load, not the glyphs.
         // Forward recall returns so only one thing is new.
         custom: { recall: 'forward', pool: 'shapes', colorCoded: true },
@@ -176,7 +176,7 @@ export const memoryProgression: LevelProgression = {
         // 900ms per item
         studyMs: 4_500,
         parTimeMs: 22_000,
-        // Digits — most abstract pool (no visual hook, just rote symbols).
+        // Digits, most abstract pool (no visual hook, just rote symbols).
         custom: { recall: 'forward', pool: 'digits' },
       },
       unlock: { minSessions: 3, minAccuracy: 0.85 },

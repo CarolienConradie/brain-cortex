@@ -3,20 +3,20 @@ import { DifficultyVector } from './levelSpec';
 import { ExerciseEngine } from './types';
 
 /**
- * Mental Math — the unified arithmetic engine. Inspired by Duolingo Math's
+ * Mental Math, the unified arithmetic engine. Inspired by Duolingo Math's
  * approach of mixing several question *formats* inside a single session so
  * the same drill never feels like the same drill twice. Four formats live
  * side-by-side here:
  *
- *   - `solve`    — classic `5 + 4 = ?`. Numeric input.
- *   - `missingOp`— `5 ? 4 = 9` — player picks the operator. Multiple choice.
- *   - `compare`  — `5 + 4 ___ 6 + 2` — pick <, >, or =. Multiple choice.
- *   - `word`     — "You had 8 cookies, ate 3. How many left?" (L1 friendly).
+ *   - `solve`   , classic `5 + 4 = ?`. Numeric input.
+ *   - `missingOp`,  `5 ? 4 = 9`, player picks the operator. Multiple choice.
+ *   - `compare` , `5 + 4 ___ 6 + 2`, pick <, >, or =. Multiple choice.
+ *   - `word`    , "You had 8 cookies, ate 3. How many left?" (L1 friendly).
  *                  Numeric input with conversational framing.
  *
  * Each level's `formats` list controls which formats can be picked for a given
  * question. The engine spins the wheel per question so a 10-question session
- * sees 3–4 of them — much more like a Duolingo lesson than a flash-card grind.
+ * sees 3–4 of them, much more like a Duolingo lesson than a flash-card grind.
  *
  * Other invariants kept from the original engine:
  *   - Division always produces an integer (no fractions).
@@ -46,7 +46,7 @@ interface MathVector {
   allowNegative: boolean;
   /** Which question formats this level draws from. */
   formats: Format[];
-  /** Optional bias weights — same length as `formats`. */
+  /** Optional bias weights, same length as `formats`. */
   formatWeights?: number[];
 }
 
@@ -55,7 +55,7 @@ const ri = (min: number, max: number) =>
 
 const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
-/** Weighted pick — falls back to uniform if weights are missing/mismatched. */
+/** Weighted pick, falls back to uniform if weights are missing/mismatched. */
 function pickFormat(formats: Format[], weights?: number[]): Format {
   if (!weights || weights.length !== formats.length) return pick(formats);
   const total = weights.reduce((s, w) => s + w, 0);
@@ -67,7 +67,7 @@ function pickFormat(formats: Format[], weights?: number[]): Format {
   return formats[formats.length - 1];
 }
 
-/** Default knobs by legacy Difficulty — used when no vector is supplied. */
+/** Default knobs by legacy Difficulty, used when no vector is supplied. */
 function defaultVector(d: Difficulty): MathVector {
   switch (d) {
     case 'beginner':
@@ -147,10 +147,6 @@ function applyOp(x: number, op: Op, y: number): number | null {
   }
 }
 
-function twoOp(v: MathVector): { display: string; answer: number } {
-  return chainedOps(v, 2);
-}
-
 /**
  * Evaluate an `a op1 b op2 c op3 d …` expression with real PEMDAS precedence
  * (× and ÷ bind tighter than + and −). Returns null when any division would
@@ -212,12 +208,12 @@ function chainedOps(v: MathVector, opCount: number): { display: string; answer: 
       idx === 0 ? `${n}` : `${s} ${ops[idx - 1]} ${n}`, '');
     return { display, answer };
   }
-  // Fallback — single op never fails.
+  // Fallback, single op never fails.
   const { display, answer } = singleOp(v);
   return { display, answer };
 }
 
-// ─── Format builders — each returns an ExerciseQuestion ──────────────────────
+// ─── Format builders, each returns an ExerciseQuestion ──────────────────────
 
 function buildSolve(v: MathVector): ExerciseQuestion {
   const r = v.opCount >= 2 ? chainedOps(v, v.opCount) : singleOp(v);
@@ -230,7 +226,7 @@ function buildSolve(v: MathVector): ExerciseQuestion {
 }
 
 function buildMissingOp(v: MathVector): ExerciseQuestion {
-  // Always single-op here — guessing the operator on a two-op expression is
+  // Always single-op here, guessing the operator on a two-op expression is
   // ambiguous (multiple correct ops can produce the same value once chained).
   // Up to 20 attempts to find a triple where exactly *one* operator from the
   // vector reproduces the answer. e.g. `4 ? 1 = 4` is rejected because both
@@ -261,7 +257,7 @@ function buildMissingOp(v: MathVector): ExerciseQuestion {
 
 function buildCompare(v: MathVector): ExerciseQuestion {
   // Build two independent expressions (single-op each) and ask which is bigger.
-  // Re-roll if both sides come out identical too often — a "=" answer is rarer
+  // Re-roll if both sides come out identical too often, a "=" answer is rarer
   // than </> so we want it to genuinely happen but not dominate.
   const left = singleOp(v);
   let right = singleOp(v);
@@ -282,9 +278,9 @@ function buildCompare(v: MathVector): ExerciseQuestion {
 }
 
 // Friendly word-problem templates keyed to operation. Each noun comes in a
-// (singular, plural) pair so we render "1 coin" instead of "1 coins" — a small
+// (singular, plural) pair so we render "1 coin" instead of "1 coins", a small
 // detail but the kind of thing that makes the app feel less robotic.
-const NOUNS: Array<[string, string]> = [
+const NOUNS: [string, string][] = [
   ['cookie', 'cookies'],
   ['apple', 'apples'],
   ['sticker', 'stickers'],
@@ -297,7 +293,7 @@ const NOUNS: Array<[string, string]> = [
 const nounFor = (n: number, [s, p]: [string, string]) => `${n} ${n === 1 ? s : p}`;
 
 function buildWord(v: MathVector): ExerciseQuestion {
-  // Word problems use only + and − for now — multiplication and division
+  // Word problems use only + and − for now, multiplication and division
   // word problems need different sentence structures we haven't authored yet.
   const wordOps: Op[] = (v.ops.filter((o) => o === '+' || o === '-') as Op[]);
   const op: Op = wordOps.length > 0 ? pick(wordOps) : '+';
@@ -313,7 +309,7 @@ function buildWord(v: MathVector): ExerciseQuestion {
       interaction: 'numeric-input',
     };
   }
-  // Subtraction — ensure non-negative when allowNegative is off.
+  // Subtraction, ensure non-negative when allowNegative is off.
   const a = ri(Math.max(v.largeMin, 3), v.largeMax);
   const b = v.allowNegative ? ri(v.smallMin, v.largeMax) : ri(1, Math.min(a, v.largeMax));
   return {
@@ -329,7 +325,7 @@ function buildWord(v: MathVector): ExerciseQuestion {
 
 function makeMathQuestion(d: Difficulty, vector?: DifficultyVector): ExerciseQuestion {
   const v = resolveVector(d, vector);
-  // For 2-op and 3-op levels, force `solve` — missingOp/compare don't apply
+  // For 2-op and 3-op levels, force `solve`, missingOp/compare don't apply
   // cleanly to chained expressions. The other formats still appear at lower
   // levels.
   const allowed: Format[] = v.opCount >= 2 ? ['solve'] : v.formats;
@@ -354,7 +350,7 @@ export const mentalMathEngine: ExerciseEngine = {
   meta: {
     type: 'mental-math',
     title: 'Mental Math',
-    description: 'Mix of +, −, ×, ÷ — solve, find the missing operator, compare expressions.',
+    description: 'Mix of +, −, ×, ÷: solve, find the missing operator, compare expressions.',
     icon: '🧮',
     domain: 'speed',
     category: 'arithmetic',

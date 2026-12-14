@@ -27,7 +27,7 @@ const validProgression: LevelProgression = {
       label: 'Boss',
       mechanics: ['boss'],
       vector: { itemCount: 5 },
-      unlock: {},   // top level — no next, so empty unlock is fine
+      unlock: {},   // top level, no next, so empty unlock is fine
       isBoss: true,
     },
   ],

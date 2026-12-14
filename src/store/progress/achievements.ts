@@ -14,7 +14,7 @@ interface Rule {
   when: (c: AchievementContext) => boolean;
 }
 
-// Order here is display order in `pendingAchievements` — cheapest wins first
+// Order here is display order in `pendingAchievements`, cheapest wins first
 // so the celebration reads chronologically as the player would expect.
 const RULES: Rule[] = [
   { id: 'first_workout', when: (c) => c.totalExercisesCompleted >= 1 },

@@ -5,7 +5,7 @@
  * Each of those banks holds only 30–53 entries per difficulty, and a session
  * draws 10–14 questions. Every engine used to keep its own module-level
  * `recentlyShown` array, which meant the history was wiped on every app
- * launch — so the first questions of each day were drawn from the full bank
+ * launch, so the first questions of each day were drawn from the full bank
  * again and the same items came round day after day.
  *
  * This module keeps one shared history that survives restarts. It stays free
@@ -41,7 +41,6 @@ export interface RecentItemsSnapshot {
 
 let history: History = {};
 let outcomes: Outcomes = {};
-let hydrated = false;
 const listeners = new Set<(snapshot: RecentItemsSnapshot) => void>();
 
 /**
@@ -90,7 +89,7 @@ export function recordOutcome(
  */
 export function reviewWeight(bucket: string, itemKey: string, now: Date = new Date()): number {
   const o = outcomes[outcomeKey(bucket, itemKey)];
-  if (!o) return 2; // never answered — worth meeting, but not urgent
+  if (!o) return 2; // never answered, worth meeting, but not urgent
   const interval = REVIEW_AFTER_DAYS[Math.min(o.streak, REVIEW_AFTER_DAYS.length - 1)];
   const due = daysSince(o.lastSeen, now) >= interval;
   if (!due) return 1;
@@ -200,11 +199,6 @@ export function hydrate(saved: RecentItemsSnapshot | History | null | undefined)
         ) as Outcomes
       : {};
   }
-  hydrated = true;
-}
-
-export function isHydrated(): boolean {
-  return hydrated;
 }
 
 /** Current state, for persisting. */
@@ -218,10 +212,9 @@ export function subscribe(listener: (snapshot: RecentItemsSnapshot) => void): ()
   return () => listeners.delete(listener);
 }
 
-/** Test helper — clears history and listeners. */
+/** Test helper, clears history and listeners. */
 export function resetRecentItems(): void {
   history = {};
   outcomes = {};
-  hydrated = false;
   listeners.clear();
 }

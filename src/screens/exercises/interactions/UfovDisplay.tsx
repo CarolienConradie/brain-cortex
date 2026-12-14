@@ -18,7 +18,7 @@ import { DistractorMark, Vehicle, VehicleKind } from './UfovShapes';
  *
  * The mask is not decoration. Without a patterned field replacing the stimulus
  * the moment it ends, the visual system keeps reading the afterimage and the
- * exposure duration stops meaning anything — a 100 ms trial would be no harder
+ * exposure duration stops meaning anything, a 100 ms trial would be no harder
  * than a 500 ms one.
  */
 
@@ -32,7 +32,7 @@ export interface UfovStimulusProps {
 }
 
 /**
- * The stimulus frame on its own — no timers, no sequencing.
+ * The stimulus frame on its own, no timers, no sequencing.
  *
  * Split out from the sequencer below so the thing that is only ever on screen
  * for a few frames can still be rendered, inspected and reviewed statically
@@ -56,7 +56,7 @@ export function UfovStimulus({
     // Spoke 0 points straight up, then clockwise in 45° steps.
     const theta = (angle / SPOKES) * 2 * Math.PI - Math.PI / 2;
     // Keep the glyph fully inside the box. Inset by half its width, which is
-    // exactly enough — the previous 0.75x was over-cautious and quietly
+    // exactly enough, the previous 0.75x was over-cautious and quietly
     // compressed the whole scale: level 7's nominal 0.85 eccentricity landed
     // at only ~0.63 of the actual radius. Pushing the target outward is the
     // trained outcome here, so losing a quarter of the range mattered.

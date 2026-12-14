@@ -1,6 +1,5 @@
 import {
   generateDailyPuzzle,
-  getPuzzleType,
   getPuzzleKind,
   PUZZLE_KINDS,
   NumberCrossPuzzle,
@@ -9,26 +8,9 @@ import {
   PUZZLE_XP_REWARD,
 } from '../puzzleGenerator';
 
-describe('getPuzzleType', () => {
-  it('returns a valid puzzle type', () => {
-    const valid = ['number-cross', 'anagram', 'logic'];
-    expect(valid).toContain(getPuzzleType('2026-01-01'));
-    expect(valid).toContain(getPuzzleType('2026-01-02'));
-    expect(valid).toContain(getPuzzleType('2026-01-03'));
-  });
-
+describe('getPuzzleKind', () => {
   it('is deterministic for the same date', () => {
-    const a = getPuzzleType('2026-06-21');
-    const b = getPuzzleType('2026-06-21');
-    expect(a).toBe(b);
-  });
-
-  it('rotates across different dates', () => {
-    const types = new Set<string>();
-    for (let d = 1; d <= 30; d++) {
-      types.add(getPuzzleType(`2026-01-${String(d).padStart(2, '0')}`));
-    }
-    expect(types.size).toBeGreaterThanOrEqual(2);
+    expect(getPuzzleKind('2026-06-21')).toBe(getPuzzleKind('2026-06-21'));
   });
 });
 
@@ -96,7 +78,7 @@ describe('generateDailyPuzzle', () => {
     if (!puzzle) return;
 
     expect(puzzle.clues.length).toBeGreaterThanOrEqual(2);
-    // Choice count varies by variant now — knights is a straight two-way call,
+    // Choice count varies by variant now, knights is a straight two-way call,
     // the rest offer three or four.
     expect(puzzle.choices.length).toBeGreaterThanOrEqual(2);
     expect(puzzle.choices).toContain(puzzle.answer);

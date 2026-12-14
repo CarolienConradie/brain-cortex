@@ -1,5 +1,5 @@
 import { ExerciseType } from '../types';
-import { getProgressedExerciseTypes, getProgression } from './engines/progressions';
+import { getProgressedExerciseTypes } from './engines/progressions';
 import { getEngine } from './engines';
 import type { ExerciseLevelState } from '../store/progressMigration';
 
@@ -14,7 +14,7 @@ export interface RustySkill {
 const RUSTY_THRESHOLD_DAYS = 5;
 
 export function findRustySkills(
-  sessionHistory: Array<{ exerciseType: ExerciseType; date: string }>,
+  sessionHistory: { exerciseType: ExerciseType; date: string }[],
   exerciseLevels: Partial<Record<ExerciseType, ExerciseLevelState>>,
   todayStr: string,
   limit = 3,

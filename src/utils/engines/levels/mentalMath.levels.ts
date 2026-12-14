@@ -4,20 +4,20 @@ import { LevelProgression } from '../levelSpec';
  * Mental Math level progression.
  *
  * The ramp introduces one new operation, then one new mechanic at a time so
- * the player always has something to figure out — never two new things at
+ * the player always has something to figure out, never two new things at
  * once. The boss round is a two-op gauntlet with a punishing par time.
  *
- *   L1: + only, very small numbers — short, confidence-building.
+ *   L1: + only, very small numbers, short, confidence-building.
  *   L2: + and − together.
- *   L3: + − × — single op, small numbers.
- *   L4: + − × ÷ — single op, integer division only.
+ *   L3: + − ×, single op, small numbers.
+ *   L4: + − × ÷, single op, integer division only.
  *   L5: two-op expressions, order of operations starts to matter.
  *   L6 (Boss): two-op, wider numbers, ~3.5s par time.
  */
 export const mentalMathProgression: LevelProgression = {
   exerciseType: 'mental-math',
   // Endless-mode extension past L12. Each procedural tier shaves 150ms off
-  // par time (floored at 2500ms — beyond that, 3-op math is genuinely
+  // par time (floored at 2500ms, beyond that, 3-op math is genuinely
   // superhuman), keeps `allowNegative: true` on, and marks every 6th tier a
   // boss.
   extension: {
@@ -42,7 +42,7 @@ export const mentalMathProgression: LevelProgression = {
           largeMin: 1,
           largeMax: 10,
           allowNegative: false,
-          // Heavy bias toward word problems on L1 — they're the friendliest
+          // Heavy bias toward word problems on L1, they're the friendliest
           // way for someone new to ease into "this is just counting" rather
           // than abstract `5 + 3 = ?`.
           formats: ['word', 'solve'],
@@ -89,7 +89,7 @@ export const mentalMathProgression: LevelProgression = {
           largeMax: 20,
           allowNegative: false,
           // Add multiplication + the "compare" format. Word problems fade as
-          // the player gets confident — they were scaffolding.
+          // the player gets confident, they were scaffolding.
           formats: ['solve', 'missingOp', 'compare'],
           formatWeights: [3, 2, 2],
         },
@@ -133,7 +133,7 @@ export const mentalMathProgression: LevelProgression = {
           largeMin: 3,
           largeMax: 20,
           allowNegative: false,
-          // opCount: 2 forces `solve` only — chained expressions are where the
+          // opCount: 2 forces `solve` only, chained expressions are where the
           // real challenge lives at this tier (no extra format gimmicks).
           formats: ['solve'],
         },
@@ -192,7 +192,7 @@ export const mentalMathProgression: LevelProgression = {
         custom: {
           legacyDifficulty: 'hard',
           ops: ['+', '-', '×', '÷'],
-          // First taste of three-operator chains — generous par to let the
+          // First taste of three-operator chains, generous par to let the
           // player learn to scan the whole expression for × / ÷ first.
           opCount: 3,
           smallMin: 2,
@@ -239,7 +239,7 @@ export const mentalMathProgression: LevelProgression = {
           smallMax: 10,
           largeMin: 5,
           largeMax: 22,
-          // Negatives become legal — subtraction can dip below zero. Adds a
+          // Negatives become legal, subtraction can dip below zero. Adds a
           // wrinkle: the answer might be negative.
           allowNegative: true,
           formats: ['solve'],

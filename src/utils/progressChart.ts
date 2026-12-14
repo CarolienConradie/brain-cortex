@@ -1,5 +1,4 @@
 import { ExerciseType } from '../types';
-import type { ExerciseLevelState } from '../store/progressMigration';
 
 export interface WeekPoint {
   weekLabel: string;
@@ -23,7 +22,7 @@ function formatWeekLabel(ws: string): string {
 }
 
 export function buildWeeklyProgress(
-  sessionHistory: Array<{ date: string; accuracy: number; exerciseType: ExerciseType; level?: number }>,
+  sessionHistory: { date: string; accuracy: number; exerciseType: ExerciseType; level?: number }[],
   weeks = 8,
   todayStr?: string,
 ): WeekPoint[] {

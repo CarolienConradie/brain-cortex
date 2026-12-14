@@ -44,7 +44,7 @@ function daysBetween(a: string, b: string): number {
 export function buildWeeklySummary(input: {
   history: readonly SessionRecord[];
   today: string;
-  /** Total session duration is optional on SessionRecord — fall back to this
+  /** Total session duration is optional on SessionRecord, fall back to this
    *  assumed value for records without one so a summary is always plausible. */
   assumedSessionMs?: number;
 }): WeeklySummary {
@@ -62,7 +62,7 @@ export function buildWeeklySummary(input: {
     rs.length === 0 ? 0 : rs.reduce((s, r) => s + r.accuracy, 0) / rs.length;
 
   // Prefer the real duration. Records written before it was stored fall back
-  // to the assumption — better than dropping them from the total, but the
+  // to the assumption, better than dropping them from the total, but the
   // whole point is that new sessions report what actually happened rather
   // than a plausible-looking guess.
   const minutesOf = (rs: readonly SessionRecord[]) => {
@@ -119,7 +119,7 @@ export function buildWeeklySummary(input: {
   } else if (thisWeek.length > 0) {
     headline = `${thisWeek.length} session${thisWeek.length === 1 ? '' : 's'} this week`;
   } else {
-    headline = `No sessions this week — pick one to restart`;
+    headline = `No sessions this week. Pick one to restart`;
   }
 
   return {

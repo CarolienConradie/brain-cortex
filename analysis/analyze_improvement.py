@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """
-Brain Cortex — n=1 improvement analysis.
+Brain Cortex, n=1 improvement analysis.
 
 Usage:
     python analyze_improvement.py export.csv [--outdir plots]
 
 Loads the per-question CSV exported from the app (Profile → Training Data →
-Export CSV) and reports whether you're actually improving — accounting for the
+Export CSV) and reports whether you're actually improving, accounting for the
 adaptive difficulty engine.
 
 THE KEY IDEA
 ------------
 The app keeps you near ~80% accuracy on purpose (it raises/lowers difficulty to
-match your skill). So **raw accuracy is a bad improvement signal here — it's held
+match your skill). So **raw accuracy is a bad improvement signal here, it's held
 roughly flat by design.** Real improvement shows up as:
   • the DIFFICULTY you can sustain rising over time, and
   • your RESPONSE TIME (on correct answers) falling over time.
@@ -77,7 +77,7 @@ def build_sessions(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def report(sessions: pd.DataFrame) -> None:
-    print("\n================  BRAIN CORTEX — IMPROVEMENT REPORT  ================\n")
+    print("\n================  BRAIN CORTEX, IMPROVEMENT REPORT  ================\n")
     print(f"Sessions: {len(sessions)}   "
           f"Range: {sessions['completed_at'].min():%Y-%m-%d} → {sessions['completed_at'].max():%Y-%m-%d}\n")
 
@@ -98,9 +98,9 @@ def report(sessions: pd.DataFrame) -> None:
     print("\nReading it: accuracy is held ~flat by the adaptive engine, so look at")
     print("difficulty (should rise) and response time (should fall). Those moving in")
     print("the right direction = genuine skill gains.")
-    print("(Session #1 per domain is your untimed baseline calibration — the anchor.)\n")
+    print("(Session #1 per domain is your untimed baseline calibration, the anchor.)\n")
     print("Caveat: this is within-task improvement on these specific games (and n=1).")
-    print("It does NOT prove general/'far-transfer' cognitive gains — that needs a")
+    print("It does NOT prove general/'far-transfer' cognitive gains, that needs a")
     print("controlled study.\n")
 
 
@@ -124,19 +124,19 @@ def report_puzzle(puzzle: pd.DataFrame) -> None:
 def report_benchmark(bench: pd.DataFrame) -> None:
     """Weekly check-in = a FIXED task per domain at fixed difficulty. Because it
     never changes, response time over time is the cleanest 'am I improving?'
-    signal — no adaptive-difficulty confound."""
+    signal, no adaptive-difficulty confound."""
     if bench.empty:
         return
-    print("Weekly check-in (fixed benchmark — the clean comparable signal)")
+    print("Weekly check-in (fixed benchmark, the clean comparable signal)")
     print("-" * 60)
     print(f"{'domain':<11}{'checks':>7}{'latest':>9}{'RT Δ/check (ms)':>17}")
     for domain, g in bench.groupby("domain"):
         g = g.sort_values("completed_at")
         rt = g["correct_rt_ms"]
         latest = rt.dropna()
-        latest_str = f"{latest.iloc[-1] / 1000:.1f}s" if len(latest) else "—"
+        latest_str = f"{latest.iloc[-1] / 1000:.1f}s" if len(latest) else ", "
         slope, _ = trend(range(len(g)), rt) if len(g) >= 3 else (float("nan"), 0)
-        slope_str = f"{slope:+.0f}" if slope == slope else "—"
+        slope_str = f"{slope:+.0f}" if slope == slope else ", "
         print(f"{domain:<11}{len(g):>7}{latest_str:>9}{slope_str:>17}")
     print("  (negative RT slope = faster on the same fixed task = real improvement)\n")
 
@@ -147,7 +147,7 @@ def plot_domains(sessions: pd.DataFrame, outdir: str) -> None:
         if len(g) < 3:
             continue
         fig, ax = plt.subplots(1, 3, figsize=(13, 3.6))
-        fig.suptitle(f"{domain} — {len(g)} sessions", fontsize=13, weight="bold")
+        fig.suptitle(f"{domain}, {len(g)} sessions", fontsize=13, weight="bold")
         for a, col, title, color in [
             (ax[0], "accuracy", "Accuracy (held ~flat by design)", "#34C759"),
             (ax[1], "mean_difficulty", "Difficulty sustained ↑ = better", "#6C63FF"),
@@ -199,7 +199,7 @@ def main() -> None:
 
     df = load(args.csv)
     if df.empty:
-        print("No rows in the CSV — play a few sessions and export again.")
+        print("No rows in the CSV, play a few sessions and export again.")
         return
     all_sessions = build_sessions(df)
 

@@ -1,4 +1,4 @@
-// ESLint 9 flat config using Expo's shared preset. Intentionally minimal —
+// ESLint 9 flat config using Expo's shared preset. Intentionally minimal,
 // Expo's config already covers React, React Native, and TypeScript with
 // sensible defaults. Overrides here only for a small ergonomics tax we want
 // to relax across the project.
@@ -15,8 +15,6 @@ module.exports = [
       'ios/**',
       'android/**',
       '.expo/**',
-      'docs/**',
-      'brain-cortex/**',
       // The analysis dir bundles a Python venv with vendored .js files.
       'analysis/**',
       // Metro/babel configs are CJS with `require`.

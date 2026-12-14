@@ -14,7 +14,7 @@ const firebaseConfig = {
   measurementId:     process.env.EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID,
 };
 
-// Lazy init — defers Firebase creation until first auth operation, after the
+// Lazy init, defers Firebase creation until first auth operation, after the
 // RN runtime and native modules are fully ready. Avoids "Component auth has
 // not been registered yet" errors that fire when modules load at startup.
 let _auth: ReturnType<typeof getAuth> | null = null;

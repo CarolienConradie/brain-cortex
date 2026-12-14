@@ -53,7 +53,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Static assets (hashed bundles, images) are cache-first with a background
-  // revalidate — fast offline-capable reads, but refreshes in the background.
+  // revalidate, fast offline-capable reads, but refreshes in the background.
   event.respondWith(
     caches.match(request).then((cached) => {
       const fetchPromise = fetch(request)

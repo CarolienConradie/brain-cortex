@@ -78,11 +78,6 @@ export function getAvailableEngines(): ExerciseEngine[] {
     .filter((e) => !e.meta.hidden);
 }
 
-/** Includes hidden engines — for analytics and admin / debug screens. */
-export function getAllEngines(): ExerciseEngine[] {
-  return Object.values(ENGINES).filter(Boolean) as ExerciseEngine[];
-}
-
 /** The (first) engine that trains a given cognitive domain, if any. */
 export function getEngineForDomain(domain: string): ExerciseEngine | undefined {
   return getAvailableEngines().find((e) => e.meta.domain === domain);

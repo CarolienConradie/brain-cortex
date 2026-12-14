@@ -29,7 +29,7 @@ import { levelToLegacyDifficulty } from '../../utils/engines/levelSpec';
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 /**
- * The 12 x 12 mastery grid — the answer to "do I know my times tables yet?".
+ * The 12 x 12 mastery grid, the answer to "do I know my times tables yet?".
  *
  * Every cell is one fact, coloured by how well it's known. The grid is
  * symmetric because facts are stored unordered: knowing 7 x 8 is knowing
@@ -46,10 +46,10 @@ const STATE_COLOR: Record<MasteryState, string> = {
 
 const STATE_TEXT: Record<MasteryState, string> = {
   unseen: Colors.textMuted,
-  shaky: Colors.error,
-  learning: Colors.warning,
-  strong: Colors.accent,
-  mastered: Colors.success,
+  shaky: Colors.errorText,
+  learning: Colors.warningText,
+  strong: Colors.accentText,
+  mastered: Colors.successText,
 };
 
 const STATE_LABEL: Record<MasteryState, string> = {
@@ -123,7 +123,7 @@ export default function TimesTablesScreen() {
             ? `${summary.unseen} you haven't met yet · ${summary.shaky} to shore up`
             : summary.shaky > 0
               ? `${summary.shaky} to shore up · ${summary.learning} still bedding in`
-              : 'Every fact has been practised — keep them warm.'}
+              : 'Every fact has been practised. Keep them warm.'}
         </Text>
       </View>
 
@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     ...Shadow.sm,
   },
-  summaryNumber: { fontSize: 40, fontWeight: FontWeight.bold, color: Colors.primary },
+  summaryNumber: { fontSize: 40, fontWeight: FontWeight.bold, color: Colors.primaryText },
   summaryDenominator: { fontSize: FontSize.xl, color: Colors.textMuted },
   summaryLabel: { fontSize: FontSize.md, color: Colors.textSecondary },
   summaryHint: { fontSize: FontSize.sm, color: Colors.textMuted },
@@ -247,5 +247,5 @@ const styles = StyleSheet.create({
     ...Shadow.md,
   },
   ctaText: { fontSize: FontSize.lg, fontWeight: FontWeight.bold, color: Colors.white },
-  ctaSub: { fontSize: FontSize.sm, color: 'rgba(255,255,255,0.8)' },
+  ctaSub: { fontSize: FontSize.sm, color: 'rgba(255,255,255,0.9)' },
 });

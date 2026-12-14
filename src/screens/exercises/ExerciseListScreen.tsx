@@ -9,8 +9,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { ExerciseType, RootStackParamList } from '../../types';
-import { Colors, FontSize, FontWeight, Spacing, Radius } from '../../constants/theme';
+import { ExerciseType, RootStackParamList , CognitiveDomain } from '../../types';
+import { Colors, DomainText, FontSize, FontWeight, Spacing, Radius } from '../../constants/theme';
 import Card from '../../components/Card';
 import ProgressBar from '../../components/ProgressBar';
 import { assessUnlock, MasterySessionLike } from '../../utils/masteryEngine';
@@ -23,7 +23,6 @@ import { useFactMasteryStore } from '../../store/factMasteryStore';
 import { allFacts, masteredCount, masterySummary } from '../../utils/factMastery';
 import { useCalibrationStore } from '../../store/calibrationStore';
 import { plateauNudge } from '../../utils/calibrationSummary';
-import { CognitiveDomain } from '../../types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -42,7 +41,7 @@ export default function ExerciseListScreen() {
     progression: LevelProgression,
   ) => {
     setExerciseLevel(exerciseType, level);
-    // Engines still receive a legacy Difficulty as a fallback generation knob —
+    // Engines still receive a legacy Difficulty as a fallback generation knob,
     // the *display* never shows it, but the engines' default ranges (operand
     // bounds etc.) are still keyed off this enum until each engine consumes
     // the full DifficultyVector. Resolving it here keeps the migration
@@ -134,7 +133,7 @@ function EngineCard({
         <View style={styles.exerciseMeta}>
           <Text style={styles.exerciseTitle}>{engine.meta.title}</Text>
           <View style={[styles.categoryTag, { backgroundColor: `${domainMeta.color}18` }]}>
-            <Text style={[styles.categoryText, { color: domainMeta.color }]}>
+            <Text style={[styles.categoryText, { color: DomainText[domain] }]}>
               {domainMeta.label}
             </Text>
           </View>
@@ -206,8 +205,8 @@ function LevelLadder({
   const currentLevel = levelState?.currentLevel ?? 1;
   const factsMastered = useFactMasteryStore((s) => masteredCount(s.stats));
 
-  // The app already knew both halves of this — the staircase pegged at the top
-  // of the level, and a higher level unlocked — and never put them together.
+  // The app already knew both halves of this, the staircase pegged at the top
+  // of the level, and a higher level unlocked, and never put them together.
   const byLevel = useCalibrationStore((s) => s.byLevel);
   const plateau = plateauNudge({
     exerciseType: progression.exerciseType,
@@ -228,7 +227,7 @@ function LevelLadder({
     }));
 
   // Times Tables gates its top levels on the grid itself, not just on sessions
-  // played — see minItemsMastered in its progression.
+  // played, see minItemsMastered in its progression.
   const assessment = assessUnlock(progression, currentLevel, masteryHistory, {
     itemsMastered: progression.exerciseType === 'times-tables' ? factsMastered : undefined,
   });
@@ -242,7 +241,7 @@ function LevelLadder({
 
       {(() => {
         // Extend the visible ladder with a handful of procedural levels past
-        // the hand-authored ceiling — Candy Crush-style. Show up to
+        // the hand-authored ceiling, Candy Crush-style. Show up to
         // `PROCEDURAL_PEEK` levels past the player's highest unlocked, so
         // they always see three tiers of "next" ahead of them without an
         // infinite scroll.
@@ -284,7 +283,7 @@ function LevelLadder({
             disabled={!isUnlocked}
             onPress={() => onStartLevel(progression.exerciseType, spec.level, progression)}
             accessibilityRole="button"
-            accessibilityLabel={`Level ${spec.level}, ${spec.label}${isUnlocked ? '' : ' — locked'}`}
+            accessibilityLabel={`Level ${spec.level}, ${spec.label}${isUnlocked ? '' : ', locked'}`}
             accessibilityState={{ disabled: !isUnlocked, selected: isCurrent }}
             activeOpacity={0.75}
           >
@@ -306,7 +305,7 @@ function LevelLadder({
               </Text>
               {(() => {
                 // Stars + personal best. Only shown for levels the player has
-                // actually cleared — never surfaces empty rows for unattempted
+                // actually cleared, never surfaces empty rows for unattempted
                 // tiers. Locked levels never get stars either (impossible).
                 const best = bestByLevel[spec.level];
                 if (!best || best.stars === 0) return null;
@@ -371,7 +370,7 @@ function LevelLadder({
               You&apos;ve outgrown Lv {plateau.currentLevel}
             </Text>
             <Text style={styles.plateauSub}>
-              Difficulty here is maxed out — Lv {plateau.suggestedLevel} · {plateau.suggestedLabel} is already open
+              Difficulty here is maxed out. Lv {plateau.suggestedLevel} · {plateau.suggestedLabel} is already open
             </Text>
           </View>
           <Text style={styles.plateauChevron}>›</Text>
@@ -381,7 +380,7 @@ function LevelLadder({
       {/* Only while the next level is genuinely locked. `assessUnlock` measures
           from whichever level is current, so a player who dropped back below
           their ceiling was shown "Next: The Sixes · 1/3 sessions" for a level
-          they had already unlocked — and, now, directly under a nudge telling
+          they had already unlocked, and, now, directly under a nudge telling
           them to jump two levels past it. */}
       {nextLevel && nextLevel.level > highestUnlocked && (
         <View style={styles.unlockProgress}>
@@ -391,7 +390,7 @@ function LevelLadder({
           </View>
           <ProgressBar
             progress={assessment.progressToNext}
-            color={Colors.primary}
+            color={Colors.primaryText}
             trackColor={Colors.primaryLight}
             height={6}
           />
@@ -428,10 +427,10 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.successLight,
     borderRadius: Radius.md,
   },
-  plateauIcon: { fontSize: 20, color: Colors.success, fontWeight: FontWeight.bold },
-  plateauTitle: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: Colors.success },
+  plateauIcon: { fontSize: 20, color: Colors.successText, fontWeight: FontWeight.bold },
+  plateauTitle: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: Colors.successText },
   plateauSub: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 1 },
-  plateauChevron: { fontSize: 22, color: Colors.success },
+  plateauChevron: { fontSize: 22, color: Colors.successText },
 
   gridLink: {
     flexDirection: 'row',
@@ -514,7 +513,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: Radius.full,
   },
-  comingSoonBadgeText: { fontSize: FontSize.xs, fontWeight: FontWeight.semibold, color: Colors.primary },
+  comingSoonBadgeText: { fontSize: FontSize.xs, fontWeight: FontWeight.semibold, color: Colors.primaryText },
 
   // Level ladder
   ladderWrap: { marginBottom: Spacing.md, gap: Spacing.sm },
@@ -554,21 +553,21 @@ const styles = StyleSheet.create({
   levelMeta: { flex: 1, gap: 2 },
   levelLabel: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.text },
   // Rare-tier styling: procedural levels past the first climb (cycle 2+).
-  // Purple accent picks up the "reasoning" domain hue by design — feels
+  // Purple accent picks up the "reasoning" domain hue by design, feels
   // premium without stepping on any anchor's brand.
   levelRowRare: {
-    backgroundColor: '#F5EEFF',
-    borderColor: '#B27CFF',
+    backgroundColor: Colors.violetLight,
+    borderColor: Colors.violetBorder,
     borderWidth: 1.5,
   },
   levelNumberBadgeRare: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: Colors.violet,
   },
   levelNumberTextRare: {
     color: Colors.white,
   },
   levelLabelRare: {
-    color: '#5B21B6',
+    color: Colors.violetText,
     fontStyle: 'italic',
   },
   levelLabelLocked: { color: Colors.textMuted },
@@ -579,7 +578,7 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   starsText: { fontSize: 14, letterSpacing: 1 },
-  starsFilled: { color: '#F5A623' },
+  starsFilled: { color: Colors.star },
   starsEmpty: { color: Colors.border },
   bestScoreText: {
     fontSize: FontSize.xs,
@@ -596,7 +595,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
   },
   mechanicChipBoss: {
-    backgroundColor: '#FFF4E0',
+    backgroundColor: Colors.warningLight,
     borderColor: Colors.warning,
   },
   mechanicChipText: {
@@ -606,7 +605,7 @@ const styles = StyleSheet.create({
     textTransform: 'lowercase',
     letterSpacing: 0.2,
   },
-  mechanicChipTextBoss: { color: Colors.warning },
+  mechanicChipTextBoss: { color: Colors.warningText },
   currentBadge: {
     backgroundColor: Colors.primary,
     paddingHorizontal: 10,
@@ -630,6 +629,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   unlockTitle: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: Colors.text },
-  unlockPct: { fontSize: FontSize.xs, fontWeight: FontWeight.bold, color: Colors.primary },
+  unlockPct: { fontSize: FontSize.xs, fontWeight: FontWeight.bold, color: Colors.primaryText },
   unlockBlockers: { fontSize: FontSize.xs, color: Colors.textSecondary, marginTop: 4 },
 });

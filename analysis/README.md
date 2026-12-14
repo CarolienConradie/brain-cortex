@@ -1,4 +1,4 @@
-# Brain Cortex — Analysis
+# Brain Cortex: analysis
 
 Turn your training data into an answer to *"is this actually helping?"*
 
@@ -14,11 +14,11 @@ pip install firebase-admin
 python pull_sessions.py --key /path/to/serviceAccount.json --out export.csv
 ```
 
-This produces the **same per-question schema** below, plus a `user_id` column — so the analysis works unchanged, and you can also slice per user (`df.groupby('user_id')`). Two requirements: each user must opt in (**Profile → Contribute to research**), and the [Firestore rules](../firestore.rules) must be published. **Never commit the service-account key** (`analysis/*.json` is git-ignored).
+This produces the **same per-question schema** below, plus a `user_id` column, so the analysis works unchanged, and you can also slice per user (`df.groupby('user_id')`). Two requirements: each user must opt in (**Profile → Contribute to research**), and the [Firestore rules](../firestore.rules) must be published. **Never commit the service-account key** (`analysis/*.json` is git-ignored).
 
-**Prefer SQL?** Stream `sessions` straight into BigQuery and query it with the ready-made statements in [`bigquery.sql`](./bigquery.sql) — setup in [BIGQUERY.md](./BIGQUERY.md).
+**Prefer SQL?** Stream `sessions` straight into BigQuery and query it with the ready-made statements in [`bigquery.sql`](./bigquery.sql). Setup is in [BIGQUERY.md](./BIGQUERY.md).
 
-The CSV is **one row per question** with its session context — tidy for pandas.
+The CSV is **one row per question** with its session context, tidy for pandas.
 
 | column | meaning |
 |---|---|
@@ -32,7 +32,7 @@ The CSV is **one row per question** with its session context — tidy for pandas
 
 ## 2. Run the analysis
 
-Easiest — the runner sets up an isolated venv on first use (keeping your base Python clean) and does everything:
+Easiest: the runner sets up an isolated venv on first use (keeping your base Python clean) and does everything:
 
 ```bash
 cd analysis
@@ -51,27 +51,27 @@ It prints a per-domain improvement table and writes plots to `analysis/plots/`.
 
 ## 3. How to read it (important)
 
-The app **adaptively holds your accuracy near ~80%** — it makes things harder when you're doing well and easier when you struggle. So:
+The app **adaptively holds your accuracy near ~80%**: it makes things harder when you're doing well and easier when you struggle. So:
 
 > **Don't expect accuracy to climb.** It's pinned ~flat *by design.* Real improvement shows up as **difficulty rising** and **response time falling** at that same accuracy.
 
 The report's verdict uses exactly that: a domain is "improving" if the difficulty you sustain trends **up** and/or your correct-answer response time trends **down**.
 
-**The cleanest signal — `source=benchmark`.** The **weekly check-in** runs a *fixed* task per domain at a *fixed* difficulty, so it has none of the adaptive-difficulty confound. Response time on the benchmark, week over week, is the most honest answer to "am I getting faster?" — the analysis reports it separately as the gold series.
+**The cleanest signal: `source=benchmark`.** The **weekly check-in** runs a *fixed* task per domain at a *fixed* difficulty, so it has none of the adaptive-difficulty confound. Response time on the benchmark, week over week, is the most honest answer to "am I getting faster?", so the analysis reports it separately as the gold series.
 
-**Where baseline & puzzle fit:** your one-time **baseline calibration** (`source=baseline`) is session #1 for each domain — the anchor your later sessions are measured against. It's untimed and always at the easiest tier, so treat its response time as a careful "thinking time", not a speed score. The **Puzzle of the Day** (`source=puzzle`) is a short timed set of hard reasoning puzzles; it's pulled out of the learning curve (always-hard, special format) and reported on its own as accuracy.
+**Where baseline & puzzle fit:** your one-time **baseline calibration** (`source=baseline`) is session #1 for each domain: the anchor your later sessions are measured against. It's untimed and always at the easiest tier, so treat its response time as a careful "thinking time", not a speed score. The **Puzzle of the Day** (`source=puzzle`) is a short timed set of hard reasoning puzzles; it's pulled out of the learning curve (always-hard, special format) and reported on its own as accuracy.
 
 ## What you can (and can't) conclude
 
-- ✅ **Within-task learning** — "I'm measurably faster/handling harder items on *these games*." Fully supported by this data.
-- ✅ **Retention** — performance after gaps (compare sessions before/after a break).
-- ✅ **Cohort patterns** *(with multiple users)* — average learning curves, who improves fastest, how it varies by time-of-day. More users tightens the estimates and lets you see between-person variation.
-- ❌ **Far transfer** — "I'm generally smarter." *Not* provable even with many users from self-tracking alone; that needs a controlled study with a non-training control group. (This is the well-known brain-training caveat — be honest about it in any write-up.)
+- ✅ **Within-task learning**: "I'm measurably faster/handling harder items on *these games*." Fully supported by this data.
+- ✅ **Retention**: performance after gaps (compare sessions before/after a break).
+- ✅ **Cohort patterns** *(with multiple users)*: average learning curves, who improves fastest, how it varies by time-of-day. More users tightens the estimates and lets you see between-person variation.
+- ❌ **Far transfer**: "I'm generally smarter." *Not* provable even with many users from self-tracking alone; that needs a controlled study with a non-training control group. (This is the well-known brain-training caveat; be honest about it in any write-up.)
 
 ## Ideas to extend
 
-- **Per-user then pooled**: `groupby('user_id')` for individual curves, then average the per-user slopes — more honest than pooling all rows (which over-weights heavy users).
-- **Control for difficulty properly**: regress `response_time_ms ~ q_difficulty_rank + session_ordinal` (e.g. with `statsmodels`) — the session coefficient is your speed gain *holding difficulty fixed*.
+- **Per-user then pooled**: `groupby('user_id')` for individual curves, then average the per-user slopes. That's more honest than pooling all rows (which over-weights heavy users).
+- **Control for difficulty properly**: regress `response_time_ms ~ q_difficulty_rank + session_ordinal` (e.g. with `statsmodels`). The session coefficient is your speed gain *holding difficulty fixed*.
 - **Item difficulty**: `groupby('prompt')['is_correct'].mean()` to find your hardest items.
-- **Time-of-day**: `groupby('hour_of_day')` accuracy/RT — when are you sharpest?
+- **Time-of-day**: `groupby('hour_of_day')` accuracy/RT: when are you sharpest?
 - **Forgetting curve**: gap (days since last session) vs next-session performance.

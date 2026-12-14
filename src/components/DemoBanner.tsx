@@ -18,7 +18,7 @@ export default function DemoBanner() {
 
 const styles = StyleSheet.create({
   banner: {
-    backgroundColor: Colors.primaryDark,
+    backgroundColor: Colors.primary,
     paddingVertical: Spacing.xs + 2,
     paddingHorizontal: Spacing.md,
     alignItems: 'center',

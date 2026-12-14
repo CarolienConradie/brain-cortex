@@ -16,7 +16,7 @@
 export const IS_DEMO_BUILD = process.env.EXPO_PUBLIC_DEMO === '1';
 
 /** The strip pinned to the top of every screen in the demo build. */
-export const DEMO_BANNER_TEXT = 'Demo — nothing here is saved to an account.';
+export const DEMO_BANNER_TEXT = 'Demo: nothing here is saved to an account.';
 
 /** Shown wherever the app used to offer sign-up. */
 export const INVITE_ONLY_MESSAGE =

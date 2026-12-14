@@ -4,7 +4,7 @@ import { pickFresh, wasShownRecently, markShown } from './recentItems';
 import { ExerciseEngine } from './types';
 
 /**
- * Pattern Recognition — trains reasoning. Show a number sequence, pick the next term.
+ * Pattern Recognition, trains reasoning. Show a number sequence, pick the next term.
  *
  * Vector-aware: levels pick which rule generators are allowed, how many
  * distractors appear, and the par time. Without a vector, falls back to the
@@ -33,7 +33,7 @@ interface PatternSpec {
 
 const ri = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min;
 
-/** Random int in [min, max] excluding 0 — for steps that may run downward. */
+/** Random int in [min, max] excluding 0, for steps that may run downward. */
 function riSigned(min: number, max: number): number {
   const mag = ri(min, max);
   return Math.random() < 0.35 ? -mag : mag;
@@ -48,10 +48,10 @@ function shuffle<T>(arr: T[]): T[] {
   return r;
 }
 
-// ─── Rule generators — each returns 5 terms ─────────────────────────────────
+// ─── Rule generators, each returns 5 terms ─────────────────────────────────
 //
 // Every generator's parameter space is deliberately wide. The original set had
-// four rules drawn from tiny spaces — level 1 could produce only 36 distinct
+// four rules drawn from tiny spaces, level 1 could produce only 36 distinct
 // questions in total (start 1–9 × step 1–4) and `geometric` only 6, so a daily
 // 10-question session churned through the entire universe in days and the
 // exercise felt like the same handful of problems on repeat.
@@ -83,7 +83,7 @@ function increasingDiff(): number[] {
   return terms;
 }
 
-/** Up a lot, down a little — the step alternates sign. */
+/** Up a lot, down a little, the step alternates sign. */
 function alternating(): number[] {
   const up = ri(3, 12);
   const down = ri(1, up - 1);
@@ -125,7 +125,7 @@ function multiplyAdd(): number[] {
   return terms;
 }
 
-/** Perfect squares, optionally offset — a shape rather than a step. */
+/** Perfect squares, optionally offset, a shape rather than a step. */
 function squares(): number[] {
   const from = ri(1, 6);
   const offset = ri(0, 8);
@@ -145,7 +145,7 @@ function generateByRule(rule: RuleId): number[] {
   }
 }
 
-// ─── Legacy Difficulty defaults — kept identical to pre-vector behaviour ────
+// ─── Legacy Difficulty defaults, kept identical to pre-vector behaviour ────
 
 const TIME_LIMITS: Record<Difficulty, number> = { beginner: 14_000, easy: 12_000, medium: 11_000, hard: 10_000 };
 
@@ -184,7 +184,7 @@ function resolveSpec(difficulty: Difficulty, vector: DifficultyVector | undefine
 function buildChoices(answer: number, distractorCount: number): string[] {
   const distractors = new Set<number>();
   // Offsets scale with the answer's magnitude. A fixed ±1…6 made the decoys
-  // absurd once a geometric or multiply-add sequence reached the hundreds —
+  // absurd once a geometric or multiply-add sequence reached the hundreds,
   // "1024 or 1025?" is a typo check, not a reasoning question.
   const unit = Math.max(1, Math.round(Math.abs(answer) * 0.06));
   for (const d of shuffle([1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6])) {

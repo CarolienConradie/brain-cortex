@@ -12,7 +12,7 @@ import { identify, resetAnalytics } from '../services/analytics';
 import { IS_DEMO_BUILD } from '../config/appMode';
 
 interface AuthState {
-  /** Raw Firebase user — source of truth for auth status */
+  /** Raw Firebase user, source of truth for auth status */
   firebaseUser: FirebaseUser | null;
   /** App-level profile derived from Firebase user + game defaults */
   user: User | null;
@@ -45,7 +45,7 @@ interface AuthState {
    *  this resets the seeded profile instead. */
   logout: () => Promise<void>;
   clearError: () => void;
-  /** Call once on app mount — wires onAuthStateChanged and returns unsubscribe.
+  /** Call once on app mount, wires onAuthStateChanged and returns unsubscribe.
    *  In the demo build it seeds the demo profile instead and never touches
    *  Firebase. */
   initAuthListener: () => () => void;

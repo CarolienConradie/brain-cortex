@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Text, StyleSheet, Animated } from 'react-native';
+import { spring } from '../utils/motion';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MainTabParamList } from '../types';
 import HomeScreen from '../screens/HomeScreen';
@@ -17,7 +18,7 @@ const TAB_ICONS: Record<keyof MainTabParamList, string> = {
   Profile: '👤',
 };
 
-// Pure presentational icon — no Touchable. The bottom-tab button owns the press;
+// Pure presentational icon, no Touchable. The bottom-tab button owns the press;
 // wrapping this in TouchableOpacity swallows the tap on iOS and breaks navigation.
 function TabIcon({ routeName, focused }: { routeName: keyof MainTabParamList; focused: boolean }) {
   const scale = useRef(new Animated.Value(1)).current;
@@ -25,8 +26,8 @@ function TabIcon({ routeName, focused }: { routeName: keyof MainTabParamList; fo
   useEffect(() => {
     if (!focused) return;
     Animated.sequence([
-      Animated.spring(scale, { toValue: 1.2, tension: 150, friction: 4, useNativeDriver: true }),
-      Animated.spring(scale, { toValue: 1, tension: 150, friction: 6, useNativeDriver: true }),
+      spring(scale, { toValue: 1.2, tension: 150, friction: 4, useNativeDriver: true }),
+      spring(scale, { toValue: 1, tension: 150, friction: 6, useNativeDriver: true }),
     ]).start();
   }, [focused, scale]);
 
@@ -45,7 +46,7 @@ export default function MainNavigator() {
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarShowLabel: true,
-        tabBarActiveTintColor: Colors.primary,
+        tabBarActiveTintColor: Colors.primaryText,
         tabBarInactiveTintColor: Colors.textMuted,
         tabBarStyle: styles.tabBar,
         tabBarLabelStyle: styles.tabLabel,

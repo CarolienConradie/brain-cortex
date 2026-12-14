@@ -5,7 +5,7 @@ import { ExerciseType } from '../types';
 import { DEFAULT_INTENSITY } from '../utils/adaptiveDifficulty';
 
 /**
- * Where each player sits inside each level — their personal difficulty
+ * Where each player sits inside each level, their personal difficulty
  * calibration, persisted so it carries between sessions.
  *
  * Without persistence the 85% staircase would restart from a guess every time
@@ -66,7 +66,7 @@ export const useCalibrationStore = create<CalibrationState>()(
       },
 
       hydrateFromCloud: (byLevel) => {
-        // Keep whichever side has seen more trials at each level — that's the
+        // Keep whichever side has seen more trials at each level, that's the
         // better-calibrated estimate of where this player sits.
         set((state) => {
           const merged = { ...state.byLevel };

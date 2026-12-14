@@ -86,4 +86,8 @@ describe('exportSummary', () => {
     ];
     expect(exportSummary(sessions)).toBe('2 sessions · 3 questions · 2026-05-01 → 2026-05-04');
   });
+
+  it('says so plainly when there is nothing to export', () => {
+    expect(exportSummary([])).toBe('No sessions recorded yet');
+  });
 });

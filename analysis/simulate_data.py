@@ -170,7 +170,7 @@ def main() -> None:
             rows.extend(simulate_session(user_id, si, start_date, db, rng))
 
     if not rows:
-        print("No sessions simulated — check parameters.")
+        print("No sessions simulated, check parameters.")
         sys.exit(1)
 
     fields = [

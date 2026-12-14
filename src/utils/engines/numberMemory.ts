@@ -28,7 +28,7 @@ function makeNumberMemory(difficulty: Difficulty): ExerciseQuestion {
   };
 }
 
-/** Number Recall — working-memory with digits (sibling to Memory Recall). */
+/** Number Recall, working-memory with digits (sibling to Memory Recall). */
 export const numberMemoryEngine: ExerciseEngine = {
   meta: {
     type: 'number-memory',

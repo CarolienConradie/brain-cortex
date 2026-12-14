@@ -46,7 +46,7 @@ export default function RootNavigator() {
   }
 
   // Local state alone would route a fresh install to the baseline test. But a
-  // returning user reinstalling also starts fresh — so only when local looks
+  // returning user reinstalling also starts fresh, so only when local looks
   // fresh do we wait for the cloud pull to disambiguate (avoids a flash of the
   // baseline test). Established users skip the wait and sync in the background.
   const localLooksFresh = !baselineCompleted && totalExercises === 0;

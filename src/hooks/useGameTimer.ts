@@ -2,7 +2,7 @@ import { useRef, useCallback } from 'react';
 
 /**
  * Lightweight wall-clock timer for tracking per-question response time.
- * Does not trigger re-renders — read elapsed time on demand.
+ * Does not trigger re-renders, read elapsed time on demand.
  */
 export function useGameTimer() {
   const startTimeRef = useRef<number>(0);

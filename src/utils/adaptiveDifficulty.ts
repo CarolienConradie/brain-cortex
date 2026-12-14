@@ -1,7 +1,7 @@
 import { DifficultyVector, LevelProgression, getLevel } from './engines/levelSpec';
 
 /**
- * Keeps a session in the difficulty sweet spot — hard enough to drive learning,
+ * Keeps a session in the difficulty sweet spot, hard enough to drive learning,
  * easy enough to stay motivating.
  *
  * ── Why 85% ──────────────────────────────────────────────────────────────────
@@ -11,19 +11,19 @@ import { DifficultyVector, LevelProgression, getLevel } from './engines/levelSpe
  * error, i.e. ~85% accuracy. Too easy and there's no error signal to learn
  * from; too hard and the signal is swamped by noise. That converges with
  * Csikszentmihalyi's challenge/skill balance (boredom below, anxiety above) and
- * with Vygotsky's zone of proximal development — three traditions landing on
+ * with Vygotsky's zone of proximal development, three traditions landing on
  * the same band.
  *
  * ── How ──────────────────────────────────────────────────────────────────────
  * A weighted up-down staircase (Kaernbach, 1991). To converge on proportion
  * correct `p`, the step taken after an error must be larger than the step after
- * a correct answer by the ratio p / (1 - p). At p = 0.85 that's 5.67 : 1 —
+ * a correct answer by the ratio p / (1 - p). At p = 0.85 that's 5.67 : 1,
  * errors are rare at the target, so each one has to count for more.
  *
  * The scale we move along is the player's own level ladder: `intensity` 0 means
  * "exactly this level's vector", 1 means "next level's vector", and we
  * interpolate the continuous knobs in between. Mechanics (backward recall,
- * symbol pool, which tables) are never interpolated — flipping a rule mid
+ * symbol pool, which tables) are never interpolated, flipping a rule mid
  * session is disorienting, and the level the player chose should keep meaning
  * what it says. Only the load knobs move.
  */
@@ -43,13 +43,13 @@ const STEP_EASIER = STEP_HARDER * (TARGET_ACCURACY / (1 - TARGET_ACCURACY));
 /**
  * Where a player starts in a level we've never seen them play. Deliberately
  * gentle: a first encounter with a new level should be winnable. Getting
- * everything right early is a good thing — it builds the habit, and the
+ * everything right early is a good thing, it builds the habit, and the
  * staircase below climbs quickly out of the easy end.
  */
 export const DEFAULT_INTENSITY = 0.15;
 
 /**
- * Step sizes shrink as evidence accumulates — standard practice for staircase
+ * Step sizes shrink as evidence accumulates, standard practice for staircase
  * procedures. Big early steps get a new player out of the warm-up zone and
  * into their band within a session or two; small later steps hold them there
  * without the difficulty lurching around.
@@ -60,7 +60,7 @@ function stepScale(trialsSoFar: number): number {
   return 1;
 }
 
-/** Clamp helper — intensity never leaves the level it belongs to. */
+/** Clamp helper, intensity never leaves the level it belongs to. */
 function clamp01(n: number): number {
   return Math.max(0, Math.min(1, n));
 }
@@ -69,7 +69,7 @@ function clamp01(n: number): number {
  * One staircase step. `intensity` is the current position within the level;
  * `trialsSoFar` is how many questions this player has answered at this level,
  * which sets how big the step is. Scaling both directions by the same amount
- * leaves the up/down ratio — and so the 85% convergence point — untouched.
+ * leaves the up/down ratio, and so the 85% convergence point, untouched.
  */
 export function stepIntensity(
   intensity: number,
@@ -95,8 +95,8 @@ export function replayIntensity(start: number, answers: boolean[], trialsSoFar =
  * Which way each knob has to move to make the exercise harder.
  *
  * The staircase cannot assume "toward the next level" means "harder". Levels
- * deliberately relax a knob when they introduce a new mechanic — one new thing
- * at a time — and study time grows with item count. Blending toward the next
+ * deliberately relax a knob when they introduce a new mechanic, one new thing
+ * at a time, and study time grows with item count. Blending toward the next
  * level then hands the player the relaxation without the mechanic that paid
  * for it, so success made the exercise *easier* and the staircase ran away
  * instead of converging. On Wide Vision that inverted the whole measure: the
@@ -119,7 +119,7 @@ const HARD_TARGET_LOOKAHEAD = 8;
  * What "intensity 1" means for one knob at one level: the value from the next
  * level up the ladder that is genuinely harder on it.
  *
- * Skipping over levels that relax the knob is what keeps the scale honest —
+ * Skipping over levels that relax the knob is what keeps the scale honest,
  * Wide Vision level 4 runs 300 ms down toward level 6's 240 ms rather than up
  * toward level 5's eased 380 ms.
  *
@@ -153,14 +153,14 @@ export function hardTargetFor(
  */
 export function blendVectors(
   base: DifficultyVector,
-  /** Per-knob "intensity 1" values — see hardTargetFor. */
+  /** Per-knob "intensity 1" values, see hardTargetFor. */
   hardTargets: Partial<Record<BlendKnob, number>>,
   intensity: number,
 ): DifficultyVector {
   const t = clamp01(intensity);
   const lerp = (a: number | undefined, b: number | undefined): number | undefined => {
     if (a == null) return undefined;
-    if (b == null) return a; // nothing harder above — hold this knob still
+    if (b == null) return a; // nothing harder above, hold this knob still
     return a + (b - a) * t;
   };
   const lerpInt = (a: number | undefined, b: number | undefined): number | undefined => {
@@ -174,7 +174,7 @@ export function blendVectors(
     distractorCount: lerpInt(base.distractorCount, hardTargets.distractorCount),
     studyMs: lerp(base.studyMs, hardTargets.studyMs),
     parTimeMs: lerp(base.parTimeMs, hardTargets.parTimeMs),
-    // Mechanics stay put — see the note above.
+    // Mechanics stay put, see the note above.
     custom: base.custom,
   };
 }
@@ -250,7 +250,7 @@ export function describeChallenge(
     return {
       band: 'too-easy',
       label: "You've outgrown this",
-      detail: 'Nothing left to trip over here — time to take on the next level.',
+      detail: 'Nothing left to trip over here. Time to take on the next level.',
     };
   }
 
@@ -265,6 +265,6 @@ export function describeChallenge(
   return {
     band: 'sweet-spot',
     label: 'In the sweet spot',
-    detail: 'Around 85% correct is where learning is fastest — right where you were.',
+    detail: 'Around 85% correct is where learning is fastest, and that is right where you were.',
   };
 }

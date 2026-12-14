@@ -37,7 +37,7 @@ const QUESTION_COLUMNS = [
 ] as const;
 
 /**
- * Flattened, pandas-friendly CSV — one row per question, carrying its session's
+ * Flattened, pandas-friendly CSV, one row per question, carrying its session's
  * context. `pd.read_csv(...)` gives you a tidy dataframe you can aggregate.
  */
 export function toQuestionsCsv(sessions: SessionLog[]): string {
@@ -77,8 +77,9 @@ export function toQuestionsCsv(sessions: SessionLog[]): string {
 
 /** Short human summary for the export sheet / confirmation. */
 export function exportSummary(sessions: SessionLog[]): string {
+  if (sessions.length === 0) return 'No sessions recorded yet';
   const questions = sessions.reduce((n, s) => n + s.questions.length, 0);
-  const firstDate = sessions[0]?.date ?? '—';
-  const lastDate = sessions[sessions.length - 1]?.date ?? '—';
+  const firstDate = sessions[0].date;
+  const lastDate = sessions[sessions.length - 1].date;
   return `${sessions.length} sessions · ${questions} questions · ${firstDate} → ${lastDate}`;
 }

@@ -24,7 +24,7 @@ describe('ufov engine', () => {
     }
   });
 
-  it('shows both vehicles over a run — not always the same one', () => {
+  it('shows both vehicles over a run: not always the same one', () => {
     const seen = new Set<unknown>();
     for (let i = 0; i < 60; i++) seen.add(ufovEngine.generateOne('easy').payload?.centre);
     expect(seen.size).toBe(2);
@@ -47,7 +47,7 @@ describe('ufov engine', () => {
       expect(spoke).toBeLessThan(SPOKES);
       seen.add(spoke);
     }
-    // Every direction gets used — a target that never appears left would train
+    // Every direction gets used, a target that never appears left would train
     // an asymmetric field.
     expect(seen.size).toBe(SPOKES);
   });
@@ -75,7 +75,7 @@ describe('ufov engine', () => {
 
   it('keeps distractors inside the display', () => {
     const q = ufovEngine.generateOne('medium', vectorFor(6));
-    (q.payload?.distractors as Array<{ angle: number; radius: number }>).forEach((d) => {
+    (q.payload?.distractors as { angle: number; radius: number }[]).forEach((d) => {
       expect(d.angle).toBeGreaterThanOrEqual(0);
       expect(d.angle).toBeLessThan(SPOKES);
       expect(d.radius).toBeGreaterThan(0);
@@ -98,7 +98,7 @@ describe('ufov engine', () => {
   });
 
   it('budgets fixation, flash and mask into the study duration', () => {
-    // The mask is what makes exposure duration mean anything — without it the
+    // The mask is what makes exposure duration mean anything, without it the
     // afterimage can be read at leisure.
     const total = ufovEngine.studyDurationMs!('easy', { studyMs: 300 } as DifficultyVector);
     expect(total).toBe(FIXATION_MS + 300 + MASK_MS);
@@ -137,7 +137,7 @@ describe('ufov progression', () => {
     const ecc = ufovProgression.levels
       .filter((l) => typeof l.vector.custom?.eccentricity === 'number')
       .map((l) => l.vector.custom!.eccentricity as number);
-    // Widening the useful field is the trained outcome — it has to actually widen.
+    // Widening the useful field is the trained outcome, it has to actually widen.
     expect(ecc[ecc.length - 1]).toBeGreaterThan(ecc[0]);
   });
 
@@ -188,7 +188,7 @@ describe('ufovThresholdMs', () => {
 
   it('is not dragged down by one lucky short flash', () => {
     // It used to take the minimum. The central task is a two-way choice, so
-    // you are right half the time having seen nothing — a simulated observer
+    // you are right half the time having seen nothing, a simulated observer
     // at 28% accuracy was still credited with a 237ms threshold picked up from
     // whichever short flash they guessed.
     const withLuckyGuess = ufovThresholdMs([

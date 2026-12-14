@@ -1,7 +1,7 @@
 import { Difficulty, ExerciseType, QuestionResult, SessionResult } from '../types';
 
 /**
- * Per-difficulty "par" time — the reference answer time used to scale speed
+ * Per-difficulty "par" time, the reference answer time used to scale speed
  * points. It is NOT a limit: going over par never fails a question, it just
  * means no speed bonus (you still earn the base for a correct answer).
  */
@@ -21,7 +21,7 @@ const MAX_STREAK_MULTIPLIER = 2.0;
  * Points for a single question.
  * - Correct answer: base + speed bonus (faster than par → bigger bonus),
  *   scaled by the streak multiplier. Answering slower than par still earns the
- *   full base — there is no time limit, only a speed reward.
+ *   full base, there is no time limit, only a speed reward.
  * - Wrong answer: 0.
  */
 export function scoreQuestion(
@@ -99,7 +99,7 @@ export function buildSessionResult(
 /**
  * Score needed for an 'S' grade, scaled by difficulty. Easier tiers have a more
  * generous par time (and thus easier speed bonuses), so they require a higher
- * score for 'S' — keeping 'S' a consistent marker of an excellent session.
+ * score for 'S', keeping 'S' a consistent marker of an excellent session.
  */
 const SCORE_FOR_S: Record<Difficulty, number> = {
   beginner: 1600,

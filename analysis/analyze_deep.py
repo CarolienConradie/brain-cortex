@@ -3,7 +3,7 @@
 Deep analysis supplement for Brain Cortex training data.
 
 Extends the original analyze_improvement.py with:
-  1. Forgetting curve — accuracy vs days since last session
+  1. Forgetting curve, accuracy vs days since last session
   2. Time-of-day performance heatmap
   3. Exercise-type breakdown (which games you're best/worst at)
   4. Session streak analysis (daily streaks and their effect)
@@ -118,7 +118,7 @@ def plot_forgetting_curve(sessions: pd.DataFrame, domain: str, outdir: str) -> s
         ax.plot(bin_centers, binned["acc"], "r-o", linewidth=2, markersize=6, label="binned avg")
     ax.set_xlabel("Days since last session")
     ax.set_ylabel("Accuracy")
-    ax.set_title(f"{domain} — forgetting curve")
+    ax.set_title(f"{domain}, forgetting curve")
     ax.legend()
     fig.tight_layout()
     path = os.path.join(outdir, f"forgetting_{domain}.png")
@@ -263,7 +263,7 @@ def plot_retention_analysis(sessions: pd.DataFrame, domain: str, outdir: str) ->
         ax.axhline(post, color="#FF3B30", linestyle="--", alpha=0.8, label=f"post-break avg={post:.0%}")
     ax.set_xlabel("Session ordinal")
     ax.set_ylabel("Accuracy")
-    ax.set_title(f"{domain} — retention after breaks (≥3 day gaps)")
+    ax.set_title(f"{domain}, retention after breaks (≥3 day gaps)")
     ax.legend(fontsize=9)
     fig.tight_layout()
     path = os.path.join(outdir, f"retention_{domain}.png")
@@ -335,9 +335,9 @@ def report_learning_rates(sessions: pd.DataFrame) -> None:
         rt_s, _ = trend(g["ordinal"], g["correct_rt_ms"])
         improving = (diff_s > 0.02) or (rt_s < -20)
         verdict = "improving" if improving else "holding"
-        acc_str = f"{acc_s:+.4f}" if np.isfinite(acc_s) else "—"
-        diff_str = f"{diff_s:+.4f}" if np.isfinite(diff_s) else "—"
-        rt_str = f"{rt_s:+.0f}" if np.isfinite(rt_s) else "—"
+        acc_str = f"{acc_s:+.4f}" if np.isfinite(acc_s) else ", "
+        diff_str = f"{diff_s:+.4f}" if np.isfinite(diff_s) else ", "
+        rt_str = f"{rt_s:+.0f}" if np.isfinite(rt_s) else ", "
         print(f"{domain:<12} {len(g):>9} {acc_str:>10} {diff_str:>11} {rt_str:>9}  {verdict}")
 
 
@@ -404,7 +404,7 @@ def main() -> None:
     timed["ordinal"] = timed.groupby("user_id").cumcount() + 1
 
     # Summary header
-    print(f"Deep Analysis — {len(sessions)} sessions, {len(df)} questions, {sessions['user_id'].nunique()} user(s)")
+    print(f"Deep Analysis, {len(sessions)} sessions, {len(df)} questions, {sessions['user_id'].nunique()} user(s)")
     print(f"Range: {sessions['completed_at'].min():%Y-%m-%d} → {sessions['completed_at'].max():%Y-%m-%d}")
 
     # 1. Learning rates
@@ -464,7 +464,7 @@ def main() -> None:
         paths.append(p)
         print(f"  wrote {p}")
 
-    print(f"\nDone — {len(paths)} plots in {args.outdir}/")
+    print(f"\nDone, {len(paths)} plots in {args.outdir}/")
 
 
 if __name__ == "__main__":

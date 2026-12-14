@@ -27,7 +27,7 @@ export default function GoogleSignInButton({ onError }: Props) {
 
   // expo-auth-session v7 uses platform-specific IDs (iosClientId/androidClientId).
   // In Expo Go there are no native OAuth clients, so we pass webClientId as the
-  // generic `clientId` fallback — the provider uses it when the platform-specific
+  // generic `clientId` fallback, the provider uses it when the platform-specific
   // one isn't set. For production builds, add iosClientId / androidClientId here.
   const [request, response, promptAsync] = Google.useAuthRequest({
     clientId: WEB_CLIENT_ID,

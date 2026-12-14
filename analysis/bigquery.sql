@@ -1,4 +1,4 @@
--- Brain Cortex — BigQuery analytics
+-- Brain Cortex, BigQuery analytics
 -- ---------------------------------------------------------------------------
 -- These run against the view the "Stream Firestore to BigQuery" extension
 -- creates from the `sessions` collection (see BIGQUERY.md to enable it).
@@ -38,7 +38,7 @@ WHERE source = 'benchmark'
 GROUP BY user_id, domain
 ORDER BY user_id, domain;
 
--- 2) Per-user learning curve — gameplay RT over session ordinal (per domain).
+-- 2) Per-user learning curve, gameplay RT over session ordinal (per domain).
 --    Negative slope of avg_rt_ms vs ordinal = getting faster.
 -- SELECT user_id, domain, completed_at, avg_rt_ms, accuracy,
 --        ROW_NUMBER() OVER (PARTITION BY user_id, domain ORDER BY completed_at) AS ordinal
@@ -46,7 +46,7 @@ ORDER BY user_id, domain;
 -- WHERE source IN ('workout', 'train', 'coach')
 -- ORDER BY user_id, domain, ordinal;
 
--- 3) Cohort summary — average accuracy & speed by domain across all users.
+-- 3) Cohort summary, average accuracy & speed by domain across all users.
 -- SELECT domain,
 --        COUNT(DISTINCT user_id)  AS users,
 --        COUNT(*)                 AS sessions,
@@ -57,7 +57,7 @@ ORDER BY user_id, domain;
 -- GROUP BY domain
 -- ORDER BY domain;
 
--- 4) Per-question drill — accuracy by item (UNNEST the questions array).
+-- 4) Per-question drill, accuracy by item (UNNEST the questions array).
 -- SELECT
 --   JSON_VALUE(q, '$.prompt')                          AS prompt,
 --   COUNT(*)                                           AS attempts,

@@ -6,6 +6,7 @@ import {
   Animated,
   ScrollView,
 } from 'react-native';
+import { timing, spring } from '../utils/motion';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '../types';
 import { Colors, FontSize, FontWeight, Spacing, Radius } from '../constants/theme';
@@ -30,8 +31,8 @@ export default function WelcomeScreen({ navigation }: Props) {
   useEffect(() => {
     preloadSounds();
     Animated.parallel([
-      Animated.timing(fadeAnim, { toValue: 1, duration: 700, useNativeDriver: true }),
-      Animated.spring(slideAnim, {
+      timing(fadeAnim, { toValue: 1, duration: 700, useNativeDriver: true }),
+      spring(slideAnim, {
         toValue: 0,
         tension: 60,
         friction: 12,
@@ -45,7 +46,7 @@ export default function WelcomeScreen({ navigation }: Props) {
     // like before (hero up top, sticky-feeling actions at the bottom thanks to
     // `marginTop: auto`). On short viewports (web preview, smaller devices,
     // landscape) the user can now actually reach the "Continue as demo" button
-    // by scrolling — which previously fell off the bottom with no scroll.
+    // by scrolling, which previously fell off the bottom with no scroll.
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.scrollContent}
@@ -69,7 +70,7 @@ export default function WelcomeScreen({ navigation }: Props) {
       >
         <Text style={styles.headline}>Train your{'\n'}brain daily.</Text>
         <Text style={styles.subheadline}>
-          Quick daily exercises that sharpen your mental speed, memory, and focus — just 10 minutes a day.
+          Quick daily exercises that sharpen your mental speed, memory, and focus, in about 10 minutes a day.
         </Text>
 
         <Animated.View style={[styles.featuresRow, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
@@ -105,7 +106,7 @@ export default function WelcomeScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   // `flexGrow: 1` lets the page fill the screen when there's room, but allow
-  // overflow scroll when there isn't — that's what was missing.
+  // overflow scroll when there isn't, that's what was missing.
   scrollContent: { flexGrow: 1 },
   heroSection: {
     // Keep the hero generous on tall phones but cap it on short screens so
@@ -155,7 +156,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.3)',
   },
   content: {
-    // No longer `flex: 1` — inside a ScrollView that fights with `flexGrow`
+    // No longer `flex: 1`, inside a ScrollView that fights with `flexGrow`
     // on the contentContainer. Instead we let content size to itself and
     // grow vertically with its padding.
     paddingHorizontal: Spacing.lg,

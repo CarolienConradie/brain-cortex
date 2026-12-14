@@ -7,11 +7,11 @@ import { LevelProgression } from '../levelSpec';
  * hint per word; today every level shows it inline. The progression peels
  * the hint away over time:
  *
- *   L1–L2: hintLevel 2 — hint shown by default (original UX)
- *   L3–L4: hintLevel 1 — hint hidden behind an on-demand button; tapping it
+ *   L1–L2: hintLevel 2, hint shown by default (original UX)
+ *   L3–L4: hintLevel 1, hint hidden behind an on-demand button; tapping it
  *          increments hintsUsed. The `noHintCompletions` unlock criterion
  *          gates progress on sessions cleared *without* tapping it.
- *   L5+:   hintLevel 0 — no hint surfaced at all; the player must recognise
+ *   L5+:   hintLevel 0, no hint surfaced at all; the player must recognise
  *          the correct spelling from the choices alone.
  *
  * Each level still maps to a legacy Difficulty so the BANK selection (word
@@ -86,7 +86,7 @@ export const spellingProgression: LevelProgression = {
         hintLevel: 0,
         custom: { legacyDifficulty: 'hard' },
       },
-      // Top level — no further unlock criteria.
+      // Top level, no further unlock criteria.
       unlock: {},
     },
   ],

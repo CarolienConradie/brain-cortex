@@ -58,7 +58,7 @@ describe('buildWeeklySummary', () => {
   });
 
   it('mostImproved requires the same domain to be played in BOTH weeks', () => {
-    // Speed only played this week — should not count as "improved from 0".
+    // Speed only played this week, should not count as "improved from 0".
     const history = [
       mkRec({ date: nDaysAgo(0), domain: 'speed', accuracy: 0.9 }),
       mkRec({ date: nDaysAgo(10), domain: 'memory', accuracy: 0.5 }),
@@ -92,7 +92,7 @@ describe('buildWeeklySummary', () => {
   });
 
   it('headline falls back to accuracy trend when no big domain gain', () => {
-    // 2-point accuracy delta — below the 5-point domain floor, above the 5% overall floor.
+    // 2-point accuracy delta, below the 5-point domain floor, above the 5% overall floor.
     const history = [
       mkRec({ date: nDaysAgo(0), accuracy: 0.85 }),
       mkRec({ date: nDaysAgo(10), accuracy: 0.7 }),
@@ -111,7 +111,7 @@ describe('buildWeeklySummary', () => {
   });
 });
 
-describe('weekly minutes — real duration, not a guess', () => {
+describe('weekly minutes: real duration, not a guess', () => {
   const day = (offset: number) => {
     const d = new Date('2026-08-28T12:00:00Z');
     d.setDate(d.getDate() - offset);

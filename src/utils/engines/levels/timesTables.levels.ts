@@ -1,7 +1,7 @@
 import { LevelProgression } from '../levelSpec';
 
 /**
- * Times Tables progression — a route to knowing all 144 cells of the 12 × 12
+ * Times Tables progression, a route to knowing all 144 cells of the 12 × 12
  * grid, not a difficulty dial.
  *
  * Each level *adds* tables rather than swapping them out, so nothing you've
@@ -12,7 +12,7 @@ import { LevelProgression } from '../levelSpec';
  * Par times tighten from 9s to 4.5s across the ladder. That matters more here
  * than in other exercises: knowing a table means *recalling* the answer, not
  * computing it, and the mastery model only marks a fact "mastered" once it's
- * answered inside its own fluency window — which scales with the size of the
+ * answered inside its own fluency window, which scales with the size of the
  * fact (see fluentMsFor in utils/factMastery).
  */
 const ANCHORS = [1, 2, 5, 10];
@@ -56,7 +56,7 @@ export const timesTablesProgression: LevelProgression = {
       mechanics: ['extraRules'],
       vector: {
         parTimeMs: 7_000,
-        // The hardest stretch of the grid — 7 × 8 is the classic sticking point.
+        // The hardest stretch of the grid, 7 × 8 is the classic sticking point.
         custom: { legacyDifficulty: 'easy', tables: [...ANCHORS, 3, 4, 6, 7, 8] },
       },
       unlock: { minSessions: 4, minAccuracy: 0.85, minStreak: 2 },
@@ -85,7 +85,7 @@ export const timesTablesProgression: LevelProgression = {
       },
       // Sessions and accuracy alone would let you reach the boss having never
       // been asked 7 x 8. Two thirds of the 78 distinct facts has to be known
-      // — answered right, three times running, inside the fluency window.
+      // answered right, three times running, inside the fluency window.
       unlock: { minSessions: 5, minAccuracy: 0.9, minStreak: 3, minItemsMastered: 52 },
     },
     {
@@ -94,7 +94,7 @@ export const timesTablesProgression: LevelProgression = {
       mechanics: ['timePressure', 'boss'],
       isBoss: true,
       vector: {
-        // Inside the fluency window — at this par you're recalling, not working
+        // Inside the fluency window, at this par you're recalling, not working
         // it out. Clearing this is what "knowing your tables" means.
         parTimeMs: 4_000,
         custom: {

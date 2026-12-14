@@ -38,7 +38,7 @@ export function getMarathonQuestionCount(anchorCount: number): number {
 }
 
 /**
- * One anchor per cognitive domain — the Daily Marathon's line-up.
+ * One anchor per cognitive domain, the Daily Marathon's line-up.
  *
  * Not simply "every available engine": the Marathon promises one round of each
  * of the five domains, and a domain with two engines in it would otherwise get
@@ -46,7 +46,7 @@ export function getMarathonQuestionCount(anchorCount: number): number {
  *
  * Which engine represents a domain rotates by day, so every exercise gets its
  * turn in the Marathon over a week rather than the same one being picked
- * forever — variety across days is the point of the format.
+ * forever, variety across days is the point of the format.
  */
 export function pickMarathonAnchors(seed: string = getTodayDateStr()): ExerciseEngine[] {
   const engines = getAvailableEngines();
@@ -76,7 +76,7 @@ function hash(input: string): number {
 
 /**
  * The pool of engines a session rotates through. Rules:
- *   - `marathon` mode: one anchor per domain — see pickMarathonAnchors.
+ *   - `marathon` mode: one anchor per domain, see pickMarathonAnchors.
  *   - `mix` mode: rotate through every engine in this engine's domain, with
  *     the launched engine first.
  *   - default: just the launched engine.

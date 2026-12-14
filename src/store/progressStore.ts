@@ -19,11 +19,11 @@ import { track } from '../services/analytics';
 export type { ExerciseLevelState } from './progressMigration';
 export { migrateProgressStore } from './progressMigration';
 
-// Re-exported for backwards compatibility — the catalogs now live in pure
-// modules (src/constants/levels.ts, src/constants/achievements.ts) so the docs
-// site can import them as a single source of truth.
+// Re-exported for backwards compatibility: the catalogs live in pure modules
+// (src/constants/levels.ts, src/constants/achievements.ts) with no React
+// Native imports, so the unit tests can load them.
 export { getLevelFromXP, getLevelProgress, LEVEL_THRESHOLDS } from '../constants/levels';
-export { ACHIEVEMENTS, RARITY_COLORS, ACHIEVEMENT_ORDER } from '../constants/achievements';
+export { ACHIEVEMENTS, ACHIEVEMENT_ORDER } from '../constants/achievements';
 export type {
   AchievementId,
   AchievementRarity,
@@ -51,7 +51,7 @@ export interface SessionRecord {
   isBossRound?: boolean;
   /**
    * How long the session actually took, in ms. Absent on records written
-   * before this was carried through — the weekly report falls back to an
+   * before this was carried through, the weekly report falls back to an
    * assumption for those rather than dropping them.
    */
   totalDurationMs?: number;
@@ -87,7 +87,7 @@ export interface LevelBest {
 }
 
 /** Compute the star tier for a given best-accuracy value. */
-export function starsForAccuracy(bestAccuracy: number): 0 | 1 | 2 | 3 {
+function starsForAccuracy(bestAccuracy: number): 0 | 1 | 2 | 3 {
   if (bestAccuracy >= 0.95) return 3;
   if (bestAccuracy >= 0.8) return 2;
   if (bestAccuracy > 0) return 1;
@@ -154,7 +154,7 @@ function initDomains(): Record<CognitiveDomain, DomainStat> {
 }
 
 /**
- * Aggregate brain score = mean of scores across "active" domains — those that
+ * Aggregate brain score = mean of scores across "active" domains, those that
  * have been played OR calibrated via the baseline test.
  */
 function aggregateBrainScore(
@@ -190,7 +190,7 @@ export interface ProgressSnapshot {
   exerciseLevels: Partial<Record<ExerciseType, ExerciseLevelState>>;
   /**
    * Per-(exercise, level) best-ever record. Keyed by exercise type, then by
-   * level number (as a numeric key — stored as string in JSON). Enables the
+   * level number (as a numeric key, stored as string in JSON). Enables the
    * "beat your best" loop and the Candy-Crush-style ⭐ ⭐⭐ ⭐⭐⭐ shown on
    * each level of the Train ladder.
    */
@@ -204,12 +204,12 @@ export interface ProgressSnapshot {
   /**
    * Consecutive-day count for the Daily Marathon. Increments when the player
    * finishes a marathon *the day after* the last one. Resets to 1 on a gap
-   * (missed day). Separate from the general daily play streak — this is
+   * (missed day). Separate from the general daily play streak, this is
    * specifically for the cross-anchor daily challenge.
    */
   marathonStreak: number;
   researchConsent: boolean;     // opted in to contribute anonymised session data
-  updatedAt: number;            // ms epoch of last change — used to resolve sync conflicts
+  updatedAt: number;            // ms epoch of last change, used to resolve sync conflicts
 }
 
 // ─── Store interface ──────────────────────────────────────────────────────────
@@ -233,7 +233,7 @@ interface ProgressState {
   exerciseLevels: Partial<Record<ExerciseType, ExerciseLevelState>>;
   /**
    * Per-(exercise, level) best-ever record. Keyed by exercise type, then by
-   * level number (as a numeric key — stored as string in JSON). Enables the
+   * level number (as a numeric key, stored as string in JSON). Enables the
    * "beat your best" loop and the Candy-Crush-style ⭐ ⭐⭐ ⭐⭐⭐ shown on
    * each level of the Train ladder.
    */
@@ -247,7 +247,7 @@ interface ProgressState {
   researchConsent: boolean;
   updatedAt: number;
 
-  // Transient — cleared after ResultsScreen reads them
+  // Transient, cleared after ResultsScreen reads them
   pendingLevelUps: number;
   pendingAchievements: AchievementId[];
   pendingDifficultyChange: { from: Difficulty; to: Difficulty } | null;
@@ -295,7 +295,7 @@ interface ProgressState {
   reset: () => void;
 }
 
-/** A clean-slate set of progress data (no actions) — used at init and on reset. */
+/** A clean-slate set of progress data (no actions), used at init and on reset. */
 function freshProgressState() {
   return {
     xp: 0,
@@ -446,7 +446,7 @@ export const useProgressStore = create<ProgressState>()(
 
         // ── Level unlock evaluation ──────────────────────────────────────────────
         // Skipped (no-op) for exercise types that don't have a progression
-        // registered — keeps current behaviour for unmigrated exercises.
+        // registered, keeps current behaviour for unmigrated exercises.
         let newExerciseLevels = state.exerciseLevels;
         let newExerciseUnlocks = state.pendingExerciseUnlocks;
         const progression = getProgression(result.exerciseType);
@@ -520,7 +520,7 @@ export const useProgressStore = create<ProgressState>()(
 
         // ── Analytics ──────────────────────────────────────────────────────
         // Fire after `set` so a provider that inspects the store sees the
-        // updated state. All events emit — providers filter/sample.
+        // updated state. All events emit, providers filter/sample.
         track({
           type: 'session_complete',
           exerciseType: result.exerciseType,
@@ -535,7 +535,7 @@ export const useProgressStore = create<ProgressState>()(
         });
         if (newDifficultyChange) {
           // Same order source-of-truth as difficultyEngine's DIFFICULTY_ORDER.
-          const ORDER: ReadonlyArray<Difficulty> = ['beginner', 'easy', 'medium', 'hard'];
+          const ORDER: readonly Difficulty[] = ['beginner', 'easy', 'medium', 'hard'];
           const isPromotion =
             ORDER.indexOf(newDomainAdaptive) > ORDER.indexOf(prevDomain.adaptiveDifficulty);
           track({

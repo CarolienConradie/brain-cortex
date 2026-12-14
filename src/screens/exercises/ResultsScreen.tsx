@@ -9,10 +9,11 @@ import {
   TouchableOpacity,
   Dimensions,
 } from 'react-native';
+import { timing, spring } from '../../utils/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types';
-import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../constants/theme';
+import { Colors, RARITY_COLORS, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../constants/theme';
 import { gradeSession } from '../../utils/scoringEngine';
 import { getEngine } from '../../utils/engines';
 import { useWorkoutStore } from '../../store/workoutStore';
@@ -20,7 +21,6 @@ import {
   useProgressStore,
   getLevelProgress,
   ACHIEVEMENTS,
-  RARITY_COLORS,
   AchievementId,
   PendingExerciseUnlock,
 } from '../../store/progressStore';
@@ -43,7 +43,7 @@ const CONFETTI_COUNT = 24;
 
 /**
  * Confetti burst. `count` scales with milestone rarity so the visual matches
- * the emotional stakes — a first clear should feel bigger than a routine
+ * the emotional stakes, a first clear should feel bigger than a routine
  * level-up. Value is baked at first render via `useRef`, so pass a stable
  * count for the mount lifetime.
  */
@@ -66,12 +66,12 @@ function ConfettiBurst({ active, count = CONFETTI_COUNT }: { active: boolean; co
       const targetY = 200 + Math.random() * 400;
       const dur = 800 + Math.random() * 600;
       return Animated.parallel([
-        Animated.timing(p.x, { toValue: targetX, duration: dur, useNativeDriver: true }),
-        Animated.timing(p.y, { toValue: targetY, duration: dur, useNativeDriver: true }),
-        Animated.timing(p.rotate, { toValue: 4 + Math.random() * 4, duration: dur, useNativeDriver: true }),
+        timing(p.x, { toValue: targetX, duration: dur, useNativeDriver: true }),
+        timing(p.y, { toValue: targetY, duration: dur, useNativeDriver: true }),
+        timing(p.rotate, { toValue: 4 + Math.random() * 4, duration: dur, useNativeDriver: true }),
         Animated.sequence([
           Animated.delay(dur * 0.6),
-          Animated.timing(p.opacity, { toValue: 0, duration: dur * 0.4, useNativeDriver: true }),
+          timing(p.opacity, { toValue: 0, duration: dur * 0.4, useNativeDriver: true }),
         ]),
       ]);
     });
@@ -104,11 +104,11 @@ function ConfettiBurst({ active, count = CONFETTI_COUNT }: { active: boolean; co
 }
 
 const GRADE_META: Record<string, { color: string; bg: string; label: string }> = {
-  S: { color: '#7C3AED', bg: '#F3E8FF', label: 'Perfect!' },
-  A: { color: Colors.success,  bg: Colors.successLight, label: 'Excellent!' },
-  B: { color: Colors.primary,  bg: Colors.primaryLight, label: 'Great work!' },
-  C: { color: Colors.warning,  bg: Colors.warningLight, label: 'Keep going!' },
-  D: { color: Colors.error,    bg: Colors.errorLight,   label: 'Keep practising' },
+  S: { color: Colors.violetText, bg: Colors.violetLight, label: 'Perfect!' },
+  A: { color: Colors.successText,  bg: Colors.successLight, label: 'Excellent!' },
+  B: { color: Colors.primaryText,  bg: Colors.primaryLight, label: 'Great work!' },
+  C: { color: Colors.warningText,  bg: Colors.warningLight, label: 'Keep going!' },
+  D: { color: Colors.errorText,    bg: Colors.errorLight,   label: 'Keep practising' },
 };
 
 function formatMs(ms: number): string {
@@ -133,10 +133,10 @@ const CHALLENGE_BG: Record<string, string> = {
 
 const CHALLENGE_FG: Record<string, string> = {
   'settling-in': Colors.primaryDark,
-  mastered: Colors.success,
-  'too-easy': Colors.warning,
-  'sweet-spot': Colors.success,
-  'too-hard': Colors.error,
+  mastered: Colors.successText,
+  'too-easy': Colors.warningText,
+  'sweet-spot': Colors.successText,
+  'too-hard': Colors.errorText,
 };
 
 export default function ResultsScreen({ navigation, route }: Props) {
@@ -198,7 +198,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
     || !!bestDelta?.isFirstClear;
 
   // Scale the burst with the rarity of the milestone. A 3-star tier crossing
-  // or boss round pass is the biggest moment — pump the particle count so
+  // or boss round pass is the biggest moment, pump the particle count so
   // the visual pop matches. A plain "you cleared it" gets a normal burst.
   const confettiCount = (() => {
     if (!hasCelebration) return 0;
@@ -258,16 +258,16 @@ export default function ResultsScreen({ navigation, route }: Props) {
   useEffect(() => {
     Animated.sequence([
       Animated.parallel([
-        Animated.spring(headerScale, { toValue: 1, tension: 60, friction: 8, useNativeDriver: true }),
-        Animated.timing(headerOpacity, { toValue: 1, duration: 400, useNativeDriver: true }),
+        spring(headerScale, { toValue: 1, tension: 60, friction: 8, useNativeDriver: true }),
+        timing(headerOpacity, { toValue: 1, duration: 400, useNativeDriver: true }),
       ]),
       Animated.parallel([
-        Animated.timing(contentOpacity, { toValue: 1, duration: 300, useNativeDriver: true }),
-        Animated.spring(contentSlide, { toValue: 0, tension: 70, friction: 12, useNativeDriver: true }),
+        timing(contentOpacity, { toValue: 1, duration: 300, useNativeDriver: true }),
+        spring(contentSlide, { toValue: 0, tension: 70, friction: 12, useNativeDriver: true }),
       ]),
       Animated.parallel([
-        Animated.timing(bonusOpacity, { toValue: 1, duration: 350, useNativeDriver: true }),
-        Animated.spring(bonusSlide, { toValue: 0, tension: 80, friction: 10, useNativeDriver: true }),
+        timing(bonusOpacity, { toValue: 1, duration: 350, useNativeDriver: true }),
+        spring(bonusSlide, { toValue: 0, tension: 80, friction: 10, useNativeDriver: true }),
       ]),
     ]).start();
   }, []);
@@ -294,7 +294,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
   const handleShare = () => {
     Share.share({
       message:
-        `🧠 Brain Cortex — ${engine.meta.title}\n` +
+        `🧠 Brain Cortex: ${engine.meta.title}\n` +
         `Grade ${grade} · ${Math.round(accuracy * 100)}% accuracy · ${totalScore.toLocaleString()} pts`,
     }).catch(() => {});
   };
@@ -336,14 +336,14 @@ export default function ResultsScreen({ navigation, route }: Props) {
         <View style={styles.xpBadge}>
           <Text style={styles.xpText}>⚡ +{xpEarned} XP earned</Text>
         </View>
-        <View style={[styles.difficultyBadge, { backgroundColor: isBossRound ? '#FFF4E0' : Colors.primaryLight }]}>
-          <Text style={[styles.difficultyText, { color: isBossRound ? Colors.warning : Colors.primary }]}>
+        <View style={[styles.difficultyBadge, { backgroundColor: isBossRound ? Colors.warningLight : Colors.primaryLight }]}>
+          <Text style={[styles.difficultyText, { color: isBossRound ? Colors.warningText : Colors.primaryText }]}>
             {isBossRound ? `👑 ${tierLabel} · ${engine.meta.title}` : `${tierLabel} · ${engine.meta.title}`}
           </Text>
         </View>
       </Animated.View>
 
-      {/* Personal-best delta banner — the biggest emotional payoff of a
+      {/* Personal-best delta banner, the biggest emotional payoff of a
           session. Fires on new best, first clear, or new star tier. On a
           non-best session we still surface a "you're X short of your best"
           line so the player has something concrete to chase. */}
@@ -378,7 +378,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
             </View>
           );
         }
-        // Didn't beat the best — show the gap to chase next time.
+        // Didn't beat the best, show the gap to chase next time.
         const gap = bestDelta.previousBestScore - bestDelta.sessionScore;
         return (
           <View style={[styles.bestBanner, styles.bestBannerNormal]}>
@@ -386,7 +386,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
             <View style={{ flex: 1 }}>
               <Text style={styles.bestBannerTitleMuted}>Best {bestDelta.previousBestScore.toLocaleString()}</Text>
               <Text style={styles.bestBannerBody}>
-                {gap > 0 ? `You were ${gap.toLocaleString()} short — one more run?` : 'You matched your best. Beat it next time?'}
+                {gap > 0 ? `You were ${gap.toLocaleString()} short. One more run?` : 'You matched your best. Beat it next time?'}
               </Text>
             </View>
           </View>
@@ -417,7 +417,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
 
           {/* Where this session sat relative to the learning sweet spot.
               Deliberately context-aware: a clean sweep is a good start on a
-              new level and the goal at the top of a ladder — it only reads as
+              new level and the goal at the top of a ladder, it only reads as
               "outgrown" in between. See utils/adaptiveDifficulty. */}
           <View style={[styles.challengeRow, { backgroundColor: CHALLENGE_BG[challenge.band] }]}>
             <Text style={[styles.challengeLabel, { color: CHALLENGE_FG[challenge.band] }]}>
@@ -428,7 +428,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
         </Card>
 
         {/* Wide Vision reports a threshold, not a score. Accuracy alone can't
-            say it — 80% at 500ms and 80% at 160ms are different performances. */}
+            say it, 80% at 500ms and 80% at 160ms are different performances. */}
         {ufovThreshold != null && (
           <Card variant="elevated" style={styles.card}>
             <View style={styles.cardHeader}>
@@ -440,7 +440,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
               <Text style={styles.thresholdUnit}>ms</Text>
             </Text>
             <Text style={styles.thresholdCaption}>
-              The briefest flash you read correctly. Lower is sharper — this is the
+              The briefest flash you read correctly. Lower is sharper, and this is the
               number that actually improves with practice.
             </Text>
           </Card>
@@ -481,7 +481,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
                   </View>
                 </View>
                 <View style={styles.breakdownRight}>
-                  <Text style={styles.breakdownPts}>{result.isCorrect ? `+${result.pointsEarned}` : '—'}</Text>
+                  <Text style={styles.breakdownPts}>{result.isCorrect ? `+${result.pointsEarned}` : '0'}</Text>
                   <Text style={styles.breakdownTime}>{formatMs(result.responseTimeMs)}</Text>
                 </View>
               </View>
@@ -506,7 +506,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
           </View>
         )}
 
-        {/* Per-exercise level unlock(s) — fires when assessUnlock bumped
+        {/* Per-exercise level unlock(s), fires when assessUnlock bumped
             highestUnlocked for this exercise type in recordExercise. */}
         {exerciseUnlocks.map((unlock) => {
           const progression = getProgression(unlock.type);
@@ -592,7 +592,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
           <View style={{ marginTop: Spacing.sm }}>
             <ProgressBar
               progress={levelProgress.progress}
-              color={Colors.primary}
+              color={Colors.primaryText}
               trackColor={Colors.primaryLight}
               height={10}
               showPercent
@@ -652,13 +652,6 @@ function bestStreak(questions: { isCorrect: boolean }[]): number {
     else current = 0;
   }
   return best;
-}
-
-function getDifficultyColor(d: string) {
-  return d === 'beginner' ? Colors.accent : d === 'easy' ? Colors.success : d === 'medium' ? Colors.warning : Colors.error;
-}
-function getDifficultyBg(d: string) {
-  return d === 'beginner' ? Colors.accentLight : d === 'easy' ? Colors.successLight : d === 'medium' ? Colors.warningLight : Colors.errorLight;
 }
 
 const styles = StyleSheet.create({
@@ -721,7 +714,7 @@ const styles = StyleSheet.create({
   xpText: {
     fontSize: FontSize.md,
     fontWeight: FontWeight.bold,
-    color: Colors.primary,
+    color: Colors.primaryText,
   },
   difficultyBadge: {
     paddingHorizontal: 14,
@@ -754,7 +747,7 @@ const styles = StyleSheet.create({
   bestBannerTitle: {
     fontSize: FontSize.lg,
     fontWeight: FontWeight.extrabold,
-    color: Colors.success,
+    color: Colors.successText,
   },
   bestBannerTitleMuted: {
     fontSize: FontSize.md,
@@ -780,7 +773,7 @@ const styles = StyleSheet.create({
   thresholdValue: {
     fontSize: 44,
     fontWeight: FontWeight.bold,
-    color: Colors.primary,
+    color: Colors.primaryText,
     marginTop: Spacing.xs,
   },
   thresholdUnit: { fontSize: FontSize.lg, color: Colors.textMuted, fontWeight: FontWeight.semibold },
@@ -832,11 +825,11 @@ const styles = StyleSheet.create({
   breakdownAnswer: {
     fontSize: FontSize.sm,
     fontWeight: FontWeight.bold,
-    color: Colors.success,
+    color: Colors.successText,
   },
   breakdownWrong: {
     fontSize: FontSize.sm,
-    color: Colors.error,
+    color: Colors.errorText,
     fontWeight: FontWeight.medium,
   },
   breakdownRight: { alignItems: 'flex-end', minWidth: 48 },
@@ -847,7 +840,7 @@ const styles = StyleSheet.create({
   breakdownPts: {
     fontSize: FontSize.sm,
     fontWeight: FontWeight.bold,
-    color: Colors.primary,
+    color: Colors.primaryText,
   },
   // ── Level up ──
   levelUpBanner: {
@@ -866,7 +859,7 @@ const styles = StyleSheet.create({
   levelUpTitle: {
     fontSize: FontSize.lg,
     fontWeight: FontWeight.extrabold,
-    color: Colors.primary,
+    color: Colors.primaryText,
   },
   levelUpSub: {
     fontSize: FontSize.sm,
@@ -901,11 +894,11 @@ const styles = StyleSheet.create({
   unlockTitle: {
     fontSize: FontSize.lg,
     fontWeight: FontWeight.extrabold,
-    color: Colors.success,
+    color: Colors.successText,
   },
   unlockSub: { fontSize: FontSize.sm, color: Colors.textSecondary, marginTop: 2 },
   unlockBadge: {
-    backgroundColor: Colors.success,
+    backgroundColor: Colors.successStrong,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: Radius.full,
@@ -1014,17 +1007,17 @@ const styles = StyleSheet.create({
   },
   mistakeWrong: {
     fontSize: FontSize.sm,
-    color: Colors.error,
+    color: Colors.errorText,
     fontWeight: FontWeight.bold,
   },
   mistakeCorrect: {
     fontSize: FontSize.sm,
-    color: Colors.success,
+    color: Colors.successText,
     fontWeight: FontWeight.bold,
   },
   mistakeRule: {
     fontSize: FontSize.sm,
-    color: Colors.primary,
+    color: Colors.primaryText,
     marginTop: 6,
     fontWeight: FontWeight.medium,
   },

@@ -26,7 +26,7 @@ let provider: AnalyticsProvider = breadcrumbOnly;
 
 /**
  * Wire a real analytics provider. Call once at app start, after `initSentry`.
- * Safe to skip — the default breadcrumb-only provider is a valid choice for
+ * Safe to skip, the default breadcrumb-only provider is a valid choice for
  * dev/preview builds.
  */
 export function initAnalytics(next: AnalyticsProvider): void {

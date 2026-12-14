@@ -4,13 +4,13 @@ import path from 'path';
 /**
  * `Alert.alert` must not gate anything the user needs to be able to do.
  *
- * React Native Web's Alert is literally `static alert() {}` — a no-op. This
+ * React Native Web's Alert is literally `static alert() {}`, a no-op. This
  * app has a `deploy:web` script, so on the web build every Alert-gated action
  * silently did nothing: Sign Out ignored you, with no dialog and no error.
  *
  * Consequential confirmations go through ConfirmModal, which renders the same
- * on every platform. A plain informational Alert is still allowed — the worst
- * case there is a message nobody sees — but anything with an `onPress` is a
+ * on every platform. A plain informational Alert is still allowed, the worst
+ * case there is a message nobody sees, but anything with an `onPress` is a
  * decision the user can't make on web.
  */
 

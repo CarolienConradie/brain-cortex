@@ -58,7 +58,7 @@ export default function LoginScreen({ navigation }: Props) {
       await login(email.trim(), password);
       // Navigation handled automatically by RootNavigator once auth state updates
     } catch {
-      // Error is stored in authStore.authError — rendered below
+      // Error is stored in authStore.authError, rendered below
     }
   };
 
@@ -200,7 +200,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: FontSize.sm,
     fontWeight: FontWeight.medium,
-    color: Colors.error,
+    color: Colors.errorText,
     lineHeight: 20,
   },
   field: { gap: 6 },
@@ -233,11 +233,11 @@ const styles = StyleSheet.create({
   inputError: { borderColor: Colors.error },
   eyeBtn: { padding: 4 },
   eyeIcon: { fontSize: 18 },
-  fieldError: { fontSize: FontSize.xs, color: Colors.error, marginTop: 2 },
+  fieldError: { fontSize: FontSize.xs, color: Colors.errorText, marginTop: 2 },
   forgotRow: { alignItems: 'flex-end' },
   forgotText: {
     fontSize: FontSize.sm,
-    color: Colors.primary,
+    color: Colors.primaryText,
     fontWeight: FontWeight.medium,
   },
   dividerRow: {

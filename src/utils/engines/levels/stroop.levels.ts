@@ -7,12 +7,12 @@ import { LevelProgression } from '../levelSpec';
  * matches = more interference), and mode (the cognitive flip from "name the
  * ink" to "name the word" to "switch mid-question").
  *
- *   L1 4 colours, 60% congruent, mode 'color' — classic Stroop, gentle.
+ *   L1 4 colours, 60% congruent, mode 'color', classic Stroop, gentle.
  *   L2 4 colours, 40% congruent, mode 'color', par tightens.
  *   L3 5 colours, 20% congruent, mode 'color' (mechanic: distractors, timePressure).
- *   L4 5 colours, 10% congruent, mode 'word' — anti-Stroop, the inverse instinct (extraRules).
- *   L5 6 colours, 0%  congruent, mode 'mixed' — prompt switches per question (mixedSkills).
- *   L6 BOSS — same as L5 with the tightest par.
+ *   L4 5 colours, 10% congruent, mode 'word', anti-Stroop, the inverse instinct (extraRules).
+ *   L5 6 colours, 0%  congruent, mode 'mixed', prompt switches per question (mixedSkills).
+ *   L6 BOSS, same as L5 with the tightest par.
  */
 export const stroopProgression: LevelProgression = {
   exerciseType: 'stroop',
@@ -126,7 +126,7 @@ export const stroopProgression: LevelProgression = {
           legacyDifficulty: 'hard',
           colorCount: 6,
           congruentRatio: 0,
-          // Pure anti-Stroop — name the *word*, not the ink. Hard reflex flip.
+          // Pure anti-Stroop, name the *word*, not the ink. Hard reflex flip.
           mode: 'word',
         },
       },

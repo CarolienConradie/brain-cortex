@@ -3,7 +3,7 @@ import { DifficultyVector } from './levelSpec';
 import { ExerciseEngine } from './types';
 
 /**
- * Useful Field of View — divided and selective visual attention.
+ * Useful Field of View, divided and selective visual attention.
  *
  * This is the one cognitive-training paradigm with durable, real-world
  * transfer behind it. In the ACTIVE trial (Rebok et al., 2014, n = 2,832),
@@ -15,7 +15,7 @@ import { ExerciseEngine } from './types';
  * What makes it that task rather than "a fast quiz":
  *
  *   1. BRIEF EXPOSURE. The display is shown for a controlled number of
- *      milliseconds — as little as one or two frames at the top levels.
+ *      milliseconds, as little as one or two frames at the top levels.
  *   2. A MASK. A patterned field replaces the stimulus immediately afterward,
  *      which stops the visual system from reading the afterimage at leisure.
  *      Without the mask, exposure duration stops meaning anything.
@@ -68,7 +68,7 @@ const PAR_TIMES: Record<Difficulty, number> = {
 function resolveSpec(difficulty: Difficulty, vector: DifficultyVector | undefined) {
   const custom = vector?.custom ?? {};
   return {
-    // The staircase tunes this. Floor at 60ms — below ~4 frames the display
+    // The staircase tunes this. Floor at 60ms, below ~4 frames the display
     // may not survive a render pass, and the task stops being measurable.
     exposureMs: Math.max(60, Math.round(vector?.studyMs ?? EXPOSURE[difficulty])),
     parTimeMs: vector?.parTimeMs ?? PAR_TIMES[difficulty],
@@ -76,12 +76,12 @@ function resolveSpec(difficulty: Difficulty, vector: DifficultyVector | undefine
     peripheral: custom.peripheral !== false,
     /** How far out the peripheral target sits, 0–1 of the display radius. */
     eccentricity: typeof custom.eccentricity === 'number' ? custom.eccentricity : 0.55,
-    /** Distractor count — UFOV subtest 3, selective attention. */
+    /** Distractor count, UFOV subtest 3, selective attention. */
     distractorCount: vector?.distractorCount ?? 0,
   };
 }
 
-function makeDistractors(count: number, avoid: number | null, eccentricity: number): UfovDistractor[] {
+function makeDistractors(count: number, avoid: number | null): UfovDistractor[] {
   const out: UfovDistractor[] = [];
   for (let i = 0; i < count; i++) {
     // Spread across every spoke and a band of radii, so the peripheral target
@@ -89,7 +89,7 @@ function makeDistractors(count: number, avoid: number | null, eccentricity: numb
     let angle = ri(0, SPOKES - 1);
     let guard = 0;
     // Keep the target's own spoke clear at its own radius, so the two never
-    // overlap — but allow distractors on that spoke further in or out.
+    // overlap, but allow distractors on that spoke further in or out.
     while (avoid != null && angle === avoid && guard++ < 4) angle = ri(0, SPOKES - 1);
     const radius = Math.round((0.25 + Math.random() * 0.7) * 100) / 100;
     out.push({ angle, radius });
@@ -113,7 +113,7 @@ function makeQuestion(difficulty: Difficulty, vector?: DifficultyVector): Exerci
       centre,
       peripheral,
       eccentricity: spec.eccentricity,
-      distractors: makeDistractors(spec.distractorCount, peripheral, spec.eccentricity),
+      distractors: makeDistractors(spec.distractorCount, peripheral),
       exposureMs: spec.exposureMs,
     },
   };
@@ -144,7 +144,7 @@ const THRESHOLD_MIN_ACCURACY = 0.65;
 /**
  * The exposure this player is actually operating at, in ms.
  *
- * This is the measure the whole paradigm exists to produce — a Useful Field of
+ * This is the measure the whole paradigm exists to produce, a Useful Field of
  * View result is a *threshold*, not a score. Accuracy alone can't say it:
  * 80% at 500 ms and 80% at 160 ms are wildly different performances, and the
  * staircase means one session spans several exposures.
@@ -156,7 +156,7 @@ const THRESHOLD_MIN_ACCURACY = 0.65;
  * whichever short flash they happened to guess. The median of correct answers
  * ignores that tail.
  *
- * Returns null when no threshold was established — nothing answered correctly,
+ * Returns null when no threshold was established, nothing answered correctly,
  * or accuracy low enough that the number would be describing luck. Saying so
  * is better than reporting a figure that means nothing.
  */
@@ -175,7 +175,7 @@ export function ufovThresholdMs(
 }
 
 /**
- * One threshold per session, oldest first — the trend that matters for this
+ * One threshold per session, oldest first, the trend that matters for this
  * exercise.
  *
  * Speed-of-processing training is the one paradigm with durable real-world
@@ -183,7 +183,7 @@ export function ufovThresholdMs(
  * you can still read. A single session's number says little on its own, so
  * this is the series worth plotting.
  *
- * Sessions where nothing was cleared are dropped rather than plotted as zero —
+ * Sessions where nothing was cleared are dropped rather than plotted as zero,
  * a failed session establishes no threshold, and a zero would read as a
  * spectacular result.
  */
@@ -218,7 +218,7 @@ export const ufovEngine: ExerciseEngine = {
   meta: {
     type: 'ufov',
     title: 'Wide Vision',
-    description: 'Catch what is in front of you and off to the side — in a single glance.',
+    description: 'Catch what is in front of you and off to the side, in a single glance.',
     icon: '👁️',
     domain: 'attention',
     category: 'focus',

@@ -6,12 +6,10 @@ import {
   generateReasoning,
 } from './puzzles/reasoning';
 
-export type PuzzleType = 'number-cross' | 'anagram' | 'logic';
-
 /**
- * The specific puzzle shown on a given day. Broader than PuzzleType: the six
- * reasoning variants all render through the same UI but are entirely different
- * kinds of thinking, and the rotation treats them as separate days.
+ * The specific puzzle shown on a given day. The six reasoning variants all
+ * render through the same UI but are entirely different kinds of thinking,
+ * and the rotation treats them as separate days.
  */
 export type PuzzleKind = 'number-cross' | 'anagram' | ReasoningVariant;
 
@@ -77,11 +75,6 @@ export function getPuzzleKind(date: string): PuzzleKind {
   return PUZZLE_KINDS[fnv1a(date) % PUZZLE_KINDS.length];
 }
 
-/** The UI family a date's puzzle renders with. */
-export function getPuzzleType(date: string): PuzzleType {
-  const kind = getPuzzleKind(date);
-  return kind === 'number-cross' || kind === 'anagram' ? kind : 'logic';
-}
 
 function fnv1a(input: string): number {
   let h = 2166136261;

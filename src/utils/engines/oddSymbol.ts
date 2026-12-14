@@ -40,7 +40,7 @@ function makeOddSymbol(difficulty: Difficulty): ExerciseQuestion {
   };
 }
 
-/** Odd Symbol — sustained attention: find the symbol that appears exactly once. */
+/** Odd Symbol, sustained attention: find the symbol that appears exactly once. */
 export const oddSymbolEngine: ExerciseEngine = {
   meta: {
     type: 'odd-symbol',

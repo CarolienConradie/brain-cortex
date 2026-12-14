@@ -1,5 +1,5 @@
 /**
- * Times-tables fact mastery — the model behind "do I actually know my tables?".
+ * Times-tables fact mastery, the model behind "do I actually know my tables?".
  *
  * The old multiplication drill sampled operands from a range at random. That
  * can't answer the question the player is really asking, because nothing
@@ -7,7 +7,7 @@
  * tracks every fact individually and picks the next question from what you're
  * weakest at, so coverage is a property of the drill rather than luck.
  *
- * Facts are stored unordered — 7 × 8 and 8 × 7 are the same fact, because
+ * Facts are stored unordered, 7 × 8 and 8 × 7 are the same fact, because
  * knowing one is knowing the other. The 12 × 12 grid renders symmetrically as
  * a result, which is also how the arithmetic actually works.
  *
@@ -26,17 +26,17 @@ export const MAX_TABLE = 12;
 export const FLUENT_MS = 3_500;
 
 /**
- * How fast an answer has to be to count as recall rather than calculation —
+ * How fast an answer has to be to count as recall rather than calculation,
  * for this particular fact.
  *
  * A single global threshold was wrong in both directions: it let 2 x 3 pass as
  * "known cold" at a speed that is really still counting, while calling a
  * perfectly fluent 12 x 12 merely "solid". Retrieval time for multiplication
  * facts grows with the size of the problem (the long-established problem-size
- * effect), roughly with the log of the product — so the window does too.
+ * effect), roughly with the log of the product, so the window does too.
  *
- * The families learned first and retrieved fastest — anything times 1, 2, 5 or
- * 10 — get a tighter window still, because a big product there (9 x 10) says
+ * The families learned first and retrieved fastest, anything times 1, 2, 5 or
+ * 10, get a tighter window still, because a big product there (9 x 10) says
  * nothing about how hard the fact is.
  */
 export function fluentMsFor(a: number, b: number): number {
@@ -78,15 +78,13 @@ export type FactStats = Record<FactKey, FactStat>;
 
 /**
  * How well a fact is known.
- *   unseen   — never asked
- *   shaky    — missed on the last attempt
- *   learning — getting it right, but not yet consistently
- *   strong   — consistently right, still visibly calculating
- *   mastered — consistently right *and* fast enough to be recall
+ *   unseen  , never asked
+ *   shaky   , missed on the last attempt
+ *   learning, getting it right, but not yet consistently
+ *   strong  , consistently right, still visibly calculating
+ *   mastered, consistently right *and* fast enough to be recall
  */
 export type MasteryState = 'unseen' | 'shaky' | 'learning' | 'strong' | 'mastered';
-
-export const MASTERY_ORDER: MasteryState[] = ['unseen', 'shaky', 'learning', 'strong', 'mastered'];
 
 /** Canonical key for a fact. Order-insensitive: 7×8 and 8×7 are one fact. */
 export function factKey(a: number, b: number): FactKey {
@@ -99,7 +97,7 @@ export function parseFactKey(key: FactKey): { a: number; b: number } {
   return { a, b };
 }
 
-/** Every distinct fact in the 1…12 tables — 78 of them, not 144. */
+/** Every distinct fact in the 1…12 tables, 78 of them, not 144. */
 export function allFacts(max = MAX_TABLE): FactKey[] {
   const keys: FactKey[] = [];
   for (let a = 1; a <= max; a++) {
@@ -125,7 +123,7 @@ export function factsForTables(tables: number[], max = MAX_TABLE): FactKey[] {
  *
  * The key is required, not optional: the fluency window scales with the size
  * of the fact, and a caller that omitted it would silently get the middling
- * default — flattering the small facts and penalising the large ones, with
+ * default, flattering the small facts and penalising the large ones, with
  * nothing to show that it had happened.
  */
 export function masteryOf(stat: FactStat | undefined, key: FactKey): MasteryState {
@@ -217,7 +215,7 @@ export function selectNextFact(
   return pool[pool.length - 1];
 }
 
-/** Counts by mastery state across a set of facts — drives the grid summary. */
+/** Counts by mastery state across a set of facts, drives the grid summary. */
 export function masterySummary(
   keys: FactKey[],
   stats: FactStats,
@@ -273,7 +271,7 @@ export function currentFactStats(): FactStats {
   return statsProvider();
 }
 
-/** Test helper — restores the empty default provider. */
+/** Test helper, restores the empty default provider. */
 export function resetFactStatsProvider(): void {
   statsProvider = () => ({});
 }

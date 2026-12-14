@@ -2,7 +2,7 @@ import * as Sentry from '@sentry/react-native';
 
 /**
  * Init crash + error reporting. Silently no-ops when `EXPO_PUBLIC_SENTRY_DSN`
- * is unset — dev machines and preview builds don't need to configure Sentry.
+ * is unset, dev machines and preview builds don't need to configure Sentry.
  *
  * Public event surface deliberately small: `captureError` and `addBreadcrumb`.
  * If we need more we can re-export from here rather than sprinkling `import

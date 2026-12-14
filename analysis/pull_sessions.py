@@ -5,7 +5,7 @@ Pull every user's session log from Firestore into one tidy CSV.
 This is the *multi-user* counterpart to the in-app export: instead of one
 device's data, it reads the whole `sessions` collection with the Firebase Admin
 SDK (which bypasses security rules) and flattens it to the SAME per-question
-schema `analyze_improvement.py` already understands — plus a `user_id` column,
+schema `analyze_improvement.py` already understands, plus a `user_id` column,
 so you can analyse per user AND across the cohort.
 
 Setup (one time):
@@ -77,7 +77,7 @@ def main() -> None:
         import firebase_admin
         from firebase_admin import credentials, firestore
     except ImportError:
-        sys.exit("firebase-admin not installed — run: pip install firebase-admin")
+        sys.exit("firebase-admin not installed, run: pip install firebase-admin")
 
     firebase_admin.initialize_app(credentials.Certificate(args.key))
     db = firestore.client()
@@ -98,7 +98,7 @@ def main() -> None:
 
     print(f"Wrote {args.out}: {sessions} sessions · {questions} questions · {len(users)} users")
     if sessions == 0:
-        print("No sessions found — check the service account points at the right project,")
+        print("No sessions found, check the service account points at the right project,")
         print("and that users have opted in (Profile → Contribute to research).")
 
 

@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   TouchableWithoutFeedback,
 } from 'react-native';
+import { timing, spring } from '../../../utils/motion';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../../constants/theme';
 
 interface Props {
@@ -23,8 +24,8 @@ export default function QuitModal({ visible, onKeepGoing, onQuit }: Props) {
   useEffect(() => {
     if (visible) {
       Animated.parallel([
-        Animated.spring(scaleAnim, { toValue: 1, tension: 100, friction: 10, useNativeDriver: true }),
-        Animated.timing(opacityAnim, { toValue: 1, duration: 200, useNativeDriver: true }),
+        spring(scaleAnim, { toValue: 1, tension: 100, friction: 10, useNativeDriver: true }),
+        timing(opacityAnim, { toValue: 1, duration: 200, useNativeDriver: true }),
       ]).start();
     } else {
       scaleAnim.setValue(0.8);
@@ -130,7 +131,7 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.semibold,
   },
   btnDanger: {
-    backgroundColor: Colors.error,
+    backgroundColor: Colors.errorStrong,
   },
   btnDangerText: {
     color: Colors.white,

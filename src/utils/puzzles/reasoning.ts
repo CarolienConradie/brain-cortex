@@ -6,12 +6,12 @@
  * three kinds of thinking, and the deductive ones came from fourteen
  * hand-written templates that came round again every fortnight.
  *
- *   deduction  — constraint elimination (who owns what)
- *   knights    — propositional logic under unreliable testimony
- *   syllogism  — formal categorical logic; what actually follows
- *   balance    — proportional reasoning across chained ratios
- *   sequence   — inductive rule discovery
- *   weighing   — search strategy and information theory
+ *   deduction , constraint elimination (who owns what)
+ *   knights   , propositional logic under unreliable testimony
+ *   syllogism , formal categorical logic; what actually follows
+ *   balance   , proportional reasoning across chained ratios
+ *   sequence  , inductive rule discovery
+ *   weighing  , search strategy and information theory
  *
  * Everything here is generated from a seeded RNG and verified by brute force
  * where correctness isn't guaranteed by construction, so no puzzle ships with
@@ -278,7 +278,7 @@ const CATEGORIES = [
 
 /**
  * Categorical logic. The interesting part is not whether the conclusion is
- * true in the world, but whether it *follows* — so the distractors are
+ * true in the world, but whether it *follows*, so the distractors are
  * plausible-sounding statements that don't.
  */
 function generateSyllogism(rand: Rand): ReasoningPuzzle {
@@ -389,7 +389,7 @@ function generateBalance(rand: Rand): ReasoningPuzzle {
 // ─── Sequences: rule induction ──────────────────────────────────────────────
 
 /**
- * Inductive reasoning — the rule has to be inferred, not applied. Kept
+ * Inductive reasoning, the rule has to be inferred, not applied. Kept
  * distinct from the Pattern Finder exercise by favouring rules that need two
  * interleaved streams or a changing operation rather than a constant step.
  */

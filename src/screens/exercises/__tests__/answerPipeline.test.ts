@@ -27,7 +27,7 @@ const base = (over: Partial<AnswerInput> = {}): AnswerInput => ({
   ...over,
 });
 
-describe('resolveAnswer — scoring and streaks', () => {
+describe('resolveAnswer: scoring and streaks', () => {
   it('marks a right answer correct and grows the streak', () => {
     const out = resolveAnswer(base({ streak: 2 }));
     expect(out.isCorrect).toBe(true);
@@ -44,7 +44,7 @@ describe('resolveAnswer — scoring and streaks', () => {
     expect(out.isCorrect).toBe(false);
     expect(out.result.userAnswerLabel).toBeNull();
     // Skipping is not evidence about anything, so nothing is recorded against
-    // it — but it still counts against the session's accuracy.
+    // it, but it still counts against the session's accuracy.
     expect(out.mistake).toBeUndefined();
     expect(out.factAttempt).toBeUndefined();
     expect(out.reviewOutcome).toBeUndefined();
@@ -57,7 +57,7 @@ describe('resolveAnswer — scoring and streaks', () => {
   });
 });
 
-describe('resolveAnswer — what gets recorded', () => {
+describe('resolveAnswer: what gets recorded', () => {
   it('records a fact attempt only for questions drawn from a fact', () => {
     expect(resolveAnswer(base()).factAttempt).toBeUndefined();
     const out = resolveAnswer(base({ question: q({ factKey: '7x8' }), responseTimeMs: 900 }));
@@ -92,7 +92,7 @@ describe('resolveAnswer — what gets recorded', () => {
   });
 });
 
-describe('resolveAnswer — difficulty adaptation', () => {
+describe('resolveAnswer: difficulty adaptation', () => {
   it('steps the staircase on a level-driven session', () => {
     const up = resolveAnswer(base({ intensity: 0.5 }));
     const down = resolveAnswer(base({ intensity: 0.5, rawAnswer: '5' }));

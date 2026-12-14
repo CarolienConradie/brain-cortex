@@ -1,5 +1,5 @@
 import { CognitiveDomain, Difficulty, ExerciseType } from '../types';
-import { AssignedExercise, WorkoutCategory } from '../types/workout';
+import { AssignedExercise } from '../types/workout';
 import { getAvailableEngines, ExerciseEngine } from './engines';
 import { getProgression } from './engines/progressions';
 import { levelToLegacyDifficulty } from './engines/levelSpec';
@@ -73,7 +73,7 @@ export interface PlanParams {
    * Last date each exercise was played, YYYY-MM-DD. Used to rotate *within* a
    * domain: a domain with two engines was picking between them at random, so
    * you could draw Times Tables five days running and never see Mental Math
-   * while Speed still read as "recently played". Optional — without it the
+   * while Speed still read as "recently played". Optional, without it the
    * pick falls back to the seeded random it always used.
    */
   lastPlayedByType?: Partial<Record<ExerciseType, string>>;
@@ -162,7 +162,7 @@ export function planWorkout(params: PlanParams): AssignedExercise[] {
   }
 
   return ordered.map((domain, i) => {
-    // Pick the domain's stalest game — the one gone longest without practice.
+    // Pick the domain's stalest game, the one gone longest without practice.
     // Ties (including a first run, where nothing has been played) fall back to
     // the seeded random, so the choice stays varied and stable for the day.
     const engine = pickStalest(enginesByDomain.get(domain)!, lastPlayedByType, rng);
@@ -210,16 +210,5 @@ export function getTodayDateStr(): string {
   const mm = String(d.getMonth() + 1).padStart(2, '0');
   const dd = String(d.getDate()).padStart(2, '0');
   return `${yyyy}-${mm}-${dd}`;
-}
-
-export function getCategoryColor(category: WorkoutCategory): string {
-  const map: Record<WorkoutCategory, string> = {
-    arithmetic: '#0A84FF',
-    memory:     '#FF6B6B',
-    logic:      '#7C3AED',
-    focus:      '#4ECDC4',
-    learning:   '#34C759',
-  };
-  return map[category] ?? '#0A84FF';
 }
 

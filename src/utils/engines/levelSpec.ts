@@ -4,13 +4,13 @@ import { Difficulty, ExerciseType } from '../../types';
  * Schema for level-based exercise progression.
  *
  * Two concepts:
- *   - DifficultyVector — what the engine should *generate* at a level. A bag of
+ *   - DifficultyVector, what the engine should *generate* at a level. A bag of
  *     tunable knobs (item count, distractors, hints, time pressure, etc.).
  *     Engines pick the knobs they care about and ignore the rest.
- *   - UnlockCriteria — what the *player* must achieve at one level before the
+ *   - UnlockCriteria, what the *player* must achieve at one level before the
  *     next one opens. Mastery, not just attempts.
  *
- * The combination — vector + criteria — is a LevelSpec. An ordered list of
+ * The combination, vector + criteria, is a LevelSpec. An ordered list of
  * LevelSpecs is a LevelProgression and belongs to a single ExerciseType.
  *
  * This file is pure: no React Native imports, safe for unit tests and the docs
@@ -29,7 +29,7 @@ export type Mechanic =
   | 'noUndo'
   | 'boss';
 
-/** Player-facing label for a mechanic — short enough to fit on a chip. */
+/** Player-facing label for a mechanic, short enough to fit on a chip. */
 export function humanizeMechanic(m: Mechanic): string {
   switch (m) {
     case 'distractors':  return 'distractors';
@@ -46,7 +46,7 @@ export function humanizeMechanic(m: Mechanic): string {
 
 /**
  * The configuration vector engines consume to generate questions at a level.
- * Every field is optional — engines read only what they support, and any extra
+ * Every field is optional, engines read only what they support, and any extra
  * engine-specific knobs go under `custom`.
  */
 export interface DifficultyVector {
@@ -93,7 +93,7 @@ export interface UnlockCriteria {
   /** Average speed ratio over window (0–1, 1 = instant relative to par). */
   minSpeedRatio?: number;
   /**
-   * Items the exercise's own mastery model counts as known — for Times Tables,
+   * Items the exercise's own mastery model counts as known, for Times Tables,
    * cells of the 12 x 12 grid answered correctly and fast enough to be recall.
    *
    * Session counts and accuracy say you turned up and did well on the questions
@@ -164,7 +164,7 @@ export interface ExtensionConfig {
 export interface LevelProgression {
   exerciseType: ExerciseType;
   levels: LevelSpec[];
-  /** Optional — when set, `getLevel()` procedurally generates past `levels.length`. */
+  /** Optional, when set, `getLevel()` procedurally generates past `levels.length`. */
   extension?: ExtensionConfig;
 }
 
@@ -173,7 +173,7 @@ export interface LevelProgression {
  * shared with a "1/2/3" suffix, then rotates to the next pool. So L13/14/15
  * are `Ascendant 1/2/3`, L16/17/18 are `Transcendent 1/2/3`, etc. After all
  * pools are exhausted the names loop back around with an incremented cycle
- * number — Candy-Crush style, players never truly "finish" the ladder.
+ * number, Candy-Crush style, players never truly "finish" the ladder.
  */
 const PROCEDURAL_TIER_NAMES = [
   'Ascendant',
@@ -241,7 +241,7 @@ function buildProceduralLevel(
   const label = proceduralLabel(offset, isBoss);
 
   // Strip the `boss` mechanic chip from the base's mechanics when the new
-  // level isn't itself a boss — otherwise every procedural row inherits the
+  // level isn't itself a boss, otherwise every procedural row inherits the
   // boss chip from the last hand-authored boss, which confuses the UI.
   const mechanics = isBoss
     ? Array.from(new Set([...base.mechanics.filter((m) => m !== 'boss'), 'boss' as const]))
@@ -288,7 +288,7 @@ export function levelToLegacyDifficulty(
 /**
  * Find a level by number. Falls through to procedural generation when the
  * requested level is past the hand-authored ceiling AND the progression has
- * an `extension` config — so the ladder is effectively endless for engines
+ * an `extension` config, so the ladder is effectively endless for engines
  * that opt in. Legacy engines with no extension config return undefined past
  * their max, matching the old behaviour.
  */
