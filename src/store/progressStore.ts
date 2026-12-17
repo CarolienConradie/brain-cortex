@@ -208,7 +208,7 @@ export interface ProgressSnapshot {
    * specifically for the cross-anchor daily challenge.
    */
   marathonStreak: number;
-  researchConsent: boolean;     // opted in to contribute anonymised session data
+  researchConsent: boolean;     // opted in to share pseudonymous session data (tagged with the user id)
   updatedAt: number;            // ms epoch of last change, used to resolve sync conflicts
 }
 

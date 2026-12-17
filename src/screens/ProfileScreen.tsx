@@ -630,7 +630,7 @@ export default function ProfileScreen() {
           <View style={{ flex: 1 }}>
             <Text style={styles.reminderLabel}>Contribute to research</Text>
             <Text style={styles.reminderSub}>
-              Securely share your session data (no name or email) to help study how training improves over time. Off by default; turn off anytime.
+              Share your session data to help study how training improves over time. It's linked to your account id, not your name or email. Off by default; turning it off stops new sessions being shared.
             </Text>
           </View>
           <Switch
