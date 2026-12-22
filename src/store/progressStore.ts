@@ -291,6 +291,17 @@ export function getProgressSnapshot(s: ProgressSnapshot): ProgressSnapshot {
   return pickSnapshot(s) as ProgressSnapshot;
 }
 
+/**
+ * XP earned on `today`. `xpEarnedToday` is only rewritten when XP is earned, so
+ * on its own it still holds the last training day's total, however long ago.
+ */
+export function getXpToday(
+  s: Pick<ProgressSnapshot, 'xpEarnedToday' | 'xpEarnedTodayDate'>,
+  today: string,
+): number {
+  return s.xpEarnedTodayDate === today ? s.xpEarnedToday : 0;
+}
+
 export const useProgressStore = create<ProgressState>()(
   persist(
     (set, get) => ({
@@ -324,10 +335,7 @@ export const useProgressStore = create<ProgressState>()(
         const levelUps = Math.max(0, newLevel - oldLevel);
 
         // ── Today XP tracking ──────────────────────────────────────────────────
-        const newXpToday =
-          state.xpEarnedTodayDate === today
-            ? state.xpEarnedToday + bonusXP
-            : bonusXP;
+        const newXpToday = getXpToday(state, today) + bonusXP;
 
         // ── Global stats ───────────────────────────────────────────────────────
         const newCount = state.totalExercisesCompleted + 1;
@@ -586,7 +594,7 @@ export const useProgressStore = create<ProgressState>()(
         const today = todayStr();
         if (state.puzzleSolvedDate === today) return state; // already solved today
         const newXP = state.xp + amount;
-        const newXpToday = state.xpEarnedTodayDate === today ? state.xpEarnedToday + amount : amount;
+        const newXpToday = getXpToday(state, today) + amount;
         return {
           xp: newXP,
           level: getLevelFromXP(newXP),

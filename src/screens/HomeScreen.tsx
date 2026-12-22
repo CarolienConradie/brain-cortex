@@ -15,7 +15,7 @@ import { useAuthStore } from '../store/authStore';
 import { useWorkoutStore, DAILY_WORKOUT_COUNT } from '../store/workoutStore';
 import { generateDailyPuzzle, PUZZLE_XP_REWARD } from '../utils/puzzleGenerator';
 import { pickMarathonAnchors } from './exercises/marathon';
-import { useProgressStore, getLevelProgress, ACHIEVEMENTS } from '../store/progressStore';
+import { useProgressStore, getLevelProgress, getXpToday, ACHIEVEMENTS } from '../store/progressStore';
 import { RootStackParamList } from '../types';
 import { AssignedExercise } from '../types/workout';
 import {
@@ -48,7 +48,7 @@ export default function HomeScreen() {
   const navigation = useNavigation<Nav>();
   const user = useAuthStore((s) => s.user);
   const getTodaysWorkout = useWorkoutStore((s) => s.getTodaysWorkout);
-  const { xp, level, brainScore, streak, xpEarnedToday, unlockedAchievements, domains, baselineScores, sessionHistory, exerciseLevels, puzzleSolvedDate, checkAndUpdateStreak, setExerciseLevel } =
+  const { xp, level, brainScore, streak, xpEarnedToday, xpEarnedTodayDate, unlockedAchievements, domains, baselineScores, sessionHistory, exerciseLevels, puzzleSolvedDate, checkAndUpdateStreak, setExerciseLevel } =
     useProgressStore();
 
   useEffect(() => {
@@ -79,6 +79,7 @@ export default function HomeScreen() {
 
   const todayKey = todayStr();
   const puzzleSolved = puzzleSolvedDate === todayKey;
+  const xpToday = getXpToday({ xpEarnedToday, xpEarnedTodayDate }, todayKey);
 
   const mistakeCount = useMistakeStore((s) => s.mistakes.length);
 
@@ -138,7 +139,7 @@ export default function HomeScreen() {
       <View style={styles.statsRow}>
         <StatCard icon="🧠" value={`${brainScore}`} label="Brain Score" color={Colors.primaryLight} textColor={Colors.primaryText} delay={0} />
         <StatCard icon="🔥" value={`${streak}`} label="Day Streak" color={Colors.warningLight} textColor={Colors.warningText} delay={80} />
-        <StatCard icon="⚡" value={`${xpEarnedToday}`} label="XP Today" color={Colors.accentLight} textColor={Colors.accentText} delay={160} />
+        <StatCard icon="⚡" value={`${xpToday}`} label="XP Today" color={Colors.accentLight} textColor={Colors.accentText} delay={160} />
       </View>
 
       {/* Level progress */}

@@ -1,4 +1,4 @@
-import { useProgressStore } from '../progressStore';
+import { getXpToday, useProgressStore } from '../progressStore';
 import { setFactStatsProvider, resetFactStatsProvider, applyAttempt, allFacts } from '../../utils/factMastery';
 import type { FactStats } from '../../utils/factMastery';
 import { findRustySkills } from '../../utils/rustySkills';
@@ -88,6 +88,15 @@ describe('recordExercise: counters', () => {
     useProgressStore.setState({ xpEarnedTodayDate: '2020-01-01', xpEarnedToday: 9_999 });
     record();
     expect(state().xpEarnedToday).toBeLessThan(9_999);
+  });
+
+  it('shows no XP today until some is earned today', () => {
+    // The stored total outlives its day: it read "809 XP Today" weeks later.
+    useProgressStore.setState({ xpEarnedTodayDate: daysAgoStr(1), xpEarnedToday: 809 });
+    expect(getXpToday(state(), todayStr())).toBe(0);
+    record();
+    expect(getXpToday(state(), todayStr())).toBe(state().xpEarnedToday);
+    expect(state().xpEarnedToday).toBeGreaterThan(0);
   });
 });
 
