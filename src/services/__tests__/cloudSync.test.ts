@@ -1,12 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { CloudCopy, flushCloudSync, startCloudSync } from '../cloudSync';
+import { CloudCopy, flushCloudSync, refreshCloudSync, startCloudSync } from '../cloudSync';
 import {
   claimPlayerData,
   clearPlayerData,
   CloudSnapshot,
   readPlayerData,
 } from '../../store/playerData';
-import { useProgressStore } from '../../store/progressStore';
+import { SessionRecord, useProgressStore } from '../../store/progressStore';
 import { useMistakeStore } from '../../store/mistakeStore';
 import { useFactMasteryStore } from '../../store/factMasteryStore';
 import { useCalibrationStore } from '../../store/calibrationStore';
@@ -34,23 +34,33 @@ function fakeCloud(initial: CloudSnapshot | null = null) {
   const state = {
     doc: initial,
     pushes: [] as CloudSnapshot[],
+    pulls: 0,
+    refused: 0,
     failPulls: 0,
     failPushes: 0,
     /** When set, pulls or pushes wait on it before answering. */
     holdPull: null as Promise<void> | null,
     holdPush: null as Promise<void> | null,
   };
+  // Any change to the document is a new revision, whoever made it.
+  const revision = () => state.doc && JSON.stringify(state.doc);
   const copy: CloudCopy = {
     pull: async () => {
       if (state.holdPull) await state.holdPull;
       if (state.failPulls-- > 0) throw { code: 'unavailable', message: 'offline' };
-      return state.doc;
+      state.pulls += 1;
+      return state.doc && { snapshot: state.doc, revision: revision()! };
     },
-    push: async (_id, snapshot) => {
+    push: async (_id, snapshot, replaces) => {
       if (state.holdPush) await state.holdPush;
       if (state.failPushes-- > 0) throw { code: 'unavailable', message: 'offline' };
+      if (revision() !== replaces) {
+        state.refused += 1;
+        return null;
+      }
       state.pushes.push(snapshot);
       state.doc = JSON.parse(JSON.stringify(snapshot));
+      return revision();
     },
   };
   return { state, copy };
@@ -208,6 +218,123 @@ describe('order: never push over a copy that has not been read', () => {
     await tick(DEBOUNCE);
     expect(progress().xp).toBe(9000);
     expect(state.doc?.xp).toBe(9000);
+  });
+});
+
+describe('two devices', () => {
+  /** A session as the history stores it. */
+  const played = (minutesAgo: number, over: Partial<SessionRecord> = {}): SessionRecord => ({
+    date: daysAgoStr(0), exerciseType: 'stroop', domain: 'attention', accuracy: 0.9,
+    avgResponseTimeMs: 1500, totalScore: 900, xpEarned: 100, difficulty: 'medium',
+    completedAt: new Date(Date.now() - minutesAgo * 60_000).toISOString(), level: 2, ...over,
+  });
+  /** What a device holds after also playing `session`. */
+  const after = (doc: CloudSnapshot, session: SessionRecord): CloudSnapshot => ({
+    ...doc,
+    xp: doc.xp + session.xpEarned,
+    totalExercisesCompleted: doc.totalExercisesCompleted + 1,
+    sessionHistory: [...doc.sessionHistory, session],
+    updatedAt: Date.parse(session.completedAt),
+  });
+  const xpOf = (doc: CloudSnapshot | null) => doc?.sessionHistory.map((r) => r.xpEarned);
+
+  it('keeps a session played elsewhere while this app stayed open', async () => {
+    // Open on the computer, play on the phone, come back and play on: the
+    // computer saved its own copy and the phone's session was gone.
+    const { state, copy } = fakeCloud(after(pristine, played(60, { xpEarned: 10 })));
+    start(copy);
+    await tick();
+
+    state.doc = after(state.doc!, played(30, { xpEarned: 20 }));
+    const mine = after(readPlayerData(), played(1, { xpEarned: 40 }));
+    useProgressStore.setState(mine);
+    await tick(DEBOUNCE);
+
+    expect(xpOf(state.doc)).toEqual([10, 20, 40]);
+    expect(state.doc).toMatchObject({ xp: 70, totalExercisesCompleted: 3 });
+    expect(progress().xp).toBe(70);
+  });
+
+  it('keeps a session played here offline when another device saved since', async () => {
+    const base = after(pristine, played(60, { xpEarned: 10 }));
+    useProgressStore.setState(after(base, played(30, { xpEarned: 20 })));
+    const { state, copy } = fakeCloud(after(base, played(1, { xpEarned: 40 })));
+    start(copy);
+    await tick();
+
+    expect(xpOf(state.doc)).toEqual([10, 20, 40]);
+    expect(state.doc).toMatchObject({ xp: 70, totalExercisesCompleted: 3 });
+  });
+
+  it('shows what was played elsewhere on coming back to the app', async () => {
+    const { state, copy } = fakeCloud(after(pristine, played(60, { xpEarned: 10 })));
+    start(copy);
+    await tick();
+    state.doc = after(state.doc!, played(30, { xpEarned: 20 }));
+    refreshCloudSync();
+    await tick();
+    expect(progress().xp).toBe(30);
+    // Nothing of its own to add, so nothing to save.
+    expect(state.pushes).toHaveLength(0);
+  });
+
+  it('keeps a mistake recorded elsewhere, which leaves updatedAt alone', async () => {
+    const { state, copy } = fakeCloud(after(pristine, played(60)));
+    start(copy);
+    await tick();
+    state.doc = {
+      ...state.doc!,
+      mistakes: [{
+        exerciseType: 'analogies', difficulty: 'medium', prompt: 'p', displayText: 'cat is to kitten',
+        correctAnswer: 'puppy', userAnswer: 'calf', consecutiveCorrect: 0, lastSeen: '2026-06-01T10:00:00.000Z',
+      }],
+    };
+    useFactMasteryStore.getState().recordAttempt('2x3', true, 900);
+    await tick(DEBOUNCE);
+    expect(state.doc.mistakes).toHaveLength(1);
+    expect(Object.keys(state.doc.factMastery ?? {})).toEqual(['2x3']);
+  });
+
+  it('puts a session back after an older app version saved over it', async () => {
+    // That version doesn't check, it just writes the copy it has.
+    const before = after(pristine, played(60, { xpEarned: 10 }));
+    const { state, copy } = fakeCloud(before);
+    start(copy);
+    await tick();
+    useProgressStore.setState(after(readPlayerData(), played(30, { xpEarned: 20 })));
+    await tick(DEBOUNCE);
+    state.doc = after(before, played(1, { xpEarned: 40 }));
+    refreshCloudSync();
+    await tick();
+    expect(xpOf(state.doc)).toEqual([10, 20, 40]);
+  });
+
+  it('respects research sharing turned off elsewhere, even when this copy is newer', async () => {
+    const { state, copy } = fakeCloud({ ...after(pristine, played(60)), researchConsent: true });
+    start(copy);
+    await tick();
+    state.doc = { ...state.doc!, researchConsent: false, updatedAt: state.doc!.updatedAt + 1 };
+    useProgressStore.setState(after(readPlayerData(), played(1)));
+    await tick(DEBOUNCE);
+    expect(state.doc.researchConsent).toBe(false);
+    expect(progress().researchConsent).toBe(false);
+  });
+
+  it('gives up for a while when every save is refused, and then gets through', async () => {
+    const { state, copy } = fakeCloud(after(pristine, played(60, { xpEarned: 10 })));
+    const { onResult } = start(copy);
+    await tick();
+    const { push } = copy;
+    copy.push = async () => { state.refused += 1; return null; };
+    useProgressStore.setState(after(readPlayerData(), played(1, { xpEarned: 40 })));
+    await tick(DEBOUNCE);
+    expect(state.refused).toBeLessThan(10);
+    expect(onResult).toHaveBeenLastCalledWith('The cloud copy keeps changing');
+
+    copy.push = push;
+    await tick(60_000);
+    expect(xpOf(state.doc)).toEqual([10, 40]);
+    expect(onResult).toHaveBeenLastCalledWith(null);
   });
 });
 
