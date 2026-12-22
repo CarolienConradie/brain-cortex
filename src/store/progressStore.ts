@@ -16,6 +16,7 @@ import { applyStreakBonus, nextStreakAfterActivity, resolveStreakBreak, applyRes
 import { evaluateAchievements } from './progress/achievements';
 import { evaluateLevelUnlock } from './progress/levelUnlocks';
 import { applyLevelBest } from './progress/levelBests';
+import { HISTORY_LIMIT } from './progress/mergeProgress';
 import { track } from '../services/analytics';
 
 export type { ExerciseLevelState } from './progressMigration';
@@ -179,7 +180,7 @@ export interface ProgressSnapshot {
    */
   marathonStreak: number;
   researchConsent: boolean;     // opted in to share pseudonymous session data (tagged with the user id)
-  updatedAt: number;            // ms epoch of last change, used to resolve sync conflicts
+  updatedAt: number;            // ms epoch of last change, says which copy is newer when syncing
 }
 
 // ─── Store interface ──────────────────────────────────────────────────────────
@@ -286,6 +287,16 @@ function pickSnapshot(source: Partial<ProgressSnapshot>): Partial<ProgressSnapsh
   );
 }
 
+/** Fill in what a document written before a field existed doesn't have. */
+export function completeSnapshot(source: Partial<ProgressSnapshot>): ProgressSnapshot {
+  return {
+    ...freshSnapshot(),
+    ...pickSnapshot(source),
+    // Merge over a full domain set so every domain key always exists.
+    domains: { ...initDomains(), ...(source.domains ?? {}) },
+  };
+}
+
 /** Extract the syncable snapshot from full store state. */
 export function getProgressSnapshot(s: ProgressSnapshot): ProgressSnapshot {
   return pickSnapshot(s) as ProgressSnapshot;
@@ -365,7 +376,7 @@ export const useProgressStore = create<ProgressState>()(
           parts,
           ownShare,
         };
-        const newHistory = [...state.sessionHistory, newRecord].slice(-200);
+        const newHistory = [...state.sessionHistory, newRecord].slice(-HISTORY_LIMIT);
 
         // ── Per-domain update ────────────────────────────────────────────────────
         const newDomains: DomainStats = { ...state.domains };
@@ -543,14 +554,7 @@ export const useProgressStore = create<ProgressState>()(
 
       clearPending: () => set(NOTHING_PENDING),
 
-      hydrateFromCloud: (snapshot) => set({
-        // Defaults first: a document written before a field existed lacks it.
-        ...freshSnapshot(),
-        ...pickSnapshot(snapshot),
-        // Merge over a full domain set so every domain key always exists.
-        domains: { ...initDomains(), ...(snapshot.domains ?? {}) },
-        updatedAt: snapshot.updatedAt ?? Date.now(),
-      }),
+      hydrateFromCloud: (snapshot) => set(completeSnapshot(snapshot)),
 
       setResearchConsent: (value) => set({ researchConsent: value, updatedAt: Date.now() }),
 

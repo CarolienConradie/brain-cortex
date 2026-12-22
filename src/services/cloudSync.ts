@@ -6,7 +6,7 @@ import {
   readPlayerData,
   whenPlayerDataLoaded,
 } from '../store/playerData';
-import { pullProgress, pushProgress } from './sync';
+import { CloudDocument, pullProgress, pushProgress } from './sync';
 
 /**
  * Keeps one signed-in player's data and its cloud copy in step.
@@ -16,14 +16,27 @@ import { pullProgress, pushProgress } from './sync';
  * replaces a document nobody has looked at yet, which is how a phone left in a
  * drawer for a week could overwrite a week of progress made on another one.
  *
+ * The same goes for later pushes. An app can stay open for days while another
+ * device saves, so a push names the copy it's based on, and is refused if the
+ * cloud has moved on. Then it's pull and merge again. Coming back to the app
+ * looks at the cloud too, so the player sees their latest before playing.
+ *
  * Each push is the complete state, so a failed one is made good by the next.
  * Failures never affect the local-first app: they are reported and retried.
  */
 
 /** Where the cloud copy lives. Firestore in the app, a plain object in tests. */
 export interface CloudCopy {
-  pull: (playerId: string) => Promise<CloudSnapshot | null>;
-  push: (playerId: string, snapshot: CloudSnapshot) => Promise<void>;
+  pull: (playerId: string) => Promise<CloudDocument | null>;
+  /**
+   * Save over revision `replaces` (null: nothing there yet). Resolves to the
+   * new revision, or to null if the cloud no longer holds that one.
+   */
+  push: (
+    playerId: string,
+    snapshot: CloudSnapshot,
+    replaces: string | null,
+  ) => Promise<string | null>;
 }
 
 const FIRESTORE: CloudCopy = { pull: pullProgress, push: pushProgress };
@@ -35,6 +48,8 @@ const RETRY_MS = 5000;
 const MAX_RETRY_MS = 5 * 60_000;
 /** How long sign-out waits for the last changes to upload. */
 const FLUSH_TIMEOUT_MS = 3000;
+/** Refused this often in a row, a push waits for the next retry instead. */
+const MAX_REFUSALS = 3;
 
 export interface CloudSyncOptions {
   playerId: string;
@@ -45,7 +60,7 @@ export interface CloudSyncOptions {
   cloud?: CloudCopy;
 }
 
-let flushActive: (() => Promise<void>) | null = null;
+let active: { flush: () => Promise<void>; lookAgain: () => void } | null = null;
 
 /** Start syncing. Returns a function that stops it for good. */
 export function startCloudSync(options: CloudSyncOptions): () => void {
@@ -53,9 +68,11 @@ export function startCloudSync(options: CloudSyncOptions): () => void {
 
   let stopped = false;
   let claimed = false;
-  /** `updatedAt` of the cloud copy as we last saw it; null until the first pull. */
-  let cloudUpdatedAt: number | null = null;
-  let pushedJson = '';
+  /** What the cloud holds, as far as we know: the last copy pulled or pushed. */
+  let lastSynced: CloudSnapshot | null = null;
+  let revision: string | null = null;
+  let mustPull = true;
+  let refusals = 0;
   let failures = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let running: Promise<void> | null = null;
@@ -79,21 +96,30 @@ export function startCloudSync(options: CloudSyncOptions): () => void {
     // Holding something older than the copy we last saw means it was swapped
     // out underneath us (saved data that loaded late, say), so look again
     // rather than push it.
-    if (cloudUpdatedAt === null || readPlayerData().updatedAt < cloudUpdatedAt) {
-      const copy = await cloud.pull(playerId);
+    if (mustPull || readPlayerData().updatedAt < (lastSynced?.updatedAt ?? 0)) {
+      const found = await cloud.pull(playerId);
       if (stopped) return;
-      if (copy) mergePlayerData(copy);
-      cloudUpdatedAt = copy?.updatedAt ?? 0;
+      if (found) mergePlayerData(found.snapshot, lastSynced);
+      lastSynced = found?.snapshot ?? null;
+      revision = found?.revision ?? null;
+      mustPull = false;
     }
 
     const snapshot = readPlayerData();
-    const json = JSON.stringify(snapshot);
-    if (json === pushedJson) return;
-    await cloud.push(playerId, snapshot);
+    if (lastSynced && sameData(snapshot, lastSynced)) return;
+    const saved = await cloud.push(playerId, snapshot, revision);
+    if (saved === null) {
+      refusals += 1;
+      mustPull = true;
+      if (refusals > MAX_REFUSALS) throw new Error('The cloud copy keeps changing');
+      runAgain = true;
+      return;
+    }
     // Only now: noting it before the push landed meant a failed push was
     // taken for a finished one, and never sent again.
-    pushedJson = json;
-    cloudUpdatedAt = snapshot.updatedAt;
+    refusals = 0;
+    lastSynced = snapshot;
+    revision = saved;
   }
 
   /** One at a time. A call that lands mid-sync gets another pass after it. */
@@ -138,15 +164,25 @@ export function startCloudSync(options: CloudSyncOptions): () => void {
     if (timer) clearTimeout(timer);
     return sync();
   };
-  flushActive = flush;
+  const lookAgain = () => {
+    mustPull = true;
+    void sync();
+  };
+  const self = { flush, lookAgain };
+  active = self;
 
   return () => {
     stopped = true;
     unsubscribe();
     clearTimeout(settleTimer);
     if (timer) clearTimeout(timer);
-    if (flushActive === flush) flushActive = null;
+    if (active === self) active = null;
   };
+}
+
+/** Look at the cloud again, for when the player comes back to an open app. */
+export function refreshCloudSync(): void {
+  active?.lookAgain();
 }
 
 /**
@@ -154,15 +190,24 @@ export function startCloudSync(options: CloudSyncOptions): () => void {
  * this a session finished seconds earlier would be gone for good.
  */
 export async function flushCloudSync(): Promise<void> {
-  if (!flushActive) return;
+  if (!active) return;
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
-    flushActive(),
+    active.flush(),
     new Promise((resolve) => {
       timer = setTimeout(resolve, FLUSH_TIMEOUT_MS);
     }),
   ]);
   clearTimeout(timer);
+}
+
+/** Same content, whatever order the keys come in: Firestore keeps its own. */
+function sameData(a: CloudSnapshot, b: CloudSnapshot): boolean {
+  const sorted = (_key: string, value: unknown) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([x], [y]) => (x < y ? -1 : 1)))
+      : value;
+  return JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
 }
 
 /** A readable message (with the Firestore error code) from an unknown error. */

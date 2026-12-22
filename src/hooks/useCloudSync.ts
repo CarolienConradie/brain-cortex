@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { startCloudSync } from '../services/cloudSync';
+import { AppState } from 'react-native';
+import { refreshCloudSync, startCloudSync } from '../services/cloudSync';
 import { useAuthStore } from '../store/authStore';
 import { clearPlayerData } from '../store/playerData';
 
@@ -37,7 +38,7 @@ export function useCloudSync() {
     }
 
     setCloudSyncResolved(false);
-    return startCloudSync({
+    const stop = startCloudSync({
       playerId: userId,
       onSettled: () => setCloudSyncResolved(true),
       onResult: (error) => {
@@ -48,5 +49,12 @@ export function useCloudSync() {
         }
       },
     });
+    const returning = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshCloudSync();
+    });
+    return () => {
+      returning.remove();
+      stop();
+    };
   }, [userId, isDemo, setCloudSyncResolved, setCloudSyncError]);
 }

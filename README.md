@@ -39,7 +39,7 @@ Adaptive brain-training app across five cognitive domains, with per-exercise mas
 - **Mastery summary**: Profile shows an aggregate view of every progression: fraction unlocked, boss sessions, no-hint clears
 - **Analytics dashboard**: per-domain scores, 7-day charts, accuracy/score trends, and a **Speed Trend** (recent answer speed vs your first sessions)
 - **Habit features**: a training-streak calendar, share cards, and a smart daily reminder
-- **Cloud sync**: progress backs up to Firestore and restores on reinstall / new device (local-first; works offline; accounts isolated on sign-out)
+- **Cloud sync**: progress backs up to Firestore, restores on reinstall / new device, and combines sessions played on different devices (local-first; works offline; accounts isolated on sign-out)
 - **Research mode (opt-in)**: pseudonymous per-session data saved to Firestore, plus in-app CSV/JSON export, feeding the [`/analysis`](./analysis) data-science pipeline. Each session carries the player's Firebase user id and every question with its answer, but no name or email. Turning research off stops new uploads; sessions already sent stay, and can only be deleted from the Firebase console
 - **Runs on iOS, Android, and Web** (Expo + react-native-web)
 - **Invite-only accounts**: there is no sign-up. Accounts are created in the Firebase console and "Enable create (sign-up)" is off, so the Welcome and Login screens say so instead of offering one

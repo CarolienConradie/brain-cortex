@@ -4,7 +4,13 @@ import { useCalibrationStore, LevelCalibration } from './calibrationStore';
 import { useEventLogStore } from './eventLogStore';
 import { useFactMasteryStore } from './factMasteryStore';
 import { useMistakeStore, MistakeEntry } from './mistakeStore';
-import { getProgressSnapshot, ProgressSnapshot, useProgressStore } from './progressStore';
+import { mergeProgress } from './progress/mergeProgress';
+import {
+  completeSnapshot,
+  getProgressSnapshot,
+  ProgressSnapshot,
+  useProgressStore,
+} from './progressStore';
 import { forgetRecentItems, initRecentItems } from './recentItemsPersistence';
 import { useWorkoutStore } from './workoutStore';
 
@@ -128,13 +134,17 @@ export function readPlayerData(): CloudSnapshot {
 /**
  * Bring another copy of this player's data into this device's.
  *
- * Progress is one interlinked record, so the newer copy wins whole. The rest is
- * a set of independent facts and always merges, whichever copy is newer: being
- * behind on progress says nothing about who last practised 7 x 8.
+ * Progress is one interlinked record, so it's combined as a whole, see
+ * mergeProgress. The rest is a set of independent facts that merge one by one:
+ * being behind on progress says nothing about who last practised 7 x 8.
+ *
+ * `lastSynced` is what this device and the cloud last agreed on, if known.
  */
-export function mergePlayerData(incoming: CloudSnapshot): void {
-  if ((incoming.updatedAt ?? 0) > useProgressStore.getState().updatedAt) {
-    useProgressStore.getState().hydrateFromCloud(incoming);
+export function mergePlayerData(incoming: CloudSnapshot, lastSynced?: CloudSnapshot | null): void {
+  const mine = getProgressSnapshot(useProgressStore.getState());
+  const merged = mergeProgress(mine, completeSnapshot(incoming), lastSynced);
+  if (merged !== mine) {
+    useProgressStore.getState().hydrateFromCloud(merged);
     // It may be days old, and Home's own check has usually run by now.
     useProgressStore.getState().checkAndUpdateStreak();
   }
