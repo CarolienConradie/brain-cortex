@@ -13,11 +13,12 @@ import { ExerciseType, RootStackParamList , CognitiveDomain } from '../../types'
 import { Colors, DomainText, FontSize, FontWeight, Spacing, Radius } from '../../constants/theme';
 import Card from '../../components/Card';
 import ProgressBar from '../../components/ProgressBar';
-import { assessUnlock, MasterySessionLike } from '../../utils/masteryEngine';
+import { assessUnlock } from '../../utils/masteryEngine';
+import { ladderSessions } from '../../utils/sessionCredit';
 import { useProgressStore, SessionRecord, ExerciseLevelState, LevelBest } from '../../store/progressStore';
 import { getAvailableEngines, ExerciseEngine } from '../../utils/engines';
 import { getProgression } from '../../utils/engines/progressions';
-import { LevelProgression, humanizeMechanic, levelToLegacyDifficulty, getLevel } from '../../utils/engines/levelSpec';
+import { LevelProgression, humanizeMechanic, getLevel } from '../../utils/engines/levelSpec';
 import { DOMAIN_META, DOMAIN_ORDER } from '../../constants/domains';
 import { useFactMasteryStore } from '../../store/factMasteryStore';
 import { allFacts, masteredCount, masterySummary } from '../../utils/factMastery';
@@ -35,19 +36,9 @@ export default function ExerciseListScreen() {
   const coveredDomains = new Set(engines.map((e) => e.meta.domain));
   const lockedDomains = DOMAIN_ORDER.filter((d) => !coveredDomains.has(d));
 
-  const handleStartLevel = (
-    exerciseType: ExerciseType,
-    level: number,
-    progression: LevelProgression,
-  ) => {
+  const handleStartLevel = (exerciseType: ExerciseType, level: number) => {
     setExerciseLevel(exerciseType, level);
-    // Engines still receive a legacy Difficulty as a fallback generation knob,
-    // the *display* never shows it, but the engines' default ranges (operand
-    // bounds etc.) are still keyed off this enum until each engine consumes
-    // the full DifficultyVector. Resolving it here keeps the migration
-    // incremental.
-    const difficulty = levelToLegacyDifficulty(progression, level);
-    navigation.navigate('ExerciseGame', { exerciseType, difficulty, level });
+    navigation.navigate('ExerciseGame', { session: { kind: 'level', exerciseType, level } });
   };
 
   return (
@@ -115,11 +106,7 @@ function EngineCard({
   progression: LevelProgression | undefined;
   levelState: ExerciseLevelState | undefined;
   bestByLevel: Record<number, LevelBest>;
-  onStartLevel: (
-    exerciseType: ExerciseType,
-    level: number,
-    progression: LevelProgression,
-  ) => void;
+  onStartLevel: (exerciseType: ExerciseType, level: number) => void;
 }) {
   const domain = engine.meta.domain as CognitiveDomain;
   const domainMeta = DOMAIN_META[domain];
@@ -195,11 +182,7 @@ function LevelLadder({
   levelState: ExerciseLevelState | undefined;
   sessionHistory: SessionRecord[];
   bestByLevel: Record<number, LevelBest>;
-  onStartLevel: (
-    exerciseType: ExerciseType,
-    level: number,
-    progression: LevelProgression,
-  ) => void;
+  onStartLevel: (exerciseType: ExerciseType, level: number) => void;
 }) {
   const highestUnlocked = levelState?.highestUnlocked ?? 1;
   const currentLevel = levelState?.currentLevel ?? 1;
@@ -216,15 +199,10 @@ function LevelLadder({
 
   // Build the mastery session view assessUnlock expects, scoped to this
   // exercise so other exercises don't contribute to the unlock signal.
-  const masteryHistory: MasterySessionLike[] = sessionHistory
-    .filter((r) => r.exerciseType === progression.exerciseType)
-    .map((r) => ({
-      level: r.level ?? currentLevel,
-      accuracy: r.accuracy,
-      avgResponseTimeMs: r.avgResponseTimeMs,
-      hintsUsed: r.hintsUsed,
-      isBossRound: r.isBossRound,
-    }));
+  const masteryHistory = ladderSessions(
+    sessionHistory.filter((r) => r.exerciseType === progression.exerciseType),
+    currentLevel,
+  );
 
   // Times Tables gates its top levels on the grid itself, not just on sessions
   // played, see minItemsMastered in its progression.
@@ -281,7 +259,7 @@ function LevelLadder({
               isRare && styles.levelRowRare,
             ]}
             disabled={!isUnlocked}
-            onPress={() => onStartLevel(progression.exerciseType, spec.level, progression)}
+            onPress={() => onStartLevel(progression.exerciseType, spec.level)}
             accessibilityRole="button"
             accessibilityLabel={`Level ${spec.level}, ${spec.label}${isUnlocked ? '' : ', locked'}`}
             accessibilityState={{ disabled: !isUnlocked, selected: isCurrent }}
@@ -359,7 +337,7 @@ function LevelLadder({
       {plateau && (
         <TouchableOpacity
           style={styles.plateauCard}
-          onPress={() => onStartLevel(progression.exerciseType, plateau.suggestedLevel, progression)}
+          onPress={() => onStartLevel(progression.exerciseType, plateau.suggestedLevel)}
           activeOpacity={0.85}
           accessibilityRole="button"
           accessibilityLabel={`You've outgrown level ${plateau.currentLevel}. Move up to level ${plateau.suggestedLevel}, ${plateau.suggestedLabel}.`}

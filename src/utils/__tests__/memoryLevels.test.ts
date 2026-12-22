@@ -1,5 +1,6 @@
 import { memoryProgression } from '../engines/levels/memory.levels';
 import { validateProgression } from '../engines/levelSpec';
+import { getAvailableEngines } from '../engines';
 import { getProgression } from '../engines/progressions';
 
 describe('memory progression', () => {
@@ -89,5 +90,17 @@ describe('memory progression', () => {
 
   it('is auto-registered in the progressions registry', () => {
     expect(getProgression('memory-sequence')).toBe(memoryProgression);
+  });
+});
+
+describe('every exercise on offer', () => {
+  it('says how hard each of its levels is', () => {
+    // XP, grading and the log read this, and a level that leaves it out is
+    // silently treated as beginner. Memory's all did, right up to level 12.
+    const missing = getAvailableEngines().flatMap(({ meta }) =>
+      (getProgression(meta.type)?.levels ?? [])
+        .filter((l) => l.vector.custom?.legacyDifficulty == null)
+        .map((l) => `${meta.type} L${l.level}`));
+    expect(missing).toEqual([]);
   });
 });

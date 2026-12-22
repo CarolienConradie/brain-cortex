@@ -1,5 +1,6 @@
-import { CognitiveDomain, ExerciseType } from '../types';
+import { ExerciseType } from '../types';
 import { getEngine } from '../utils/engines';
+import { aggregateBrainScore, initDomains } from './progress/domains';
 
 /**
  * Per-exercise-type level state. Lives here (and is re-exported from
@@ -10,43 +11,6 @@ import { getEngine } from '../utils/engines';
 export interface ExerciseLevelState {
   highestUnlocked: number;
   currentLevel: number;
-}
-
-// ─── Local helpers (mirrored in progressStore.ts) ────────────────────────────
-
-const COGNITIVE_DOMAINS: CognitiveDomain[] = [
-  'speed',
-  'memory',
-  'attention',
-  'reasoning',
-  'language',
-];
-
-interface DomainStatShape {
-  score: number;
-  sessions: number;
-  bestAccuracy: number;
-  lastPlayed: string | null;
-  adaptiveDifficulty: string;
-}
-
-function emptyDomainStat(): DomainStatShape {
-  return { score: 50, sessions: 0, bestAccuracy: 0, lastPlayed: null, adaptiveDifficulty: 'beginner' };
-}
-
-function initDomains(): Record<CognitiveDomain, DomainStatShape> {
-  return COGNITIVE_DOMAINS.reduce((acc, d) => {
-    acc[d] = emptyDomainStat();
-    return acc;
-  }, {} as Record<CognitiveDomain, DomainStatShape>);
-}
-
-function aggregateBrainScore(domains: Record<CognitiveDomain, DomainStatShape>): number {
-  const active = COGNITIVE_DOMAINS
-    .map((d) => domains[d])
-    .filter((s) => s && s.sessions > 0);
-  if (active.length === 0) return 50;
-  return Math.round(active.reduce((sum, s) => sum + s.score, 0) / active.length);
 }
 
 // ─── Migration ───────────────────────────────────────────────────────────────

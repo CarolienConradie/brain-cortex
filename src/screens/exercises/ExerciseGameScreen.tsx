@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
+  BackHandler,
   View,
   Text,
   TextInput,
@@ -12,43 +13,16 @@ import {
 import { timing, spring } from '../../utils/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import {
-  Difficulty,
-  ExerciseQuestion,
-  GamePhase,
-  InteractionKind,
-  QuestionResult,
-  RootStackParamList,
-} from '../../types';
+import { GamePhase, QuestionResult, RootStackParamList, SessionResult } from '../../types';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../constants/theme';
-import { buildSessionResult } from '../../utils/scoringEngine';
-import { resolveAnswer } from './answerPipeline';
-import { adaptiveVectorFor } from '../../utils/adaptiveDifficulty';
-import { useCalibrationStore } from '../../store/calibrationStore';
-import { getProgression } from '../../utils/engines/progressions';
-import { ExerciseEngine } from '../../utils/engines';
-
-import {
-  getEngine,
-  getMarathonQuestionCount,
-  getQuestionCount,
-  resolveEnginePool,
-  resolveLevelSpec,
-  resolveQuestionVector,
-  generateNonDuplicateQuestion,
-} from './gameSetup';
+import { AskedQuestion, currentStreak } from './session';
+import { openSession, recordAbandon, recordAnswer, recordFinish, recordStart } from './sessionStores';
 import { DOMAIN_META } from '../../constants/domains';
-import { track } from '../../services/analytics';
 import { useGameTimer } from '../../hooks/useGameTimer';
-import { useWorkoutStore } from '../../store/workoutStore';
-import { useProgressStore } from '../../store/progressStore';
-import { useEventLogStore } from '../../store/eventLogStore';
-import { useMistakeStore } from '../../store/mistakeStore';
-import { useFactMasteryStore } from '../../store/factMasteryStore';
-import { recordOutcome } from '../../utils/engines/recentItems';
 import { hapticLight, hapticError } from '../../utils/haptics';
 import { playSound, preloadSounds } from '../../utils/sound';
 import ChoiceAnswer from './interactions/ChoiceAnswer';
+import RecallSlots from './interactions/RecallSlots';
 import SequenceTiles from './interactions/SequenceTiles';
 import UfovAnswer from './interactions/UfovAnswer';
 import { MemoryStudy, UfovStudy } from './interactions/StudyPhase';
@@ -59,108 +33,43 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ExerciseGame'>;
 
 const FEEDBACK_MS = 900;
 const COUNTDOWN_START = 3;
-const RESPONSE_TIME_CAP_MS = 60_000; // data hygiene: ignore "walked away" outliers
 /** Side of the square UFOV display. Fixed so eccentricity means the same
  *  thing on every device, a peripheral target that drifts closer on a small
  *  screen would quietly make the exercise easier there. */
 const UFOV_SIZE = 300;
 
+/**
+ * Plays a session: draws its questions, times the answers and runs the
+ * animations between them. What to ask and what an answer is worth is the
+ * session's business, and saving it is sessionStores'.
+ */
 export default function ExerciseGameScreen({ navigation, route }: Props) {
-  const { difficulty, exerciseType, workoutDate, workoutExerciseId, source, mix, level, marathon, marathonLevels } = route.params;
-  const markExerciseComplete = useWorkoutStore((s) => s.markExerciseComplete);
-  const recordExercise = useProgressStore((s) => s.recordExercise);
-  const logSession = useEventLogStore((s) => s.logSession);
-  const recordMistake = useMistakeStore((s) => s.recordMistake);
-  const recordFactAttempt = useFactMasteryStore((s) => s.recordAttempt);
+  const { session: spec, assigned } = route.params;
   const insets = useSafeAreaInsets();
   const timer = useGameTimer();
+  // Opened once. Nothing the player's stores do may change a running session.
+  const [session] = useState(() => openSession(spec));
+  const { engine, level, levelSpec, isBossRound, total } = session;
 
-  // ─── Engine(s) ────────────────────────────────────────────────────────────────
-  const engine = useMemo(() => getEngine(exerciseType), [exerciseType]);
-  const domain = engine.meta.domain;
-  const enginePool = useMemo<ExerciseEngine[]>(
-    () => resolveEnginePool({ primary: engine, marathon, mix }),
-    [engine, marathon, mix]
-  );
-
-  // Level-driven session: resolve the level spec once. The engine reads the
-  // vector knobs; the screen reads isBoss for SessionResult. When the player
-  // launched from a workout or the legacy difficulty buttons, `level` is
-  // undefined and engines fall back to the Difficulty-keyed defaults.
-  const { spec: levelSpec, vector: levelVector, isBoss: isBossRound } = useMemo(
-    () => resolveLevelSpec({ exerciseType, level }),
-    [exerciseType, level]
-  );
-  const useVector = levelVector != null;
-
-  // ── Difficulty sweet spot ──
-  // Hold the player near 85% correct, the training accuracy that maximises
-  // rate of learning (Wilson et al., 2019). `intensity` is where they sit
-  // inside the chosen level; it rides a weighted staircase during the session
-  // and is remembered between them. See utils/adaptiveDifficulty.
-  const getCalibration = useCalibrationStore((s) => s.get);
-  const recordCalibration = useCalibrationStore((s) => s.record);
-  const progression = useMemo(() => getProgression(exerciseType), [exerciseType]);
-  const calibrationAtStart = useMemo(
-    () => (level == null ? null : getCalibration(exerciseType, level)),
-    // Read once per session, this must not change underneath a running game.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [exerciseType, level],
-  );
-  const intensityRef = useRef(calibrationAtStart?.intensity ?? 0);
-  // Questions answered at this level before today. Sets the staircase step
-  // size: big steps while we're still finding the player's band.
-  const trialsRef = useRef(calibrationAtStart?.trials ?? 0);
-
-  const startParTime = useMemo(
-    () => engine.parTimeMs(difficulty, levelVector),
-    [engine, difficulty, levelVector]
-  );
-
-  // Question count scales with the player's level. Level 1 is short and gentle;
-  // higher levels and boss rounds are longer. The Marathon instead makes a fixed
-  // number of passes through its anchors. Memoised so it never changes
-  // mid-session.
-  const totalQuestions = useMemo(
-    () => (marathon ? getMarathonQuestionCount(enginePool.length) : getQuestionCount(level, isBossRound)),
-    [marathon, enginePool, level, isBossRound]
-  );
-
-  // ─── Game state ─────────────────────────────────────────────────────────────
+  // ─── What's on screen ───────────────────────────────────────────────────────
   const [phase, setPhase] = useState<GamePhase>('loading');
   const [countdownNum, setCountdownNum] = useState<number>(COUNTDOWN_START);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [currentQuestion, setCurrentQuestion] = useState<ExerciseQuestion | null>(null);
-  const [liveInteraction, setLiveInteraction] = useState<InteractionKind>(engine.meta.interaction);
+  const [asked, setAsked] = useState<AskedQuestion | null>(null);
+  const [results, setResults] = useState<readonly QuestionResult[]>([]);
   const [userInput, setUserInput] = useState('');
   const [seqAnswer, setSeqAnswer] = useState<number[]>([]);
-  const [results, setResults] = useState<QuestionResult[]>([]);
-  const [lastIsCorrect, setLastIsCorrect] = useState(false);
-  const [streak, setStreak] = useState(0);
   /** Whether the current question's on-demand hint (hintLevel === 1) is
    *  already revealed. Reset per question. */
   const [hintRevealed, setHintRevealed] = useState(false);
-  const [runningScore, setRunningScore] = useState(0);
   const [showQuitModal, setShowQuitModal] = useState(false);
 
-  // Refs (avoid stale closures in timers/callbacks)
-  const streakRef = useRef(0);
-  const resultsRef = useRef<QuestionResult[]>([]);
-  /** Counts how many times the player tapped "Show hint" across the session.
-   *  Surfaced in SessionResult so the noHintCompletions unlock criterion
-   *  becomes a real gate (a session counts as no-hint only when this is 0). */
-  const hintsUsedRef = useRef(0);
+  // Refs, for the timers and the back button to read
+  /** The saved result, from the moment the last answer lands. */
+  const savedRef = useRef<SessionResult | null>(null);
+  const leftRef = useRef(false);
   const inputRef = useRef<TextInput>(null);
   const isMounted = useRef(true);
   const studyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Adaptive (CAT) refs
-  const liveDiffRef = useRef<Difficulty>(difficulty);
-  const recentRef = useRef<boolean[]>([]);                 // correctness since last difficulty change
-  const currentQuestionRef = useRef<ExerciseQuestion | null>(null);
-  const currentEngineRef = useRef<ExerciseEngine>(engine);
-  const currentParTimeRef = useRef<number>(startParTime);
-  const lastKeyRef = useRef<string>('');                   // avoids back-to-back duplicate questions
 
   // ─── Animations ─────────────────────────────────────────────────────────────
   const studyBarAnim = useRef(new Animated.Value(1)).current;
@@ -189,26 +98,18 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
     return () => clearTimeout(t);
   }, []);
 
-  const animateCountdownNumber = useCallback(() => {
+  const animateCountdownNumber = () => {
     countdownScale.setValue(0.4);
     countdownOpacity.setValue(0);
     Animated.parallel([
       spring(countdownScale, { toValue: 1, tension: 120, friction: 6, useNativeDriver: true }),
       timing(countdownOpacity, { toValue: 1, duration: 150, useNativeDriver: true }),
     ]).start();
-  }, []);
+  };
 
-  const beginCountdown = useCallback(() => {
+  const beginCountdown = () => {
     timer.startSession();
-    track({
-      type: 'session_start',
-      exerciseType,
-      domain,
-      difficulty,
-      level,
-      isBoss: isBossRound,
-      source,
-    });
+    recordStart(session);
     setPhase('countdown');
     let n = COUNTDOWN_START;
     setCountdownNum(n);
@@ -220,79 +121,43 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       n--;
       if (n < 0) {
         clearInterval(interval);
-        beginQuestion(0);
+        askNext();
       } else {
         setCountdownNum(n);
         animateCountdownNumber();
         playSound(n === 0 ? 'countdown' : 'tick');
       }
     }, 1000);
-  }, []);
+  };
 
-  // ─── Question entry: generate at the live difficulty, then study/recall ──────
-  const beginQuestion = useCallback((index: number) => {
+  // ─── Ask, study, recall ──────────────────────────────────────────────────────
+  const askNext = () => {
     if (!isMounted.current) return;
-
-    const diff = liveDiffRef.current;
-    // Rotate through the domain's games (pool[0] is the chosen one).
-    const qEngine = enginePool[index % enginePool.length];
-    currentEngineRef.current = qEngine;
-    // The chosen level, nudged by how the player is doing right now. Marathon
-    // mode keeps each engine on its own level vector untouched.
-    const tunedVector = marathon
-      ? levelVector
-      : adaptiveVectorFor({ progression, level, intensity: intensityRef.current }) ?? levelVector;
-    const vectorForCall = resolveQuestionVector({
-      qEngine,
-      primaryEngine: engine,
-      levelVector: tunedVector,
-      marathon,
-      marathonLevels,
-    });
-    const { question: q, key } = generateNonDuplicateQuestion({
-      qEngine,
-      difficulty: diff,
-      vector: vectorForCall,
-      lastKey: lastKeyRef.current,
-    });
-    lastKeyRef.current = key;
-    currentQuestionRef.current = q;
-    currentParTimeRef.current = qEngine.parTimeMs(diff, vectorForCall);
-
-    // Per-question interaction wins over the engine's default, lets a single
-    // engine emit different question formats (Mental Math mixes solve,
-    // missing-operator, and compare formats per session).
-    const questionInteraction = q.interaction ?? qEngine.meta.interaction;
-    setCurrentQuestion(q);
-    setLiveInteraction(questionInteraction);
-    setCurrentIndex(index);
+    const next = session.ask();
+    if (!next) {
+      setPhase('done');
+      setTimeout(showResults, 300);
+      return;
+    }
+    setAsked(next);
     setUserInput('');
     setSeqAnswer([]);
     setHintRevealed(false);
+    if (next.studyMs) beginStudy(next, next.studyMs);
+    else beginRecall(next);
+  };
 
-    const studyMs = qEngine.studyDurationMs?.(diff, vectorForCall);
-    // Any interaction that declares a study duration gets a study phase,
-    // memory sequences show their symbols, UFOV runs its fixation → flash →
-    // mask sequence.
-    if (studyMs && (questionInteraction === 'sequence-recall' || questionInteraction === 'ufov')) {
-      beginStudy(index, studyMs, q);
-    } else {
-      beginRecall(index);
-    }
-  }, [enginePool, engine, levelVector, progression, level, marathon]);
-
-  const beginStudy = useCallback((index: number, studyMs: number, _q: ExerciseQuestion) => {
+  // Memory shows its symbols, Wide Vision runs its fixation → flash → mask.
+  const beginStudy = (next: AskedQuestion, studyMs: number) => {
     setPhase('study');
     studyBarAnim.setValue(1);
     const anim = timing(studyBarAnim, { toValue: 0, duration: studyMs, useNativeDriver: false });
     studyAnimRef.current = anim;
     anim.start();
-    studyTimeoutRef.current = setTimeout(() => {
-      if (isMounted.current) beginRecall(index);
-    }, studyMs);
-  }, []);
+    studyTimeoutRef.current = setTimeout(() => beginRecall(next), studyMs);
+  };
 
-  const beginRecall = useCallback((_index: number) => {
+  const beginRecall = (next: AskedQuestion) => {
     if (!isMounted.current) return;
     setPhase('question');
     timer.startQuestion();
@@ -304,197 +169,98 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
       timing(questionOpacity, { toValue: 1, duration: 200, useNativeDriver: true }),
     ]).start();
 
-    // Focus the input only when *this question* uses numeric-input. Engines
-    // that mix formats per question (Mental Math) override on each question.
-    const activeInteraction =
-      currentQuestionRef.current?.interaction ??
-      currentEngineRef.current.meta.interaction;
-    if (activeInteraction === 'numeric-input') {
+    if (next.view.interaction === 'numeric-input') {
       setTimeout(() => inputRef.current?.focus(), 150);
     }
-  }, []);
+  };
 
-  // ─── Answer handlers ──────────────────────────────────────────────────────────
-  const handleSubmit = useCallback(() => {
-    if (phase !== 'question' || userInput.trim() === '') return;
-    commitAnswer(currentIndex, userInput);
-  }, [phase, userInput, currentIndex]);
-
-  const handleRevealHint = useCallback(() => {
-    if (hintRevealed) return;
-    hintsUsedRef.current += 1;
-    setHintRevealed(true);
-  }, [hintRevealed]);
-
-  const handlePickChoice = useCallback((choice: string) => {
+  // ─── Answers ─────────────────────────────────────────────────────────────────
+  const handleAnswer = (rawAnswer: string) => {
     if (phase !== 'question') return;
-    commitAnswer(currentIndex, choice);
-  }, [phase, currentIndex]);
-
-  const handleTapTile = useCallback((tileIndex: number) => {
-    if (phase !== 'question') return;
-    const q = currentQuestionRef.current;
-    const seqLen = (q?.payload?.sequence as string[] | undefined)?.length ?? 0;
-    const tilesForQ = q?.choices ?? [];
-    const next = [...seqAnswer, tileIndex];
-    setSeqAnswer(next);
-    if (next.length >= seqLen) {
-      commitAnswer(currentIndex, next.map((idx) => tilesForQ[idx]).join(','));
-    }
-  }, [phase, currentIndex, seqAnswer]);
-
-  const handleUndoTile = useCallback(() => {
-    setSeqAnswer((prev) => prev.slice(0, -1));
-  }, []);
-
-  // ─── Commit an answer ────────────────────────────────────────────────────────
-  const commitAnswer = useCallback((index: number, rawAnswer: string | null) => {
-    const question = currentQuestionRef.current;
-    if (!question) return;
-    const qEngine = currentEngineRef.current;
-
-    // No time limit, record the true time taken (capped only to keep an
-    // accidental "walked away" answer from skewing the speed data).
-    const responseTime = Math.min(timer.getQuestionElapsed(), RESPONSE_TIME_CAP_MS);
-
-    // Every decision about this answer is made in one place. See
-    // answerPipeline, the screen's job here is only to apply the result.
-    const outcome = resolveAnswer({
-      engine: qEngine,
-      question,
-      rawAnswer,
-      responseTimeMs: responseTime,
-      parTimeMs: currentParTimeRef.current,
-      difficulty: liveDiffRef.current,
-      streak: streakRef.current,
-      useVector,
-      marathon: Boolean(marathon),
-      intensity: intensityRef.current,
-      trials: trialsRef.current,
-      recent: recentRef.current,
-    });
-
-    const { isCorrect } = outcome;
-    if (isCorrect) { hapticLight(); playSound('correct'); }
-    else if (rawAnswer !== null) { hapticError(); playSound('wrong'); }
-
-    streakRef.current = outcome.streak;
-    if (isMounted.current) {
-      setStreak(outcome.streak);
-      setLastIsCorrect(isCorrect);
+    const answered = session.answer(rawAnswer, timer.getQuestionElapsed());
+    if (!answered) return;
+    recordAnswer(answered);
+    // Saved with the last answer. It used to wait for the flash below, so
+    // leaving in that second lost a session that had been played to the end.
+    if (session.finished) {
+      savedRef.current = recordFinish(session, {
+        startedAtMs: timer.getSessionStartMs(),
+        assigned,
+      });
     }
 
-    if (outcome.factAttempt) {
-      const { key, correct, responseMs } = outcome.factAttempt;
-      recordFactAttempt(key, correct, responseMs);
-    }
-    if (outcome.reviewOutcome) {
-      const { bucket, key, correct } = outcome.reviewOutcome;
-      recordOutcome(bucket, key, correct);
-    }
-    if (outcome.mistake) recordMistake(outcome.mistake);
-
-    if (outcome.nextIntensity != null) intensityRef.current = outcome.nextIntensity;
-    if (outcome.nextTrials != null) trialsRef.current = outcome.nextTrials;
-    if (outcome.nextDifficulty != null) liveDiffRef.current = outcome.nextDifficulty;
-    if (outcome.nextRecent != null) recentRef.current = outcome.nextRecent;
-
-    const newResults = [...resultsRef.current, outcome.result];
-    resultsRef.current = newResults;
-    const points = outcome.result.pointsEarned;
-
-    track({
-      type: 'question_answered',
-      exerciseType: qEngine.meta.type,
-      level,
-      correct: isCorrect,
-      responseMs: responseTime,
-      questionIndex: index,
-    });
-
-    if (isMounted.current) {
-      setResults(newResults);
-      setRunningScore((s) => s + points);
-      setPhase('feedback');
-    }
-
+    if (answered.result.isCorrect) { hapticLight(); playSound('correct'); }
+    else { hapticError(); playSound('wrong'); }
+    setResults(session.results);
+    setPhase('feedback');
     feedbackOpacity.setValue(0.9);
     timing(feedbackOpacity, {
       toValue: 0,
       duration: FEEDBACK_MS - 100,
       useNativeDriver: true,
     }).start();
+    setTimeout(askNext, FEEDBACK_MS);
+  };
 
-    setTimeout(() => {
-      if (!isMounted.current) return;
-      if (index + 1 >= totalQuestions) {
-        finishGame(newResults);
-      } else {
-        beginQuestion(index + 1);
-      }
-    }, FEEDBACK_MS);
-  }, [engine, useVector, totalQuestions, marathon]);
+  const handleSubmit = () => {
+    if (userInput.trim() !== '') handleAnswer(userInput);
+  };
 
-  // ─── Finish ──────────────────────────────────────────────────────────────────
-  const finishGame = useCallback((finalResults: QuestionResult[]) => {
-    setPhase('done');
-    // Remember where this player settled, so the next session starts pitched
-    // at their level rather than at a generic guess.
-    if (useVector && !marathon && level != null) {
-      recordCalibration(exerciseType, level, {
-        intensity: intensityRef.current,
-        questionsAnswered: finalResults.length,
-      });
-    }
-    // Session is labelled by the chosen difficulty; CAT varied it in-session.
-    const sessionResult = buildSessionResult(
-      finalResults,
-      exerciseType,
-      difficulty,
-      timer.getSessionStartMs(),
-      // hintsUsed reflects how many times the player tapped "Show hint"
-      // (only meaningful for engines that emit payload.hintLevel === 1).
-      // isBossRound is derived from the selected level's spec.
-      { level, hintsUsed: hintsUsedRef.current, isBossRound },
-    );
-    recordExercise(sessionResult);
-    // Rich per-question logging for the data-science dataset.
-    logSession(
-      sessionResult,
-      source ?? (workoutDate ? 'workout' : 'train'),
-      timer.getSessionStartMs(),
-      // Where the staircase settled, two sessions at "level 5" aren't
-      // comparable without it.
-      useVector && !marathon ? intensityRef.current : undefined,
-    );
-    if (workoutDate && workoutExerciseId) {
-      markExerciseComplete(workoutDate, workoutExerciseId, sessionResult);
-    }
-    if (marathon) {
-      // Stamp today's date so the Home screen switches the Marathon card
-      // from "Take on today's marathon" to "Completed · come back tomorrow".
-      useProgressStore.getState().markMarathonDone();
-    }
-    setTimeout(() => {
-      if (isMounted.current) {
-        navigation.replace('Results', { sessionResult, workoutDate, workoutExerciseId });
-      }
-    }, 300);
-  }, [exerciseType, difficulty, level, isBossRound, navigation, workoutDate, workoutExerciseId, source, markExerciseComplete, recordExercise, logSession]);
+  const handleRevealHint = () => {
+    session.revealHint();
+    setHintRevealed(true);
+  };
 
-  // ─── Quit ─────────────────────────────────────────────────────────────────────
-  const handleQuit = useCallback(() => {
-    studyAnimRef.current?.stop();
-    if (studyTimeoutRef.current) clearTimeout(studyTimeoutRef.current);
+  const handleTapTile = (tileIndex: number) => {
+    if (phase !== 'question') return;
+    const next = [...seqAnswer, tileIndex];
+    setSeqAnswer(next);
+    if (next.length >= sequence.length) handleAnswer(next.map((i) => tiles[i]).join(','));
+  };
+
+  const handleUndoTile = () => setSeqAnswer((prev) => prev.slice(0, -1));
+
+  // ─── Leaving ─────────────────────────────────────────────────────────────────
+  const showResults = () => {
+    const sessionResult = savedRef.current;
+    if (!sessionResult || !isMounted.current || leftRef.current) return;
+    leftRef.current = true;
+    navigation.replace('Results', { sessionResult, workoutDate: assigned?.date });
+  };
+
+  /** Every way out goes through here. Once it's saved there's nothing to lose,
+   *  so the way out is the results. */
+  const handleLeave = () => {
+    if (savedRef.current) showResults();
+    else setShowQuitModal(true);
+  };
+
+  // Android's back button would otherwise leave without asking.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      handleLeave();
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
+
+  const handleQuit = () => {
+    setShowQuitModal(false);
+    recordAbandon(session);
     if (navigation.canGoBack()) {
       navigation.goBack();
     } else {
       navigation.navigate('Main');
     }
-  }, [navigation]);
+  };
 
   // ─── Derived display values ───────────────────────────────────────────────
-  const question = currentQuestion;
+  const { domain } = engine.meta;
+  const question = asked?.question;
+  const view = asked?.view;
+  const lastResult = results.at(-1);
+  const streak = currentStreak(results);
   const sequence = (question?.payload?.sequence as string[] | undefined) ?? [];
   // Levels that opt into colour coding ship a symbol → colour map so the
   // shapes carry a redundant visual cue (see the memory engine's SHAPE_COLORS).
@@ -502,376 +268,318 @@ export default function ExerciseGameScreen({ navigation, route }: Props) {
 
   // Useful Field of View trial data. The display sequences fixation → flash →
   // mask itself; the screen just gives it the payload and a size.
-  const isUfov = liveInteraction === 'ufov';
+  const isUfov = view?.interaction === 'ufov';
   const ufovPeripheral = (question?.payload?.peripheral ?? null) as number | null;
   const tiles = question?.choices ?? [];
   const studyBarWidth = studyBarAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
 
-  // Player-facing tier label and accent. We unified around the level system,
-  // so the small badge inside the question screen now always shows the chosen
-  // level (or a domain-mix label) instead of the legacy difficulty word. Boss
-  // rounds get the warning accent to reinforce the higher-stakes framing.
+  // What's being played, in the player's words. Never the internal
+  // beginner/easy/medium/hard tier, which would only contradict the level.
+  const isMarathon = spec.kind === 'marathon';
+  const levelLabel = levelSpec ? `Lv ${level} · ${levelSpec.label}` : engine.meta.title;
+  const sessionTitle = isMarathon
+    ? 'Daily Marathon'
+    : spec.kind === 'mix' ? DOMAIN_META[domain].label : engine.meta.title;
   const tierBadgeLabel = isBossRound
     ? '👑 Boss'
-    : marathon
+    : isMarathon
       ? '🏁 Daily Marathon'
-      : levelSpec
-        ? `Lv ${level} · ${levelSpec.label}`
-        : mix
-          ? `${DOMAIN_META[domain].label} mix`
-          : engine.meta.title;
+      // The other exercises in a Mix are asked at their own level, so theirs
+      // is the one to show.
+      : asked && asked.engine !== engine
+        ? `Lv ${asked.level} · ${asked.engine.meta.title}`
+        : levelLabel;
   const tierBadgeColor = isBossRound ? Colors.warningText : Colors.primaryText;
 
-  const STROOP_COLORS: Record<string, string> = {
-    RED: '#E53E3E', BLUE: '#3182CE', GREEN: '#38A169',
-    YELLOW: '#D69E2E', PURPLE: '#805AD5', ORANGE: '#DD6B20',
-  };
-  const isStroop = currentEngineRef.current?.meta.type === 'stroop';
-  const stroopInkColor = isStroop ? STROOP_COLORS[String(question?.payload?.inkColor ?? '')] : undefined;
-
-  const defaultPrompt =
-    liveInteraction === 'numeric-input' ? 'What is'
-    : liveInteraction === 'multiple-choice' ? 'What comes next?'
-    : 'Recall the sequence';
-  const promptText = question?.prompt ?? defaultPrompt;
-  // Smoother size ramp keyed to text length. The old 3-step ramp (54/38/24)
-  // couldn't fit longer prompts like "embargo is to trade as curfew is to …"
-  // on narrow screens, so words ran into each other. Combined with
-  // `adjustsFontSizeToFit` below, this keeps every question on at most 3 lines
-  // with no horizontal clipping.
-  const dtLen = question?.displayText?.length ?? 0;
-  const qFontSize =
-    dtLen > 60 ? 18 :
-    dtLen > 40 ? 22 :
-    dtLen > 24 ? 28 :
-    dtLen > 12 ? 38 :
-    54;
-
-  // ─── Countdown screen ────────────────────────────────────────────────────────
-  if (phase === 'loading' || phase === 'countdown') {
-    const label = phase === 'loading' ? '' : countdownNum === 0 ? 'GO!' : String(countdownNum);
-    // Boss rounds get their own colour and label so the player knows this
-    // session counts differently from a regular play.
-    const screenBg = isBossRound ? Colors.warningStrong : Colors.primary;
-    // Countdown pill copy is keyed off the level system, the legacy
-    // beginner/easy/medium/hard word never appears here. Sessions launched
-    // outside the level ladder (workouts, "domain mix") show their context
-    // instead of a fake difficulty.
-    const pillCopy = isBossRound
-      ? `👑 ${levelSpec?.label ?? 'Boss Round'}`
-      : marathon
-        ? '🏁 Daily Marathon · all 5 anchors'
-        : levelSpec
-          ? `Lv ${level} · ${levelSpec.label}`
-          : mix
-            ? `${DOMAIN_META[domain].label} mix · adapts as you play`
-            : `${engine.meta.title} · adapts as you play`;
-    return (
-      <View style={[styles.fullScreen, { backgroundColor: screenBg }]}>
-        <TouchableOpacity style={[styles.quitBtn, { top: insets.top + 16 }]} onPress={() => setShowQuitModal(true)}
-        accessibilityRole="button"
-        accessibilityLabel="Quit this session">
-          <Text style={styles.quitBtnText}>✕</Text>
-        </TouchableOpacity>
-        {isBossRound && (
-          <View style={styles.bossBanner}>
-            <Text style={styles.bossBannerText}>👑 BOSS ROUND</Text>
+  const drawPhase = () => {
+    // ─── Countdown screen ────────────────────────────────────────────────────────
+    if (phase === 'loading' || phase === 'countdown') {
+      const label = phase === 'loading' ? '' : countdownNum === 0 ? 'GO!' : String(countdownNum);
+      // Boss rounds get their own colour and label so the player knows this
+      // session counts differently from a regular play.
+      const screenBg = isBossRound ? Colors.warningStrong : Colors.primary;
+      const pillCopy = isBossRound
+        ? `👑 ${levelSpec?.label ?? 'Boss Round'}`
+        : isMarathon
+          ? '🏁 Daily Marathon · all 5 anchors'
+          : levelLabel;
+      return (
+        <View style={[styles.fullScreen, { backgroundColor: screenBg }]}>
+          <TouchableOpacity style={[styles.quitBtn, { top: insets.top + 16 }]} onPress={handleLeave}
+            accessibilityRole="button"
+            accessibilityLabel="Quit this session">
+            <Text style={styles.quitBtnText}>✕</Text>
+          </TouchableOpacity>
+          {isBossRound && (
+            <View style={styles.bossBanner}>
+              <Text style={styles.bossBannerText}>👑 BOSS ROUND</Text>
+            </View>
+          )}
+          <Animated.View style={{ transform: [{ scale: countdownScale }], opacity: countdownOpacity }}>
+            <Text style={styles.countdownNumber}>{label}</Text>
+          </Animated.View>
+          <Text style={styles.countdownSub}>
+            {phase === 'loading' ? 'Get ready…' : sessionTitle}
+          </Text>
+          <View style={[styles.difficultyPill, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
+            <Text style={styles.difficultyPillText}>{pillCopy}</Text>
           </View>
-        )}
-        <Animated.View style={{ transform: [{ scale: countdownScale }], opacity: countdownOpacity }}>
-          <Text style={styles.countdownNumber}>{label}</Text>
-        </Animated.View>
-        <Text style={styles.countdownSub}>
-          {phase === 'loading'
-            ? 'Get ready…'
-            : marathon
-              ? 'Daily Marathon'
-              : mix
-                ? DOMAIN_META[domain].label
-                : engine.meta.title}
-        </Text>
-        <View style={[styles.difficultyPill, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
-          <Text style={styles.difficultyPillText}>{pillCopy}</Text>
         </View>
-      </View>
+      );
+    }
+
+    if (phase === 'done') {
+      return <View style={[styles.fullScreen, { backgroundColor: Colors.background }]} />;
+    }
+
+    // ─── Question / feedback / study screen ──────────────────────────────────────
+    const correctCount = results.filter((r) => r.isCorrect).length;
+    const score = results.reduce((sum, r) => sum + r.pointsEarned, 0);
+    const isStudy = phase === 'study';
+
+    return (
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <View style={[styles.flex, { backgroundColor: Colors.background }]}>
+          {/* Top bar */}
+          <View style={[styles.topBar, { paddingTop: insets.top + Spacing.sm }]}>
+            <TouchableOpacity style={styles.quitBtnDark} onPress={handleLeave}
+              accessibilityRole="button"
+              accessibilityLabel="Quit this session">
+              <Text style={styles.quitBtnDarkText}>✕</Text>
+            </TouchableOpacity>
+
+            <View style={styles.progressDots}>
+              {Array.from({ length: total }).map((_, i) => (
+                <View
+                  key={i}
+                  style={[
+                    styles.dot,
+                    i < results.length
+                      ? results[i].isCorrect
+                        ? styles.dotCorrect
+                        : styles.dotWrong
+                      : i === asked?.index
+                      ? styles.dotActive
+                      : styles.dotPending,
+                  ]}
+                />
+              ))}
+            </View>
+
+            <View style={styles.topBarRight}>
+              {isBossRound && (
+                <View style={styles.bossChip}>
+                  <Text style={styles.bossChipText}>👑 BOSS</Text>
+                </View>
+              )}
+              <View style={styles.scoreChip}>
+                <Text style={styles.scoreChipText}>⚡ {score}</Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Study countdown bar, only while memorising a sequence. A UFOV
+              trial is over in a couple of hundred milliseconds, so a countdown
+              there would be pure distraction (and a cue to when the flash lands). */}
+          {isStudy && !isUfov && (
+            <View style={styles.timerTrack}>
+              <Animated.View
+                style={[styles.timerFill, { width: studyBarWidth, backgroundColor: Colors.accent }]}
+              />
+            </View>
+          )}
+
+          {isStudy && isUfov ? (
+            <UfovStudy
+              centre={String(question?.payload?.centre ?? 'car')}
+              peripheral={ufovPeripheral}
+              eccentricity={Number(question?.payload?.eccentricity ?? 0.55)}
+              distractors={(question?.payload?.distractors ?? []) as never}
+              exposureMs={Number(question?.payload?.exposureMs ?? 300)}
+              size={UFOV_SIZE}
+            />
+          ) : isStudy ? (
+            <MemoryStudy sequence={sequence} symbolColors={symbolColors} />
+          ) : (
+            <>
+              <View style={styles.questionArea}>
+                <View style={styles.metaRow}>
+                  <Text style={styles.questionCounter}>
+                    {(asked?.index ?? 0) + 1} / {total}
+                  </Text>
+                  {streak >= 2 && (
+                    <View style={styles.streakBadge}>
+                      <Text style={styles.streakText}>🔥 {streak} streak</Text>
+                    </View>
+                  )}
+                  <View style={[styles.difficultyBadgeSmall, { backgroundColor: `${tierBadgeColor}20` }]}>
+                    <Text style={[styles.difficultyBadgeText, { color: tierBadgeColor }]}>
+                      {tierBadgeLabel}
+                    </Text>
+                  </View>
+                </View>
+
+                <Stopwatch
+                  getElapsed={timer.getQuestionElapsed}
+                  running={phase === 'question'}
+                  resetKey={asked?.index ?? 0}
+                />
+
+                <Text style={styles.prompt} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>
+                  {view?.prompt}
+                </Text>
+
+                {view?.interaction === 'sequence-recall' ? (
+                  <RecallSlots
+                    length={sequence.length}
+                    filled={seqAnswer.map((i) => tiles[i])}
+                    symbolColors={symbolColors}
+                  />
+                ) : isUfov ? null : (
+                  <Animated.Text
+                    // adjustsFontSizeToFit + numberOfLines is the React Native
+                    // way to guarantee text won't run off the side or land on
+                    // top of the answer area. minimumFontScale lets it shrink
+                    // ~50% for unusually long display text.
+                    adjustsFontSizeToFit
+                    numberOfLines={3}
+                    minimumFontScale={0.5}
+                    style={[
+                      styles.questionText,
+                      view?.bodyStyle,
+                      { opacity: questionOpacity, transform: [{ translateY: questionSlide }] },
+                    ]}
+                  >
+                    {view?.body}
+                  </Animated.Text>
+                )}
+
+                {/* On-demand hint for engines that emit payload.hintLevel === 1.
+                    Generic, any future engine with a `hint` field gets it free. */}
+                {view?.interaction === 'multiple-choice' && question?.payload?.hintLevel === 1 && (
+                  hintRevealed ? (
+                    <Text style={styles.hintRevealed} numberOfLines={3}>
+                      💡 {String(question.payload?.hint ?? '')}
+                    </Text>
+                  ) : (
+                    <TouchableOpacity
+                      style={styles.hintButton}
+                      onPress={handleRevealHint}
+                      accessibilityRole="button"
+                      accessibilityLabel="Show a hint for this question"
+                      accessibilityState={{ disabled: phase !== 'question' }}
+                      activeOpacity={0.75}
+                      disabled={phase !== 'question'}
+                    >
+                      <Text style={styles.hintButtonText}>💡 Show hint</Text>
+                    </TouchableOpacity>
+                  )
+                )}
+
+                <Text style={styles.correctCount}>✓ {correctCount} correct</Text>
+              </View>
+
+              <View style={styles.answerArea}>
+                {view?.interaction === 'numeric-input' && (
+                  <>
+                    <TextInput
+                      ref={inputRef}
+                      style={styles.answerInput}
+                      value={userInput}
+                      onChangeText={setUserInput}
+                      keyboardType="number-pad"
+                      placeholder="?"
+                      placeholderTextColor={Colors.textMuted}
+                      onSubmitEditing={handleSubmit}
+                      returnKeyType="done"
+                      maxLength={5}
+                      editable={phase === 'question'}
+                      selectTextOnFocus
+                    />
+                    <TouchableOpacity
+                      style={[
+                        styles.submitBtn,
+                        (!userInput.trim() || phase !== 'question') && styles.submitBtnDisabled,
+                      ]}
+                      onPress={handleSubmit}
+                      disabled={!userInput.trim() || phase !== 'question'}
+                      accessibilityRole="button"
+                      accessibilityLabel="Submit your answer"
+                      accessibilityState={{ disabled: !userInput.trim() || phase !== 'question' }}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.submitBtnText}>Submit →</Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+
+                {view?.interaction === 'multiple-choice' && (
+                  <ChoiceAnswer
+                    choices={question?.choices ?? []}
+                    onPick={handleAnswer}
+                    disabled={phase !== 'question'}
+                  />
+                )}
+
+                {isUfov && (
+                  <UfovAnswer
+                    askPeripheral={ufovPeripheral != null}
+                    onAnswer={handleAnswer}
+                    disabled={phase !== 'question'}
+                  />
+                )}
+
+                {view?.interaction === 'sequence-recall' && (
+                  <SequenceTiles
+                    tiles={tiles}
+                    usedIndices={seqAnswer}
+                    onTap={handleTapTile}
+                    onUndo={handleUndoTile}
+                    disabled={phase !== 'question'}
+                    symbolColors={symbolColors}
+                  />
+                )}
+              </View>
+            </>
+          )}
+
+          {/* Feedback overlay */}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.feedbackOverlay,
+              {
+                opacity: feedbackOpacity,
+                backgroundColor: lastResult?.isCorrect ? `${Colors.success}22` : `${Colors.error}22`,
+              },
+            ]}
+          >
+            <Text style={styles.feedbackIcon}>{lastResult?.isCorrect ? '✓' : '✗'}</Text>
+            {lastResult && !lastResult.isCorrect && (
+              <Text style={styles.feedbackCorrect}>
+                Answer: {lastResult.correctAnswerLabel}
+              </Text>
+            )}
+          </Animated.View>
+        </View>
+      </KeyboardAvoidingView>
     );
-  }
-
-  if (phase === 'done') {
-    return <View style={[styles.fullScreen, { backgroundColor: Colors.background }]} />;
-  }
-
-  // ─── Question / feedback / study screen ──────────────────────────────────────
-  const correctCount = results.filter((r) => r.isCorrect).length;
-  const isStudy = phase === 'study';
+  };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <View style={[styles.flex, { backgroundColor: Colors.background }]}>
-        {/* Top bar */}
-        <View style={[styles.topBar, { paddingTop: insets.top + Spacing.sm }]}>
-          <TouchableOpacity style={styles.quitBtnDark} onPress={() => setShowQuitModal(true)}
-          accessibilityRole="button"
-          accessibilityLabel="Quit this session">
-            <Text style={styles.quitBtnDarkText}>✕</Text>
-          </TouchableOpacity>
-
-          <View style={styles.progressDots}>
-            {Array.from({ length: totalQuestions }).map((_, i) => (
-              <View
-                key={i}
-                style={[
-                  styles.dot,
-                  i < results.length
-                    ? results[i].isCorrect
-                      ? styles.dotCorrect
-                      : styles.dotWrong
-                    : i === currentIndex
-                    ? styles.dotActive
-                    : styles.dotPending,
-                ]}
-              />
-            ))}
-          </View>
-
-          <View style={styles.topBarRight}>
-            {isBossRound && (
-              <View style={styles.bossChip}>
-                <Text style={styles.bossChipText}>👑 BOSS</Text>
-              </View>
-            )}
-            <View style={styles.scoreChip}>
-              <Text style={styles.scoreChipText}>⚡ {runningScore}</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Study countdown bar, only while memorising a sequence. A UFOV
-            trial is over in a couple of hundred milliseconds, so a countdown
-            there would be pure distraction (and a cue to when the flash lands). */}
-        {isStudy && !isUfov && (
-          <View style={styles.timerTrack}>
-            <Animated.View
-              style={[styles.timerFill, { width: studyBarWidth, backgroundColor: Colors.accent }]}
-            />
-          </View>
-        )}
-
-        {isStudy && isUfov ? (
-          <UfovStudy
-            centre={String(question?.payload?.centre ?? 'car')}
-            peripheral={ufovPeripheral}
-            eccentricity={Number(question?.payload?.eccentricity ?? 0.55)}
-            distractors={(question?.payload?.distractors ?? []) as never}
-            exposureMs={Number(question?.payload?.exposureMs ?? 300)}
-            size={UFOV_SIZE}
-          />
-        ) : isStudy ? (
-          <MemoryStudy sequence={sequence} symbolColors={symbolColors} />
-        ) : (
-          <>
-            <View style={styles.questionArea}>
-              <View style={styles.metaRow}>
-                <Text style={styles.questionCounter}>
-                  {currentIndex + 1} / {totalQuestions}
-                </Text>
-                {streak >= 2 && (
-                  <View style={styles.streakBadge}>
-                    <Text style={styles.streakText}>🔥 {streak} streak</Text>
-                  </View>
-                )}
-                {/* Tier label: prefer the player-chosen level (e.g.
-                    "Lv 1 · Apprentice"). Falls back to the engine title when a
-                    legacy session has no level. We never surface the internal
-                    beginner/easy/medium/hard enum here, that would just
-                    contradict the level the player already picked. */}
-                <View style={[styles.difficultyBadgeSmall, { backgroundColor: `${tierBadgeColor}20` }]}>
-                  <Text style={[styles.difficultyBadgeText, { color: tierBadgeColor }]}>
-                    {tierBadgeLabel}
-                  </Text>
-                </View>
-              </View>
-
-              <Stopwatch
-                getElapsed={timer.getQuestionElapsed}
-                running={phase === 'question'}
-                resetKey={currentIndex}
-              />
-
-              <Text style={styles.prompt} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>
-                {promptText}
-              </Text>
-
-              {liveInteraction === 'sequence-recall' ? (
-                <View style={styles.slotsRow}>
-                  {sequence.map((_, k) => {
-                    const filled = k < seqAnswer.length ? tiles[seqAnswer[k]] : '';
-                    return (
-                      <View key={k} style={styles.slot}>
-                        <Text
-                          style={[
-                            styles.slotText,
-                            filled && symbolColors?.[filled] ? { color: symbolColors[filled] } : null,
-                          ]}
-                        >
-                          {filled}
-                        </Text>
-                      </View>
-                    );
-                  })}
-                </View>
-              ) : isUfov ? null : (
-                <Animated.Text
-                  // adjustsFontSizeToFit + numberOfLines is the React Native
-                  // way to guarantee text won't run off the side or land on
-                  // top of the answer area. minimumFontScale lets it shrink
-                  // ~50% for unusually long display text.
-                  adjustsFontSizeToFit
-                  numberOfLines={3}
-                  minimumFontScale={0.5}
-                  style={[
-                    styles.questionText,
-                    { fontSize: isStroop ? 64 : qFontSize },
-                    // Letter spacing only tightens nicely on large numerals.
-                    // For long word-based prompts we drop it back to 0 so
-                    // characters don't visually overlap.
-                    dtLen > 12 ? { letterSpacing: 0 } : undefined,
-                    stroopInkColor ? { color: stroopInkColor, fontWeight: '900' } : undefined,
-                    { opacity: questionOpacity, transform: [{ translateY: questionSlide }] },
-                  ]}
-                >
-                  {/* For numeric-input questions the screen historically tacks
-                      " = ?" onto the expression (e.g. "5 + 4 = ?"). Word
-                      problems already end with a question or full stop, so
-                      the suffix would read like "…find 6 more. = ?". We skip
-                      the suffix when the prompt is a sentence (ends with
-                      .!?). */}
-                  {liveInteraction === 'numeric-input' && !/[.!?]$/.test((question?.displayText ?? '').trim())
-                    ? `${question?.displayText} = ?`
-                    : question?.displayText}
-                </Animated.Text>
-              )}
-
-              {/* On-demand hint for engines that emit payload.hintLevel === 1.
-                  Generic, any future engine with a `hint` field gets it free. */}
-              {liveInteraction === 'multiple-choice' && question?.payload?.hintLevel === 1 && (
-                hintRevealed ? (
-                  <Text style={styles.hintRevealed} numberOfLines={3}>
-                    💡 {String(question.payload?.hint ?? '')}
-                  </Text>
-                ) : (
-                  <TouchableOpacity
-                    style={styles.hintButton}
-                    onPress={handleRevealHint}
-                    accessibilityRole="button"
-                    accessibilityLabel="Show a hint for this question"
-                    accessibilityState={{ disabled: phase !== 'question' }}
-                    activeOpacity={0.75}
-                    disabled={phase !== 'question'}
-                  >
-                    <Text style={styles.hintButtonText}>💡 Show hint</Text>
-                  </TouchableOpacity>
-                )
-              )}
-
-              <Text style={styles.correctCount}>✓ {correctCount} correct</Text>
-            </View>
-
-            <View style={styles.answerArea}>
-              {liveInteraction === 'numeric-input' && (
-                <>
-                  <TextInput
-                    ref={inputRef}
-                    style={styles.answerInput}
-                    value={userInput}
-                    onChangeText={setUserInput}
-                    keyboardType="number-pad"
-                    placeholder="?"
-                    placeholderTextColor={Colors.textMuted}
-                    onSubmitEditing={handleSubmit}
-                    returnKeyType="done"
-                    maxLength={5}
-                    editable={phase === 'question'}
-                    selectTextOnFocus
-                  />
-                  <TouchableOpacity
-                    style={[
-                      styles.submitBtn,
-                      (!userInput.trim() || phase !== 'question') && styles.submitBtnDisabled,
-                    ]}
-                    onPress={handleSubmit}
-                    disabled={!userInput.trim() || phase !== 'question'}
-                    accessibilityRole="button"
-                    accessibilityLabel="Submit your answer"
-                    accessibilityState={{ disabled: !userInput.trim() || phase !== 'question' }}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.submitBtnText}>Submit →</Text>
-                  </TouchableOpacity>
-                </>
-              )}
-
-              {liveInteraction === 'multiple-choice' && (
-                <ChoiceAnswer
-                  choices={question?.choices ?? []}
-                  onPick={handlePickChoice}
-                  disabled={phase !== 'question'}
-                />
-              )}
-
-              {isUfov && (
-                <UfovAnswer
-                  askPeripheral={ufovPeripheral != null}
-                  onAnswer={(a) => commitAnswer(currentIndex, a)}
-                  disabled={phase !== 'question'}
-                />
-              )}
-
-              {liveInteraction === 'sequence-recall' && (
-                <SequenceTiles
-                  tiles={tiles}
-                  usedIndices={seqAnswer}
-                  onTap={handleTapTile}
-                  onUndo={handleUndoTile}
-                  disabled={phase !== 'question'}
-                  symbolColors={symbolColors}
-                />
-              )}
-            </View>
-          </>
-        )}
-
-        {/* Feedback overlay */}
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.feedbackOverlay,
-            {
-              opacity: feedbackOpacity,
-              backgroundColor: lastIsCorrect ? `${Colors.success}22` : `${Colors.error}22`,
-            },
-          ]}
-        >
-          <Text style={styles.feedbackIcon}>{lastIsCorrect ? '✓' : '✗'}</Text>
-          {!lastIsCorrect && question && (
-            <Text style={styles.feedbackCorrect}>
-              Answer: {currentEngineRef.current.correctAnswerLabel(question)}
-            </Text>
-          )}
-        </Animated.View>
-      </View>
+    <View style={styles.flex}>
+      {drawPhase()}
+      {/* Outside the phases, so asking to leave works in the countdown too and
+          the question isn't closed and reopened when the first one appears. */}
       <QuitModal
         visible={showQuitModal}
         onKeepGoing={() => setShowQuitModal(false)}
-        onQuit={() => {
-          setShowQuitModal(false);
-          handleQuit();
-        }}
+        onQuit={handleQuit}
       />
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -1011,24 +719,6 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     textAlign: 'center',
   },
-  slotsRow: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    marginVertical: Spacing.sm,
-  },
-  slot: {
-    width: 54,
-    height: 54,
-    borderRadius: Radius.md,
-    borderWidth: 2,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  slotText: { fontSize: 26 },
   answerArea: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xl, gap: Spacing.md },
   answerInput: {
     height: 72,

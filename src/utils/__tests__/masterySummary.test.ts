@@ -123,6 +123,15 @@ describe('buildMasterySummary', () => {
     expect(summary.noHintSessions).toBe(1);
   });
 
+  it('looks only at the exercise\'s own hints in a Mix', () => {
+    __setProgressionForTesting('spelling', progression('spelling', 4, /* hintLevel */ 0));
+    const summary = buildMasterySummary([
+      session({ exerciseType: 'spelling', hintsUsed: 2, ownShare: { hintsUsed: 0 } }),
+      session({ exerciseType: 'spelling', hintsUsed: 2, ownShare: { hintsUsed: 1 } }),
+    ], {});
+    expect(summary.noHintSessions).toBe(1);
+  });
+
   it('only scans the progressedTypes passed in (when overridden)', () => {
     __setProgressionForTesting('multiplication', progression('multiplication', 4));
     __setProgressionForTesting('addition', progression('addition', 4));

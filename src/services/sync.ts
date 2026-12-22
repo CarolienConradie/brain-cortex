@@ -1,31 +1,12 @@
 import { doc, getDoc, setDoc, serverTimestamp } from '@firebase/firestore';
 import { getFirebaseDb } from './firebase';
-import { ProgressSnapshot } from '../store/progressStore';
-import type { FactStats } from '../utils/factMastery';
-import type { LevelCalibration } from '../store/calibrationStore';
-import type { MistakeEntry } from '../store/mistakeStore';
-// Type-only import: erased at build time, so it doesn't create a runtime
-// import cycle with eventLogStore (which imports this module).
-import type { SessionLog } from '../store/eventLogStore';
+// Type-only: erased at build time, so there's no runtime import cycle with the
+// stores (eventLogStore imports this module).
+import type { CloudSnapshot } from '../store/playerData';
+import type { SessionLog } from '../utils/sessionLog';
 
 const COLLECTION = 'users';
 const SESSIONS = 'sessions';
-
-/**
- * The full cloud document. Wider than ProgressSnapshot because several things
- * a player would hate to lose live in sibling stores: the 12 x 12 times-table
- * grid, the difficulty calibration that says where in each level they sit, and
- * the record of what they keep getting wrong. All were local-only, so a
- * reinstall silently wiped months of work.
- *
- * Every extra field is optional, documents written before they existed load
- * fine.
- */
-export interface CloudSnapshot extends ProgressSnapshot {
-  factMastery?: FactStats;
-  calibration?: Record<string, LevelCalibration>;
-  mistakes?: MistakeEntry[];
-}
 
 /**
  * Fetch a user's progress snapshot from Firestore.

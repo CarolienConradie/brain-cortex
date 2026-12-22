@@ -45,7 +45,8 @@ export function nextStreakAfterActivity(prev: {
 /**
  * Streak-break recovery: called at cold-start after an idle day. If a shield
  * is banked, "burn it" by pretending yesterday was active (streak stays);
- * otherwise the streak resets. Returns null if no adjustment is needed.
+ * otherwise the streak resets. Returns null if no adjustment is needed, which
+ * includes a streak that is already 0: there is nothing left to break or save.
  */
 export function resolveStreakBreak(prev: {
   streak: number;
@@ -54,7 +55,7 @@ export function resolveStreakBreak(prev: {
   today: string;
   yesterday: string;
 }): { lastActiveDate?: string; streak?: number; recoveryShields?: number } | null {
-  if (!prev.lastActiveDate) return null;
+  if (!prev.lastActiveDate || prev.streak <= 0) return null;
   if (prev.lastActiveDate === prev.today || prev.lastActiveDate === prev.yesterday) return null;
   if (prev.recoveryShields > 0) {
     return { lastActiveDate: prev.yesterday, recoveryShields: prev.recoveryShields - 1 };

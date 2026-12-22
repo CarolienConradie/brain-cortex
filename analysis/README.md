@@ -26,7 +26,7 @@ The CSV is **one row per question** with its session context, tidy for pandas.
 | `completed_at`, `date`, `hour_of_day`, `day_of_week` | when |
 | `source` | `workout` / `train` / `coach` / `baseline` (calibration) / `puzzle` (daily puzzle) / `benchmark` (weekly fixed check-in) |
 | `domain`, `exercise_type`, `interaction` | what was trained |
-| `start_difficulty`, `q_difficulty` | chosen tier, and the live (CAT) tier per question |
+| `start_difficulty`, `q_difficulty` | the session's tier, and the tier of the level each question was asked at. In a Mix or a Marathon logged before 22 December 2026 it can be a live tier that moved during play instead |
 | `is_correct`, `response_time_ms`, `par_time_ms`, `points_earned` | per-answer outcome. `response_time_ms` is the true time taken (no limit); `par_time_ms` is the reference time used to scale speed points (0 for untimed baseline/puzzle) |
 | `session_accuracy`, `session_score` | session-level summaries |
 
@@ -72,6 +72,6 @@ The report's verdict uses exactly that: a domain is "improving" if the difficult
 
 - **Per-user then pooled**: `groupby('user_id')` for individual curves, then average the per-user slopes. That's more honest than pooling all rows (which over-weights heavy users).
 - **Control for difficulty properly**: regress `response_time_ms ~ q_difficulty_rank + session_ordinal` (e.g. with `statsmodels`). The session coefficient is your speed gain *holding difficulty fixed*.
-- **Item difficulty**: `groupby('prompt')['is_correct'].mean()` to find your hardest items.
+- **Item difficulty**: `groupby('prompt')['is_correct'].mean()` to find your hardest items. Sessions logged before 22 December 2026 stored only the instruction for some exercises (every times-table question reads `What is`), so leave those out or tell items apart by `correct_answer`.
 - **Time-of-day**: `groupby('hour_of_day')` accuracy/RT: when are you sharpest?
 - **Forgetting curve**: gap (days since last session) vs next-session performance.

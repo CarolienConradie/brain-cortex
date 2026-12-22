@@ -51,6 +51,10 @@ export interface SessionLike {
   isBossRound?: boolean;
   hintsUsed?: number;
   accuracy: number;
+  /** Set on a Marathon, which is no single exercise's session. */
+  parts?: unknown[];
+  /** Set on a Mix: the hints used on this exercise, not on the others in it. */
+  ownShare?: { hintsUsed: number };
 }
 
 function clampPositive(n: number, max: number): number {
@@ -91,10 +95,10 @@ export function buildMasterySummary(
     const highest = clampPositive(rawHighest, totalLevels);
 
     const hasHintMechanic = progressionHasHintMechanic(progression);
-    const sessionsForType = sessionHistory.filter((s) => s.exerciseType === type);
+    const sessionsForType = sessionHistory.filter((s) => s.exerciseType === type && !s.parts);
     const boss = sessionsForType.filter((s) => s.isBossRound).length;
     const noHint = hasHintMechanic
-      ? sessionsForType.filter((s) => (s.hintsUsed ?? 0) === 0).length
+      ? sessionsForType.filter((s) => (s.ownShare?.hintsUsed ?? s.hintsUsed ?? 0) === 0).length
       : 0;
 
     rows.push({

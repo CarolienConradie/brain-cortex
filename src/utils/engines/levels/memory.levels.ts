@@ -4,10 +4,11 @@ import { LevelProgression } from '../levelSpec';
  * Memory-sequence level progression.
  *
  * Each level introduces a single new mechanic so the difficulty curve is
- * legible to the player and to the engine. The engine reads everything off
- * `vector`, no `legacyDifficulty` fallback here (memory has been migrated
- * fully). `vector.custom.recall` and `vector.custom.pool` are memory-specific
- * knobs that don't fit the generic vector.
+ * legible to the player and to the engine. The engine generates from `vector`
+ * alone; `legacyDifficulty` is there because XP, grading and the session log
+ * still read it. Without it every level counted as beginner and paid beginner
+ * XP. `vector.custom.recall` and `vector.custom.pool` are memory-specific knobs
+ * that don't fit the generic vector.
  *
  * ── The two rules that keep this curve fair ──────────────────────────────
  *
@@ -62,7 +63,7 @@ export const memoryProgression: LevelProgression = {
         // 1200ms per item
         studyMs: 3_600,
         parTimeMs: 16_000,
-        custom: { recall: 'forward', pool: 'fruits' },
+        custom: { recall: 'forward', pool: 'fruits', legacyDifficulty: 'beginner' },
       },
       unlock: { minSessions: 2, minAccuracy: 0.8 },
     },
@@ -77,7 +78,7 @@ export const memoryProgression: LevelProgression = {
         studyMs: 3_600,
         parTimeMs: 17_000,
         // Distractors are the new mechanic, so the length holds at 3.
-        custom: { recall: 'forward', pool: 'fruits' },
+        custom: { recall: 'forward', pool: 'fruits', legacyDifficulty: 'easy' },
       },
       unlock: { minSessions: 3, minAccuracy: 0.85 },
     },
@@ -91,7 +92,7 @@ export const memoryProgression: LevelProgression = {
         // 1150ms per item
         studyMs: 4_600,
         parTimeMs: 18_000,
-        custom: { recall: 'forward', pool: 'fruits' },
+        custom: { recall: 'forward', pool: 'fruits', legacyDifficulty: 'medium' },
       },
       unlock: { minSessions: 3, minAccuracy: 0.85, minStreak: 2 },
     },
@@ -107,7 +108,7 @@ export const memoryProgression: LevelProgression = {
         parTimeMs: 19_000,
         // First taste of reverse recall, drop back to 3 items so the new
         // rule is the only thing being tested.
-        custom: { recall: 'backward', pool: 'fruits' },
+        custom: { recall: 'backward', pool: 'fruits', legacyDifficulty: 'medium' },
       },
       unlock: { minSessions: 3, minAccuracy: 0.85 },
     },
@@ -125,7 +126,7 @@ export const memoryProgression: LevelProgression = {
         // here and at L6 because abstraction is the *new* mechanic, the
         // player should be fighting the memory load, not the glyphs.
         // Forward recall returns so only one thing is new.
-        custom: { recall: 'forward', pool: 'shapes', colorCoded: true },
+        custom: { recall: 'forward', pool: 'shapes', colorCoded: true, legacyDifficulty: 'hard' },
       },
       unlock: { minSessions: 4, minAccuracy: 0.85, minStreak: 2 },
     },
@@ -139,7 +140,7 @@ export const memoryProgression: LevelProgression = {
         // 1100ms per item
         studyMs: 5_500,
         parTimeMs: 22_000,
-        custom: { recall: 'forward', pool: 'shapes', colorCoded: true },
+        custom: { recall: 'forward', pool: 'shapes', colorCoded: true, legacyDifficulty: 'hard' },
       },
       unlock: {
         minSessions: 4,
@@ -161,7 +162,7 @@ export const memoryProgression: LevelProgression = {
         // Boss = backward + abstract + colour off, but at length 4, which
         // the player already cleared forward at L5. The combination is the
         // test, not an unseen span.
-        custom: { recall: 'backward', pool: 'shapes' },
+        custom: { recall: 'backward', pool: 'shapes', legacyDifficulty: 'hard' },
       },
       unlock: { bossWinsRequired: 1 },
     },
@@ -177,7 +178,7 @@ export const memoryProgression: LevelProgression = {
         studyMs: 4_500,
         parTimeMs: 22_000,
         // Digits, most abstract pool (no visual hook, just rote symbols).
-        custom: { recall: 'forward', pool: 'digits' },
+        custom: { recall: 'forward', pool: 'digits', legacyDifficulty: 'hard' },
       },
       unlock: { minSessions: 3, minAccuracy: 0.85 },
     },
@@ -193,7 +194,7 @@ export const memoryProgression: LevelProgression = {
         parTimeMs: 24_000,
         // Backward-5 digits ≈ the average adult backward span. A fair wall
         // to meet at L9, not at L4.
-        custom: { recall: 'backward', pool: 'digits' },
+        custom: { recall: 'backward', pool: 'digits', legacyDifficulty: 'hard' },
       },
       unlock: { minSessions: 3, minAccuracy: 0.85, minStreak: 2 },
     },
@@ -207,7 +208,7 @@ export const memoryProgression: LevelProgression = {
         // 850ms per item
         studyMs: 5_100,
         parTimeMs: 26_000,
-        custom: { recall: 'forward', pool: 'shapes' },
+        custom: { recall: 'forward', pool: 'shapes', legacyDifficulty: 'hard' },
       },
       unlock: { minSessions: 4, minAccuracy: 0.88, minStreak: 3 },
     },
@@ -221,7 +222,7 @@ export const memoryProgression: LevelProgression = {
         // 816ms per item
         studyMs: 4_900,
         parTimeMs: 28_000,
-        custom: { recall: 'backward', pool: 'shapes' },
+        custom: { recall: 'backward', pool: 'shapes', legacyDifficulty: 'hard' },
       },
       unlock: { minSessions: 4, minAccuracy: 0.9, minStreak: 3 },
     },
@@ -237,7 +238,7 @@ export const memoryProgression: LevelProgression = {
         studyMs: 5_600,
         parTimeMs: 32_000,
         // Ceiling: backward-7 abstract shapes. Elite but humanly reachable.
-        custom: { recall: 'backward', pool: 'shapes' },
+        custom: { recall: 'backward', pool: 'shapes', legacyDifficulty: 'hard' },
       },
       unlock: {},
     },

@@ -34,7 +34,13 @@ export default function QuitModal({ visible, onKeepGoing, onQuit }: Props) {
   }, [visible]);
 
   return (
-    <Modal visible={visible} transparent animationType="none" statusBarTranslucent>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="none"
+      statusBarTranslucent
+      onRequestClose={onKeepGoing}
+    >
       <TouchableWithoutFeedback onPress={onKeepGoing}>
         <View style={styles.overlay}>
           <TouchableWithoutFeedback>

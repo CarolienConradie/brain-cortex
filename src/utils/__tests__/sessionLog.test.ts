@@ -1,9 +1,11 @@
-import { buildSessionLog, manualToSessionLog, ManualSessionInput } from '../sessionLog';
+import { buildSessionLog, manualToSessionLog, ManualSessionInput, questionText } from '../sessionLog';
+import { getEngine } from '../engines';
 import type { QuestionResult, SessionResult } from '../../types';
 
 function mkQ(isCorrect: boolean, points: number, rt: number): QuestionResult {
   return {
     question: { id: 'q', displayText: '6 × 7' },
+    exerciseType: 'multiplication',
     userAnswerLabel: isCorrect ? '42' : '40',
     correctAnswerLabel: '42',
     isCorrect,
@@ -51,7 +53,7 @@ describe('buildSessionLog', () => {
     expect(log.questions).toHaveLength(2);
     expect(log.questions.map((q) => q.index)).toEqual([0, 1]);
     expect(log.questions[0]).toMatchObject({
-      prompt: '6 × 7', // falls back to displayText when no prompt
+      prompt: '6 × 7',
       correctAnswer: '42',
       userAnswer: '42',
       isCorrect: true,
@@ -157,9 +159,9 @@ describe('sessionLog: research completeness', () => {
     expect(log).toMatchObject({ level: 5, isBossRound: true, hintsUsed: 0 });
   });
 
-  it('records where the staircase sat, so two "level 5" sessions are comparable', () => {
-    const log = buildSessionLog(session({ level: 5 }), 'train', Date.now(), 0.82);
-    expect(log.calibration).toBe(0.82);
+  it('records where the pitch ended up, so two "level 5" sessions are comparable', () => {
+    const pitches = [{ exerciseType: 'mental-math' as const, level: 5, intensity: 0.82, questionsAnswered: 10 }];
+    expect(buildSessionLog(session({ level: 5 }), 'train', Date.now(), pitches).pitches).toEqual(pitches);
   });
 
   it('captures the UFOV exposure: the measure that paradigm exists to produce', () => {
@@ -196,6 +198,25 @@ describe('sessionLog: research completeness', () => {
     const log = buildSessionLog(session(), 'train', Date.now());
     expect(log.questions[0].exposureMs).toBeUndefined();
     expect(log.questions[0].factKey).toBeUndefined();
-    expect(log.calibration).toBeUndefined();
+  });
+});
+
+describe('questionText', () => {
+  it('tells one times-table fact from another', () => {
+    // Every one of them used to be logged as "What is".
+    const texts = Array.from({ length: 60 }, () =>
+      questionText(getEngine('times-tables').generateOne('hard')));
+    expect(new Set(texts).size).toBeGreaterThan(5);
+    texts.forEach((t) => expect(t).toMatch(/\d+ × \d+/));
+  });
+
+  it('keeps the instruction, which decides the answer in Stroop', () => {
+    const ask = (prompt: string) => questionText({ id: 'q', prompt, displayText: 'RED' });
+    expect(ask('What COLOR is the text?')).not.toBe(ask('Which WORD is shown?'));
+  });
+
+  it('is just the instruction for a purely visual question', () => {
+    expect(questionText({ id: 'q', prompt: 'What was in the middle?', displayText: '' }))
+      .toBe('What was in the middle?');
   });
 });

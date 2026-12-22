@@ -1,6 +1,8 @@
 import { useProgressStore } from '../progressStore';
 import { setFactStatsProvider, resetFactStatsProvider, applyAttempt, allFacts } from '../../utils/factMastery';
 import type { FactStats } from '../../utils/factMastery';
+import { findRustySkills } from '../../utils/rustySkills';
+import { daysAgoStr, todayStr } from '../../utils/dates';
 import type { ExerciseType, QuestionResult, SessionResult } from '../../types';
 
 /**
@@ -12,10 +14,6 @@ import type { ExerciseType, QuestionResult, SessionResult } from '../../types';
  * not, and it's the place where a mistake costs a player real progress.
  */
 
-const todayStr = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 
 const question = (isCorrect = true): QuestionResult => ({
   question: { id: 'q', displayText: '2 + 2' },
@@ -93,6 +91,121 @@ describe('recordExercise: counters', () => {
   });
 });
 
+describe('recordExercise: a Marathon', () => {
+  const ANCHORS: ExerciseType[] = [
+    'mental-math', 'memory-sequence', 'stroop', 'pattern', 'analogies',
+  ];
+  /** Four questions per domain, filed under Mental Math as the app does. */
+  const marathon = (missed: ExerciseType[] = []) => {
+    const questions = Array.from({ length: 4 }, () => ANCHORS).flat()
+      .map((exerciseType) => ({ ...question(!missed.includes(exerciseType)), exerciseType }));
+    const accuracy = questions.filter((q) => q.isCorrect).length / questions.length;
+    record({ exerciseType: 'mental-math', questions, accuracy });
+  };
+
+  it('credits each domain with how its own questions went', () => {
+    // The whole session used to go to Speed and the other four never moved.
+    marathon(['stroop']);
+    const { domains } = state();
+    Object.values(domains).forEach((d) => expect(d.sessions).toBe(1));
+    expect(domains.attention.score).toBeLessThan(domains.memory.score);
+    expect(domains.speed.score).toBe(domains.memory.score);
+  });
+
+  it('never unlocks a level, however many are played', () => {
+    // Four questions isn't a session at any level, least of all for an
+    // exercise the Marathon may not have asked that day.
+    for (let i = 0; i < 10; i++) marathon();
+    expect(state().pendingExerciseUnlocks).toEqual([]);
+    expect(state().exerciseLevels['mental-math']?.highestUnlocked ?? 1).toBe(1);
+  });
+
+  it('leaves each domain\'s recommended difficulty alone', () => {
+    const before = Object.values(state().domains).map((d) => d.adaptiveDifficulty);
+    for (let i = 0; i < 10; i++) marathon();
+    expect(Object.values(state().domains).map((d) => d.adaptiveDifficulty)).toEqual(before);
+  });
+
+  it('counts as practice for every exercise it asked', () => {
+    const level = { highestUnlocked: 3, currentLevel: 3 };
+    useProgressStore.setState({
+      exerciseLevels: { 'mental-math': level, stroop: level },
+    });
+    record({ exerciseType: 'stroop' });
+    useProgressStore.setState((s) => ({
+      sessionHistory: s.sessionHistory.map((r) => ({ ...r, date: daysAgoStr(30) })),
+    }));
+    const rusty = () =>
+      findRustySkills(state().sessionHistory, state().exerciseLevels, todayStr()).map((r) => r.exerciseType);
+    expect(rusty()).toContain('stroop');
+    marathon();
+    expect(rusty()).not.toContain('stroop');
+  });
+});
+
+describe('recordExercise: a Mix', () => {
+  /** Mental Math and Times Tables in turn, one of them all wrong. */
+  const mix = (missed: ExerciseType) => {
+    const types: ExerciseType[] = ['mental-math', 'times-tables', 'mental-math', 'times-tables'];
+    const questions = types.map((exerciseType) => ({
+      ...question(exerciseType !== missed), exerciseType, hintUsed: exerciseType === 'times-tables',
+    }));
+    record({ exerciseType: 'mental-math', level: 1, questions, accuracy: 0.5, hintsUsed: 2 });
+  };
+
+  it('keeps apart how the launched exercise went', () => {
+    mix('times-tables');
+    expect(state().sessionHistory.at(-1)).toMatchObject({
+      accuracy: 0.5, hintsUsed: 2, ownShare: { accuracy: 1, hintsUsed: 0 },
+    });
+  });
+
+  it('counts once for its domain, as a whole', () => {
+    mix('times-tables');
+    const { score, sessions } = state().domains.speed;
+    expect(sessions).toBe(1);
+    useProgressStore.getState().reset();
+    record({ accuracy: 0.5 });
+    expect(state().domains.speed.score).toBe(score);
+  });
+
+  it('sets no best for the level: only some of the score was earned there', () => {
+    mix('times-tables');
+    expect(state().bestPerLevel['mental-math']).toBeUndefined();
+    expect(state().pendingBestDelta).toBeNull();
+    record({ level: 1 });
+    expect(state().bestPerLevel['mental-math']![1].bestScore).toBe(200);
+  });
+});
+
+describe('recordExercise: missed days', () => {
+  const lapsed = (over: object) =>
+    useProgressStore.setState({ streak: 12, lastActiveDate: daysAgoStr(3), ...over });
+
+  it('spends a banked shield before counting today', () => {
+    // A phone can hold the app suspended for days and hand it back mid-screen,
+    // so Home never remounts and the shield was never spent.
+    lapsed({ recoveryShields: 1 });
+    record();
+    expect(state().streak).toBe(13);
+    expect(state().recoveryShields).toBe(0);
+  });
+
+  it('starts over when there is no shield to spend', () => {
+    lapsed({ recoveryShields: 0 });
+    record();
+    expect(state().streak).toBe(1);
+  });
+
+  it('does not count noticing a lapse as progress', () => {
+    // `updatedAt` decides which device's copy wins.
+    lapsed({ recoveryShields: 0, updatedAt: 1_000 });
+    state().checkAndUpdateStreak();
+    expect(state().streak).toBe(0);
+    expect(state().updatedAt).toBe(1_000);
+  });
+});
+
 describe('recordExercise: session history', () => {
   it('appends a record carrying the level and boss flag', () => {
     record({ level: 4, isBossRound: true, hintsUsed: 2 });
@@ -105,6 +218,15 @@ describe('recordExercise: session history', () => {
       hintsUsed: 2,
       date: todayStr(),
     });
+  });
+
+  it('reports the XP it actually awarded', () => {
+    // Results showed the amount before the streak bonus: +369 on a session
+    // that had just added 590.
+    useProgressStore.setState({ streak: 6, lastActiveDate: daysAgoStr(1) });
+    const awarded = record({ xpEarned: 100 });
+    expect(awarded).toBe(160);
+    expect(state().xp).toBe(awarded);
   });
 
   it('stores the bonused XP, not the raw amount', () => {

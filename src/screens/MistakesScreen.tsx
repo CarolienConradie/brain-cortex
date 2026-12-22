@@ -6,7 +6,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types';
 import { Colors, FontSize, FontWeight, Spacing, Radius, Shadow } from '../constants/theme';
 import Card from '../components/Card';
-import { MistakeEntry, useMistakeStore } from '../store/mistakeStore';
+import { MistakeEntry, mistakeKey, useMistakeStore } from '../store/mistakeStore';
 import { getEngine, isExerciseAvailable } from '../utils/engines';
 import { recordOutcome } from '../utils/engines/recentItems';
 
@@ -92,7 +92,7 @@ export default function MistakesScreen() {
           </TouchableOpacity>
 
           {ordered.map((m) => (
-            <MistakeRow key={`${m.exerciseType}::${m.prompt}`} entry={m} />
+            <MistakeRow key={mistakeKey(m)} entry={m} />
           ))}
         </>
       )}
@@ -105,6 +105,11 @@ function exerciseTitle(entry: MistakeEntry): string {
   return isExerciseAvailable(entry.exerciseType)
     ? getEngine(entry.exerciseType).meta.title
     : entry.exerciseType;
+}
+
+/** The line above the question, when it says something the question doesn't. */
+function instructionFor(entry: MistakeEntry): string | null {
+  return entry.displayText && entry.prompt !== entry.displayText ? entry.prompt : null;
 }
 
 function MistakeRow({ entry }: { entry: MistakeEntry }) {
@@ -121,6 +126,7 @@ function MistakeRow({ entry }: { entry: MistakeEntry }) {
           ))}
         </View>
       </View>
+      {instructionFor(entry) && <Text style={styles.rowInstruction}>{instructionFor(entry)}</Text>}
       <Text style={styles.rowQuestion}>{entry.displayText || entry.prompt}</Text>
       <View style={styles.answers}>
         <Text style={styles.wrongAnswer}>You said {entry.userAnswer}</Text>
@@ -137,7 +143,7 @@ function MistakeRow({ entry }: { entry: MistakeEntry }) {
  */
 function ReviewRun({ queue, onDone }: { queue: MistakeEntry[]; onDone: () => void }) {
   const insets = useSafeAreaInsets();
-  const recordCorrectReview = useMistakeStore((s) => s.recordCorrectReview);
+  const recordReview = useMistakeStore((s) => s.recordReview);
   // Snapshot the queue once: grading an item removes it from the store, and a
   // list that reshuffles underneath you mid-review is disorienting.
   const [items] = useState(() => queue.slice(0, 20));
@@ -159,10 +165,8 @@ function ReviewRun({ queue, onDone }: { queue: MistakeEntry[]; onDone: () => voi
     if (entry.reviewBucket && entry.reviewKey) {
       recordOutcome(entry.reviewBucket, entry.reviewKey, gotIt);
     }
-    if (gotIt) {
-      recordCorrectReview(entry.exerciseType, entry.prompt);
-      setKnew((k) => k + 1);
-    }
+    recordReview(entry, gotIt);
+    if (gotIt) setKnew((k) => k + 1);
     if (isLast) { onDone(); return; }
     setRevealed(false);
     setIndex((i) => i + 1);
@@ -180,6 +184,9 @@ function ReviewRun({ queue, onDone }: { queue: MistakeEntry[]; onDone: () => voi
 
       <View style={styles.reviewBody}>
         <Text style={styles.reviewExercise}>{exerciseTitle(entry)}</Text>
+        {instructionFor(entry) && (
+          <Text style={styles.reviewInstruction}>{instructionFor(entry)}</Text>
+        )}
         <Text style={styles.reviewQuestion}>{entry.displayText || entry.prompt}</Text>
 
         {revealed ? (
@@ -263,6 +270,7 @@ const styles = StyleSheet.create({
   progressPips: { flexDirection: 'row', gap: 4 },
   pip: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.border },
   pipFilled: { backgroundColor: Colors.success },
+  rowInstruction: { fontSize: FontSize.sm, color: Colors.textSecondary },
   rowQuestion: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: Colors.text, lineHeight: 21 },
   answers: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, marginTop: 2 },
   wrongAnswer: { fontSize: FontSize.sm, color: Colors.errorText },
@@ -278,6 +286,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs, fontWeight: FontWeight.bold, letterSpacing: 0.8,
     color: Colors.textMuted, textTransform: 'uppercase',
   },
+  reviewInstruction: { fontSize: FontSize.md, color: Colors.textSecondary, textAlign: 'center' },
   reviewQuestion: {
     fontSize: FontSize.xxl, fontWeight: FontWeight.bold,
     color: Colors.text, textAlign: 'center', lineHeight: 32,

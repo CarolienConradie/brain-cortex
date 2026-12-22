@@ -67,7 +67,7 @@ export function buildSessionResult(
   results: QuestionResult[],
   exerciseType: ExerciseType,
   difficulty: Difficulty,
-  sessionStartMs: number,
+  time: { startedAtMs: number; finishedAtMs: number },
   levelMeta: SessionLevelMeta = {}
 ): SessionResult {
   const correct = results.filter((r) => r.isCorrect).length;
@@ -77,7 +77,7 @@ export function buildSessionResult(
     results.length > 0
       ? Math.round(results.reduce((sum, r) => sum + r.responseTimeMs, 0) / results.length)
       : 0;
-  const totalDurationMs = Date.now() - sessionStartMs;
+  const totalDurationMs = time.finishedAtMs - time.startedAtMs;
   const xpEarned = calculateXP(totalScore, accuracy, difficulty);
 
   return {
@@ -89,7 +89,7 @@ export function buildSessionResult(
     avgResponseTimeMs,
     totalDurationMs,
     xpEarned,
-    completedAt: new Date().toISOString(),
+    completedAt: new Date(time.finishedAtMs).toISOString(),
     level: levelMeta.level,
     hintsUsed: levelMeta.hintsUsed,
     isBossRound: levelMeta.isBossRound,

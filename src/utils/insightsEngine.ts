@@ -1,6 +1,7 @@
 import { CognitiveDomain } from '../types';
 import type { SessionRecord, DomainStat } from '../store/progressStore';
 import { DOMAIN_ORDER } from '../constants/domains';
+import { creditsOf } from './sessionCredit';
 
 /**
  * Per-domain trend and one-week projection from the user's own history.
@@ -52,9 +53,10 @@ function activeDomains(input: InsightsInput): CognitiveDomain[] {
 // ─── Trends & forecast ────────────────────────────────────────────────────────
 
 export function getDomainTrends(input: InsightsInput): DomainTrend[] {
+  const credits = creditsOf(input.history);
   return activeDomains(input).map((domain) => {
     const stat = input.domains[domain];
-    const recs = input.history.filter((r) => r.domain === domain).slice(-6);
+    const recs = credits.filter((r) => r.domain === domain).slice(-6);
     const s = slope(recs.map((r) => r.accuracy)); // accuracy 0–1 per session
     const direction: DomainTrend['direction'] = s > 0.02 ? 'up' : s < -0.02 ? 'down' : 'flat';
 

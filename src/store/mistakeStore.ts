@@ -33,13 +33,29 @@ export interface MistakeEntry {
   reviewKey?: string;
 }
 
+/** A mistake as it's made, before any review. */
+export type NewMistake = Omit<MistakeEntry, 'consecutiveCorrect' | 'lastSeen'>;
+
 const GRADUATE_THRESHOLD = 3;
 const MAX_ENTRIES = 200;
 
+/** The parts of a mistake that say which question it was. */
+export type MistakeId = Pick<MistakeEntry, 'exerciseType' | 'prompt' | 'displayText'>;
+
+/**
+ * One key per question. The prompt alone isn't enough: every times-table fact
+ * is asked as "What is", so all of them used to share a single entry and each
+ * new miss overwrote the last.
+ */
+export function mistakeKey(m: MistakeId): string {
+  return `${m.exerciseType}::${m.prompt}::${m.displayText}`;
+}
+
 interface MistakeState {
   mistakes: MistakeEntry[];
-  recordMistake: (entry: Omit<MistakeEntry, 'consecutiveCorrect' | 'lastSeen'>) => void;
-  recordCorrectReview: (exerciseType: ExerciseType, prompt: string) => void;
+  recordMistake: (entry: NewMistake) => void;
+  /** Grade a review. Three right in a row graduates it; a miss starts over. */
+  recordReview: (question: MistakeId, knewIt: boolean) => void;
   /** Merge a cloud record in, keeping the more-recent entry per question. */
   hydrateFromCloud: (entries: MistakeEntry[]) => void;
   clearAll: () => void;
@@ -52,10 +68,8 @@ export const useMistakeStore = create<MistakeState>()(
 
       recordMistake: (entry) => {
         set((state) => {
-          const key = `${entry.exerciseType}::${entry.prompt}`;
-          const existing = state.mistakes.findIndex(
-            (m) => `${m.exerciseType}::${m.prompt}` === key
-          );
+          const key = mistakeKey(entry);
+          const existing = state.mistakes.findIndex((m) => mistakeKey(m) === key);
 
           const updated = [...state.mistakes];
           const newEntry: MistakeEntry = {
@@ -65,7 +79,7 @@ export const useMistakeStore = create<MistakeState>()(
           };
 
           if (existing >= 0) {
-            updated[existing] = { ...newEntry, consecutiveCorrect: 0 };
+            updated[existing] = newEntry;
           } else {
             updated.push(newEntry);
             if (updated.length > MAX_ENTRIES) updated.shift();
@@ -75,18 +89,16 @@ export const useMistakeStore = create<MistakeState>()(
         });
       },
 
-      recordCorrectReview: (exerciseType, prompt) => {
-        set((state) => {
-          const updated = state.mistakes.map((m) => {
-            if (m.exerciseType === exerciseType && m.prompt === prompt) {
-              const next = m.consecutiveCorrect + 1;
-              if (next >= GRADUATE_THRESHOLD) return null;
-              return { ...m, consecutiveCorrect: next, lastSeen: new Date().toISOString() };
-            }
-            return m;
-          }).filter(Boolean) as MistakeEntry[];
-          return { mistakes: updated };
-        });
+      recordReview: (question, knewIt) => {
+        const key = mistakeKey(question);
+        set((state) => ({
+          mistakes: state.mistakes.flatMap((m) => {
+            if (mistakeKey(m) !== key) return m;
+            const consecutiveCorrect = knewIt ? m.consecutiveCorrect + 1 : 0;
+            if (consecutiveCorrect >= GRADUATE_THRESHOLD) return [];
+            return { ...m, consecutiveCorrect, lastSeen: new Date().toISOString() };
+          }),
+        }));
       },
 
       hydrateFromCloud: (entries) => {
@@ -96,7 +108,7 @@ export const useMistakeStore = create<MistakeState>()(
           // last-write-wins would drop a session's worth of corrections made
           // on another device.
           [...state.mistakes, ...entries].forEach((m) => {
-            const key = `${m.exerciseType}::${m.prompt}`;
+            const key = mistakeKey(m);
             const existing = byKey.get(key);
             if (!existing || m.lastSeen > existing.lastSeen) byKey.set(key, m);
           });

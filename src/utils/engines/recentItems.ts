@@ -212,6 +212,13 @@ export function subscribe(listener: (snapshot: RecentItemsSnapshot) => void): ()
   return () => listeners.delete(listener);
 }
 
+/** Forget everything. Listeners stay subscribed and are told. */
+export function clearRecentItems(): void {
+  history = {};
+  outcomes = {};
+  emit();
+}
+
 /** Test helper, clears history and listeners. */
 export function resetRecentItems(): void {
   history = {};

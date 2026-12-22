@@ -6,7 +6,7 @@ import { RootStackParamList } from '../types';
 import { Colors, FontSize, FontWeight, Spacing, Radius } from '../constants/theme';
 import { useProgressStore } from '../store/progressStore';
 import { useEventLogStore } from '../store/eventLogStore';
-import { getTodayDateStr } from '../utils/workoutScheduler';
+import { todayStr } from '../utils/dates';
 import {
   generateDailyPuzzle,
   NumberCrossPuzzle,
@@ -38,7 +38,7 @@ export default function PuzzleScreen({ navigation }: Props) {
   const logManualSession = useEventLogStore((s) => s.logManualSession);
 
   const puzzle = useMemo(() => generateDailyPuzzle(), []);
-  const alreadySolved = puzzleSolvedDate === getTodayDateStr();
+  const alreadySolved = puzzleSolvedDate === todayStr();
 
   // A stopwatch, not a countdown: no time limit and no way to fail, the
   // clock just records how long the solve took.

@@ -1,5 +1,6 @@
 import { evaluateLevelUnlock } from '../levelUnlocks';
 import { getProgression } from '../../../utils/engines/progressions';
+import type { LevelProgression } from '../../../utils/engines/levelSpec';
 import type { SessionRecord } from '../../progressStore';
 
 // Use a real progression, testing against the shipping data catches drift

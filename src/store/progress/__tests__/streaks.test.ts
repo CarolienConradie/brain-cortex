@@ -124,6 +124,14 @@ describe('resolveStreakBreak', () => {
     })).toBeNull();
   });
 
+  it('has nothing to break once the streak is gone', () => {
+    // Left unchecked this reported a broken streak on every launch, and spent
+    // a shield on a streak of zero.
+    expect(resolveStreakBreak({
+      streak: 0, recoveryShields: 1, lastActiveDate: '2026-06-01', today: T, yesterday: Y,
+    })).toBeNull();
+  });
+
   it('burns a shield to save a broken streak', () => {
     const patch = resolveStreakBreak({
       streak: 5, recoveryShields: 1, lastActiveDate: '2026-06-01', today: T, yesterday: Y,

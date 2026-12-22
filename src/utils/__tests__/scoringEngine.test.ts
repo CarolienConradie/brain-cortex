@@ -66,6 +66,7 @@ describe('gradeSession', () => {
 describe('buildSessionResult', () => {
   const mk = (isCorrect: boolean, pointsEarned: number, responseTimeMs: number): QuestionResult => ({
     question: { id: 'q', displayText: 'x' },
+    exerciseType: 'mental-math',
     userAnswerLabel: '1',
     correctAnswerLabel: '1',
     isCorrect,
@@ -80,18 +81,19 @@ describe('buildSessionResult', () => {
       [mk(true, 100, 1000), mk(false, 0, 2000)],
       'pattern',
       'hard',
-      Date.now() - 5000
+      { startedAtMs: 1_000, finishedAtMs: 6_000 },
     );
     expect(res.exerciseType).toBe('pattern');
     expect(res.difficulty).toBe('hard');
     expect(res.accuracy).toBe(0.5);
     expect(res.totalScore).toBe(100);
     expect(res.avgResponseTimeMs).toBe(1500);
-    expect(res.totalDurationMs).toBeGreaterThanOrEqual(5000);
+    expect(res.totalDurationMs).toBe(5000);
+    expect(res.completedAt).toBe(new Date(6_000).toISOString());
   });
 
   it('handles an empty session safely', () => {
-    const res = buildSessionResult([], 'multiplication', 'easy', Date.now());
+    const res = buildSessionResult([], 'multiplication', 'easy', { startedAtMs: 0, finishedAtMs: 0 });
     expect(res.accuracy).toBe(0);
     expect(res.totalScore).toBe(0);
     expect(res.avgResponseTimeMs).toBe(0);

@@ -1,4 +1,4 @@
-import { getTodayDateStr } from './workoutScheduler';
+import { todayStr } from './dates';
 import {
   REASONING_VARIANTS,
   ReasoningPuzzle,
@@ -197,7 +197,7 @@ function generateAnagram(rand: () => number): AnagramPuzzle {
 }
 
 export function generateDailyPuzzle(date?: string): DailyPuzzleData {
-  const d = date ?? getTodayDateStr();
+  const d = date ?? todayStr();
   const kind = getPuzzleKind(d);
   const rand = seededRandom(dateSeed(d));
 

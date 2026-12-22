@@ -1,14 +1,11 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import type { SessionRecord } from '../store/progressStore';
+import { toYMD } from '../utils/dates';
 import { Colors, FontSize, FontWeight, Radius } from '../constants/theme';
 
 const WEEKS = 5;
 const DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-
-function dateKey(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 function levelColor(count: number): string {
   if (count <= 0) return Colors.surfaceAlt;
@@ -25,7 +22,7 @@ export default function TrainingCalendar({ history }: { history: SessionRecord[]
 
     const today = new Date();
     const todayMid = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    const todayKey = dateKey(todayMid);
+    const todayKey = toYMD(todayMid);
     // Start at the Sunday (WEEKS-1) weeks before this week.
     const start = new Date(todayMid);
     start.setDate(start.getDate() - todayMid.getDay() - (WEEKS - 1) * 7);
@@ -35,7 +32,7 @@ export default function TrainingCalendar({ history }: { history: SessionRecord[]
     for (let i = 0; i < WEEKS * 7; i++) {
       const d = new Date(start);
       d.setDate(start.getDate() + i);
-      const key = dateKey(d);
+      const key = toYMD(d);
       const count = counts.get(key) ?? 0;
       if (count > 0) active += 1;
       out.push({ key, count, isToday: key === todayKey, isFuture: d.getTime() > todayMid.getTime() });

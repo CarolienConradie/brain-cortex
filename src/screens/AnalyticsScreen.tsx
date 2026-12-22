@@ -24,7 +24,7 @@ import { allFacts, masterySummary } from '../utils/factMastery';
 import { calibrationRows, describeBand } from '../utils/calibrationSummary';
 import { useEventLogStore } from '../store/eventLogStore';
 import { buildWeeklySummary } from '../utils/weeklyReport';
-import { todayStr } from '../store/progress/dates';
+import { todayStr } from '../utils/dates';
 import { ufovThresholdSeries } from '../utils/engines/ufov';
 import {
   getLast7DayStats,

@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useProgressStore } from '../store/progressStore';
-import { todayStr } from '../store/progress/dates';
+import { todayStr } from '../utils/dates';
 
 export interface RestDayState {
   /** Banked shields the player currently has. */
