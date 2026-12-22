@@ -27,6 +27,10 @@ export function findRustySkills(
 
   const rusty: RustySkill[] = [];
   for (const type of getProgressedExerciseTypes()) {
+    // Retired exercises keep their levels, but Train no longer offers them.
+    const engine = getEngine(type);
+    if (engine.meta.hidden) continue;
+
     const levelState = exerciseLevels[type];
     if (!levelState || levelState.highestUnlocked <= 1) continue;
 
@@ -36,7 +40,6 @@ export function findRustySkills(
     const daysSince = Math.floor((todayMs - Date.parse(last)) / 86_400_000);
     if (daysSince < RUSTY_THRESHOLD_DAYS) continue;
 
-    const engine = getEngine(type);
     rusty.push({
       exerciseType: type,
       daysSinceLastPlay: daysSince,
