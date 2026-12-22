@@ -9,8 +9,8 @@ import { ExerciseEngine } from './types';
  *
  * When a `DifficultyVector` is supplied (level-driven session), the engine
  * reads par time and operand range from it. When omitted, falls back to the
- * legacy Difficulty-keyed defaults so existing callers (CAT step, workouts,
- * mistake-replay) keep working unchanged.
+ * legacy Difficulty-keyed defaults so callers with no level, such as the
+ * baseline, keep working unchanged.
  */
 function rangeFromVector(vector: DifficultyVector | undefined, difficulty: import('../../types').Difficulty): OperandRange {
   const fallback = operandRangeFor(difficulty);

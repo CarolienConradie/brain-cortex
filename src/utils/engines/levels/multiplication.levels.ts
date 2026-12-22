@@ -4,9 +4,9 @@ import { LevelProgression } from '../levelSpec';
  * Multiplication level progression.
  *
  * The engine now reads operand ranges and par time from each level's
- * `vector` directly. `legacyDifficulty` is still carried so callers that
- * haven't moved off the Difficulty string (in-session CAT step, the
- * mistake-replay flow) keep working, but generation honours the vector.
+ * `vector` directly. `legacyDifficulty` is still carried for what
+ * still reads the Difficulty string (XP, grades, the session log), but
+ * generation honours the vector.
  *
  * The ladder intentionally extends past the legacy `hard` ceiling:
  *   - L1–L4 mirror the old beginner→hard difficulties (same ranges).

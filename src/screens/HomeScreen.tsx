@@ -13,10 +13,10 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuthStore } from '../store/authStore';
 import { useWorkoutStore, DAILY_WORKOUT_COUNT } from '../store/workoutStore';
-import { generateDailyPuzzle } from '../utils/puzzleGenerator';
-import { pickMarathonAnchors } from './exercises/gameSetup';
+import { generateDailyPuzzle, PUZZLE_XP_REWARD } from '../utils/puzzleGenerator';
+import { pickMarathonAnchors } from './exercises/marathon';
 import { useProgressStore, getLevelProgress, ACHIEVEMENTS } from '../store/progressStore';
-import { ExerciseType, RootStackParamList } from '../types';
+import { RootStackParamList } from '../types';
 import { AssignedExercise } from '../types/workout';
 import {
   Colors,
@@ -30,12 +30,12 @@ import {
 } from '../constants/theme';
 import Card from '../components/Card';
 import ProgressBar from '../components/ProgressBar';
-import { getTodayDateStr } from '../utils/workoutScheduler';
-import { getEngine, getEnginesForDomain, getAvailableEngines } from '../utils/engines';
+import { todayStr, yesterdayStr } from '../utils/dates';
+import { domainsTrainedOn, lastPlayedByExercise } from '../utils/sessionCredit';
+import { getEngine, getEnginesForDomain } from '../utils/engines';
 import { DOMAIN_META, DOMAIN_ORDER } from '../constants/domains';
 import { useMistakeStore } from '../store/mistakeStore';
-import { levelToLegacyDifficulty } from '../utils/engines/levelSpec';
-import { getProgression } from '../utils/engines/progressions';
+import { assignedLaunch } from './exercises/launchParams';
 import { findRustySkills, RustySkill } from '../utils/rustySkills';
 import { hapticSelection } from '../utils/haptics';
 import { useEntranceAnimation } from '../utils/animations';
@@ -57,25 +57,11 @@ export default function HomeScreen() {
   }, []);
 
   // Domains trained yesterday → deprioritised today (rotation).
-  const yesterdayStr = (() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 1);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  })();
-  const recentDomains = Array.from(
-    new Set(sessionHistory.filter((r) => r.date === yesterdayStr).map((r) => r.domain))
-  );
+  const recentDomains = domainsTrainedOn(sessionHistory, yesterdayStr());
 
   // Last time each exercise was played, so a domain holding two engines
   // alternates between them instead of picking at random.
-  const lastPlayedByType = useMemo(() => {
-    const out: Partial<Record<ExerciseType, string>> = {};
-    for (const s of sessionHistory) {
-      const prev = out[s.exerciseType];
-      if (!prev || s.date > prev) out[s.exerciseType] = s.date;
-    }
-    return out;
-  }, [sessionHistory]);
+  const lastPlayedByType = useMemo(() => lastPlayedByExercise(sessionHistory), [sessionHistory]);
 
   const workout = getTodaysWorkout({
     count: DAILY_WORKOUT_COUNT,
@@ -91,7 +77,7 @@ export default function HomeScreen() {
   const totalCount = workout.exercises.length;
   const levelProgress = getLevelProgress(xp);
 
-  const todayKey = getTodayDateStr();
+  const todayKey = todayStr();
   const puzzleSolved = puzzleSolvedDate === todayKey;
 
   const mistakeCount = useMistakeStore((s) => s.mistakes.length);
@@ -100,11 +86,8 @@ export default function HomeScreen() {
   const handleStartRusty = (skill: RustySkill) => {
     hapticSelection();
     setExerciseLevel(skill.exerciseType, skill.currentLevel);
-    const prog = getProgression(skill.exerciseType);
     navigation.navigate('ExerciseGame', {
-      exerciseType: skill.exerciseType,
-      difficulty: prog ? levelToLegacyDifficulty(prog, skill.currentLevel) : 'medium',
-      level: skill.currentLevel,
+      session: { kind: 'level', exerciseType: skill.exerciseType, level: skill.currentLevel },
     });
   };
 
@@ -128,17 +111,7 @@ export default function HomeScreen() {
       }
       return;
     }
-    navigation.navigate('ExerciseGame', {
-      difficulty: ex.difficulty,
-      exerciseType: ex.exerciseType,
-      workoutDate: workout.date,
-      workoutExerciseId: ex.id,
-      mix: true,
-      // When the scheduler assigned a level (exercise has a registered
-      // progression), pass it through so the engine reads its vector and the
-      // session counts toward that level's mastery criteria.
-      level: ex.level,
-    });
+    navigation.navigate('ExerciseGame', assignedLaunch(ex, workout.date));
   };
 
   return (
@@ -420,8 +393,8 @@ function StatCard({
  * while you're doing it. Which exercise represents each domain rotates by day.
  */
 function MarathonBanner({ navigation }: { navigation: Nav }) {
-  const { lastMarathonDate, marathonStreak, exerciseLevels } = useProgressStore();
-  const today = getTodayDateStr();
+  const { lastMarathonDate, marathonStreak } = useProgressStore();
+  const today = todayStr();
   const doneToday = lastMarathonDate === today;
   const streakBadge = marathonStreak > 1 ? `🔥 ${marathonStreak}-day streak` : null;
 
@@ -444,22 +417,9 @@ function MarathonBanner({ navigation }: { navigation: Nav }) {
   // Today's line-up, so the player can see what they're walking into.
   const anchors = pickMarathonAnchors(today);
 
-  const marathonLevels = Object.fromEntries(
-    getAvailableEngines().map((e) => [
-      e.meta.type,
-      exerciseLevels[e.meta.type]?.currentLevel ?? 1,
-    ]),
-  ) as Partial<Record<ExerciseType, number>>;
-
   const handleStart = () => {
     if (doneToday || anchors.length === 0) return;
-    navigation.navigate('ExerciseGame', {
-      exerciseType: anchors[0].meta.type,
-      difficulty: 'medium',
-      marathon: true,
-      marathonLevels,
-      source: 'marathon',
-    });
+    navigation.navigate('ExerciseGame', { session: { kind: 'marathon' } });
   };
 
   if (doneToday) {
@@ -504,7 +464,7 @@ function PuzzleCard({ solved, onOpen }: { solved: boolean; onOpen: () => void })
   // Ask the puzzle itself what it is. Labelling by UI family showed "Logic
   // Puzzle" for six different kinds of thinking, which made the daily puzzle
   // look far more repetitive than it is.
-  const today = useMemo(() => generateDailyPuzzle(getTodayDateStr()), []);
+  const today = useMemo(() => generateDailyPuzzle(todayStr()), []);
   if (solved) {
     return (
       <View style={styles.puzzleCard}>
@@ -517,10 +477,10 @@ function PuzzleCard({ solved, onOpen }: { solved: boolean; onOpen: () => void })
   return (
     <TouchableOpacity style={styles.puzzleCard} onPress={onOpen} activeOpacity={0.85}
     accessibilityRole="button"
-    accessibilityLabel={`Puzzle of the day: ${today.title}. 3 minutes, 50 XP.`}>
+    accessibilityLabel={`Puzzle of the day: ${today.title}. ${PUZZLE_XP_REWARD} XP.`}>
       <Text style={styles.puzzleKicker}>{today.emoji} PUZZLE OF THE DAY</Text>
       <Text style={styles.puzzlePrompt}>{today.title}</Text>
-      <Text style={styles.puzzleQuestion}>{today.blurb} 3 minutes, 50 XP.</Text>
+      <Text style={styles.puzzleQuestion}>{today.blurb} Worth {PUZZLE_XP_REWARD} XP.</Text>
       <View style={styles.puzzleCta}>
         <Text style={styles.puzzleCtaText}>Take the challenge →</Text>
       </View>

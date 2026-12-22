@@ -18,7 +18,7 @@ describe('multiplication progression', () => {
     expect(levelToLegacyDifficulty(multiplicationProgression, 4)).toBe('hard');
   });
 
-  it('keeps L5+ on the hard legacy track for back-compat callers (CAT, mistake-replay)', () => {
+  it('keeps L5+ on the hard legacy track for XP, grades and the log', () => {
     expect(levelToLegacyDifficulty(multiplicationProgression, 5)).toBe('hard');
     expect(levelToLegacyDifficulty(multiplicationProgression, 6)).toBe('hard');
   });

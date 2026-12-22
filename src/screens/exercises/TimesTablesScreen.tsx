@@ -23,8 +23,6 @@ import {
   masteryOf,
   masterySummary,
 } from '../../utils/factMastery';
-import { getProgression } from '../../utils/engines/progressions';
-import { levelToLegacyDifficulty } from '../../utils/engines/levelSpec';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -80,13 +78,8 @@ export default function TimesTablesScreen() {
   const currentLevel = exerciseLevels['times-tables']?.currentLevel ?? 1;
 
   const handlePractice = () => {
-    const progression = getProgression('times-tables');
-    if (!progression) return;
     navigation.navigate('ExerciseGame', {
-      exerciseType: 'times-tables',
-      difficulty: levelToLegacyDifficulty(progression, currentLevel),
-      level: currentLevel,
-      source: 'train',
+      session: { kind: 'level', exerciseType: 'times-tables', level: currentLevel },
     });
   };
 

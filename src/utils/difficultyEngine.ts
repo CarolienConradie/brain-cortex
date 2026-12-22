@@ -16,7 +16,7 @@ const PROMOTE_THRESHOLD  = 0.72;  // weighted readiness score needed
 
 // Confidence gate. We require the Wilson lower bound on accuracy to sit above
 // this floor before promoting, this stops a lucky 3-session streak from
-// pushing a coin-flip player up a tier. See ADR-0003.
+// pushing a coin-flip player up a tier.
 const PROMOTE_WILSON_FLOOR = 0.80;
 // Approximate questions per session (used to convert per-session accuracy back
 // into successes/trials for the Wilson calc). Real values range 5–15; a mid
@@ -130,7 +130,8 @@ function linearTrend(values: number[]): number {
   return Math.max(-1, Math.min(1, (num / den) / 0.04));
 }
 
-const DIFFICULTY_ORDER: Difficulty[] = ['beginner', 'easy', 'medium', 'hard'];
+/** Easiest first. */
+export const DIFFICULTY_ORDER: readonly Difficulty[] = ['beginner', 'easy', 'medium', 'hard'];
 const DIFFICULTY_LABELS: Record<Difficulty, string> = {
   beginner: 'Beginner', easy: 'Easy', medium: 'Medium', hard: 'Hard',
 };
@@ -306,28 +307,6 @@ export function assessDifficulty(
     encouragement,
     metrics,
   };
-}
-
-// ─── Within-session adaptive difficulty (real-time CAT) ───────────────────────
-
-const SESSION_WINDOW = 3; // questions of recent history to react to
-
-/**
- * Computerised-adaptive-testing step: given the current live difficulty and the
- * correctness of recent answers (since the last change), decide whether to step
- * up, down, or hold. Steered to keep the player in flow (challenge ≈ skill):
- *   - 3/3 recent correct → step up
- *   - ≤1/3 recent correct → step down
- * Caller resets the window after a step so changes can't fire every question.
- */
-export function stepWithinSession(current: Difficulty, recentCorrect: boolean[]): Difficulty {
-  if (recentCorrect.length < SESSION_WINDOW) return current;
-  const idx = DIFFICULTY_ORDER.indexOf(current);
-  const last = recentCorrect.slice(-SESSION_WINDOW);
-  const correct = last.filter(Boolean).length;
-  if (correct === SESSION_WINDOW && idx < DIFFICULTY_ORDER.length - 1) return DIFFICULTY_ORDER[idx + 1];
-  if (correct <= 1 && idx > 0) return DIFFICULTY_ORDER[idx - 1];
-  return current;
 }
 
 // Convenience wrapper, returns just the recommended difficulty

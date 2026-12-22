@@ -10,6 +10,8 @@ import { getProgression } from '../engines/progressions';
 import { getLevel } from '../engines/levelSpec';
 import { calibrationRows } from '../calibrationSummary';
 import { buildWeeklySummary } from '../weeklyReport';
+import { getLevelFromXP } from '../../constants/levels';
+import { daysAgoStr, todayStr } from '../dates';
 
 describe('demo snapshot', () => {
   const snapshot = buildDemoSnapshot();
@@ -33,6 +35,20 @@ describe('demo snapshot', () => {
       expect({ type, exists: getLevel(progression, state!.currentLevel) != null })
         .toEqual({ type, exists: true });
     });
+  });
+
+  it('adds up, so no two screens disagree', () => {
+    const { sessionHistory: history, domains } = snapshot;
+    expect(snapshot.level).toBe(getLevelFromXP(snapshot.xp));
+    Object.entries(domains).forEach(([domain, stat]) => {
+      expect({ domain, sessions: stat.sessions })
+        .toEqual({ domain, sessions: history.filter((s) => s.domain === domain).length });
+    });
+    // The streak is as long as the unbroken run of days ending yesterday.
+    const days = new Set(history.map((s) => s.date));
+    let run = 0;
+    while (days.has(daysAgoStr(run + 1))) run++;
+    expect(snapshot.streak).toBe(run);
   });
 
   it('files each seeded session under the domain its exercise trains', () => {
@@ -100,7 +116,7 @@ describe('demo weekly comparison', () => {
     // the comparison, the whole point of the card, never shows.
     const summary = buildWeeklySummary({
       history: buildDemoSnapshot().sessionHistory,
-      today: new Date().toISOString().slice(0, 10),
+      today: todayStr(),
     });
     expect(summary.sessionsThisWeek).toBeGreaterThan(0);
     expect(summary.sessionsLastWeek).toBeGreaterThan(0);
@@ -109,7 +125,7 @@ describe('demo weekly comparison', () => {
   it('shows a domain that actually improved', () => {
     const summary = buildWeeklySummary({
       history: buildDemoSnapshot().sessionHistory,
-      today: new Date().toISOString().slice(0, 10),
+      today: todayStr(),
     });
     expect(summary.mostImprovedDomain).not.toBeNull();
     expect(summary.mostImprovedDelta).toBeGreaterThan(0);
@@ -128,9 +144,7 @@ describe('demo streak shields', () => {
     const snapshot = buildDemoSnapshot();
     expect(snapshot.recoveryShields).toBeGreaterThan(0);
     // lastActiveDate must be before today, or the button is correctly inert.
-    const today = new Date();
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    expect(snapshot.lastActiveDate).not.toBe(todayStr);
+    expect(snapshot.lastActiveDate).not.toBe(todayStr());
   });
 });
 

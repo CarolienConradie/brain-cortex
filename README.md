@@ -27,13 +27,13 @@ Adaptive brain-training app across five cognitive domains, with per-exercise mas
 - **Per-exercise level ladders**: every exercise has its own ordered set of **levels** (`LevelSpec`), each a `DifficultyVector` of generation knobs (item count, distractors, hint level, par and study time, abstraction, extra rules) plus an `UnlockCriteria` (sessions, accuracy, streak, no-hint completions, boss wins, speed, items mastered), with boss rounds flagged on the level itself. Higher levels add new *mechanics*, not just bigger numbers, e.g. memory L4 switches to reverse-order recall, and Stroop L4 switches the question from the ink colour to the word itself
 - **Mastery-based unlocking**: the next level opens only when you actually demonstrate it. The level row shows live blocker chips ("2/4 sessions · 84/85% accuracy · streak 0/2") so you always know what's missing
 - **Boss rounds**: flagged levels run longer (15 questions) with a 👑 Boss badge in the session header, and boss wins count towards the `bossWinsRequired` unlock criterion
-- **Mixed sessions**: each workout rotates through *all* of a domain's games, so you're never doing one type the whole time
+- **Mixed sessions**: each workout rotates through *all* of a domain's exercises, each at your own level in it. Only the questions from the exercise you launched count towards its next level
 - **Speed, not time limits**: there's no countdown; a stopwatch counts up and you earn **speed points** for answering faster (slower never penalises, only earns less)
 - **Onboarding baseline + weekly check-in**: a first-run calibration sets your starting point, and a *fixed* weekly benchmark (same tasks, same difficulty) is the clean, comparable measure of whether you're actually getting faster
 - **Personalized daily planner**: one balanced set (one exercise per domain), weakness-first and rotated
 - **Puzzle of the Day**: a tap-in, timed multi-step reasoning challenge for bonus XP
 - **Gamification**: XP, user level, daily streaks with recovery shields, and achievements across three rarities (distinct from the per-exercise level ladders)
-- **Progress chart**: weekly sessions, accuracy, and levels-gained plotted over the last 8 weeks
+- **Progress chart**: weekly sessions and accuracy plotted over the last 8 weeks
 - **Rusty skill nudges**: Home surfaces exercises you haven't played in 5+ days (only if you've already levelled past L1) so hard-won skills don't decay
 - **Celebrations & haptics**: level-up confetti on the Results screen, plus haptic feedback on correct/incorrect answers and key interactions (iOS/Android)
 - **Mastery summary**: Profile shows an aggregate view of every progression: fraction unlocked, boss sessions, no-hint clears
@@ -43,7 +43,7 @@ Adaptive brain-training app across five cognitive domains, with per-exercise mas
 - **Research mode (opt-in)**: pseudonymous per-session data saved to Firestore, plus in-app CSV/JSON export, feeding the [`/analysis`](./analysis) data-science pipeline. Each session carries the player's Firebase user id and every question with its answer, but no name or email. Turning research off stops new uploads; sessions already sent stay, and can only be deleted from the Firebase console
 - **Runs on iOS, Android, and Web** (Expo + react-native-web)
 - **Invite-only accounts**: there is no sign-up. Accounts are created in the Firebase console and "Enable create (sign-up)" is off, so the Welcome and Login screens say so instead of offering one
-- **Demo mode**: a *Continue as demo* button on the Welcome screen routes past Firebase and seeds a deterministic progress snapshot (Lv 3, 6-day streak, Times Tables at L4, Memory Recall at L3, Wide Vision at L2) so you can show the system off in one tap
+- **Demo mode**: a *Continue as demo* button on the Welcome screen routes past Firebase and seeds a deterministic progress snapshot (Lv 5, 6-day streak, Times Tables at L4, Memory Recall at L3, Wide Vision at L2) so you can show the system off in one tap
 - **Public demo build**: the same app built with `EXPO_PUBLIC_DEMO=1`. No account, no Firebase, opens straight onto the seeded profile under a "nothing here is saved" banner, and is served from its own Firebase Hosting site (see [Public demo build](#public-demo-build))
 
 ## Tech Stack
@@ -152,9 +152,17 @@ src/
 ├── constants/        # Theme tokens (colors, spacing, typography)
 ├── navigation/       # Stack + tab navigators
 ├── screens/          # Screen components
-│   └── exercises/    # Game screen, exercise list, results
-├── services/         # Firebase auth, Firestore sync + session upload
+│   ├── exercises/    # Game screen, exercise list, results
+│   │   ├── session.ts          # A training session: what to ask, how hard, what an answer is worth
+│   │   ├── sessionStores.ts    # Opens a session for the player and saves what comes out of it
+│   │   ├── marathon.ts         # Which five exercises the day's Marathon asks
+│   │   ├── questionView.ts     # How any question is worded, drawn and answered
+│   │   └── launchParams.ts     # Opening an exercise from the day's plan
+│   └── quiz/         # The fixed quiz behind the baseline and the weekly check-in
+├── services/         # Firebase auth, session upload
+│   └── cloudSync.ts  # When to pull, merge and push (sync.ts does the Firestore calls)
 ├── store/            # Zustand stores (auth, progress, workout, settings, calibration, mistakes, fact mastery, event log)
+│   └── playerData.ts # Everything that belongs to a player: load, clear, replace, merge
 ├── types/            # Shared TypeScript types
 └── utils/
     ├── engines/
@@ -164,9 +172,11 @@ src/
     │   └── levels/             # Per-exercise level progressions (+ shared scaffold)
     ├── masteryEngine.ts        # Pure assessUnlock + deriveHighestUnlocked
     ├── masterySummary.ts       # Aggregate mastery view across all progressions
-    ├── progressChart.ts        # Weekly sessions/accuracy/levels-gained chart data
+    ├── progressChart.ts        # Weekly sessions/accuracy chart data
     ├── rustySkills.ts          # Finds exercises not played in 5+ days
     ├── haptics.ts              # Haptic feedback wrappers (success, error, selection)
+    ├── sessionCredit.ts        # Which exercise and domain a session counts toward
+    ├── dates.ts                # Local-day helpers, the only place dates are formatted
     ├── demoData.ts             # Deterministic seeded snapshot for "Continue as demo"
     └── ...                     # scoring, difficulty engine, analytics, planner
 ```
@@ -224,7 +234,9 @@ The store calls `assessUnlock(progression, currentLevel, history)` after every s
 
 All seven playable exercises ship hand-authored, mechanic-rich progressions: **Mental Math**, **Times Tables**, **Pattern Finder**, **Memory Recall**, **Wide Vision**, **Stroop** and **Analogies**. Retired engines keep theirs (Multiplication, Spelling, Odd One Out, Equation Fix) or a generic **scaffold progression**, so historical sessions still render. See the files in [`src/utils/engines/levels/`](./src/utils/engines/levels/) for templates.
 
-A separate **within-session CAT step** still nudges difficulty up/down in real time for non-level-driven sessions (workouts, mistake-replay). Level-driven sessions intentionally hold the chosen bar for the whole session (5 to 14 questions depending on the level, 15 on a boss round), so the player can prove mastery cleanly.
+Within a level, difficulty follows the player. Each exercise has a **pitch**: how far its questions are set from the level's own numbers towards the next level's. It moves after every answer to keep accuracy near 85%, and is remembered between sessions. Only the load moves (item count, study and par time); the rules of a level never change part way through. This works the same in a level session, a Mix and the daily Marathon, where each exercise adapts on its own. [`GLOSSARY.md`](./GLOSSARY.md) defines these terms.
+
+A session is 5 to 14 questions depending on the level, 15 on a boss round and 20 in the Marathon.
 
 ## Testing
 

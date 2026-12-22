@@ -7,6 +7,7 @@ import {
   manualToSessionLog,
   ManualSessionInput,
   SessionLog,
+  SessionPitch,
 } from '../utils/sessionLog';
 import { useAuthStore } from './authStore';
 import { useProgressStore } from './progressStore';
@@ -41,8 +42,7 @@ interface EventLogState {
     result: SessionResult,
     source: ExerciseSource,
     startedAtMs: number,
-    /** Staircase position at session end, for level-driven sessions. */
-    calibration?: number,
+    pitches?: SessionPitch[],
   ) => void;
   logManualSession: (input: ManualSessionInput) => void;
   clear: () => void;
@@ -53,8 +53,8 @@ export const useEventLogStore = create<EventLogState>()(
   persist(
     (set) => ({
       sessions: [],
-      logSession: (result, source, startedAtMs, calibration) => {
-        const log = buildSessionLog(result, source, startedAtMs, calibration);
+      logSession: (result, source, startedAtMs, pitches) => {
+        const log = buildSessionLog(result, source, startedAtMs, pitches);
         set((state) => ({ sessions: [...state.sessions, log].slice(-CAP) }));
         maybeUploadSession(log);
       },

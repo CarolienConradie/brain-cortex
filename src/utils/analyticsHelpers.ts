@@ -1,14 +1,10 @@
 import type { SessionRecord } from '../store/progressStore';
 import { CognitiveDomain } from '../types';
 import { DailyWorkout } from '../types/workout';
+import { daysAgoStr } from './dates';
+import { creditsOf, SessionCredit } from './sessionCredit';
 
 // ─── Shared date helpers ──────────────────────────────────────────────────────
-
-function dateStrFromOffset(daysAgo: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - daysAgo);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 function shortDayLabel(daysAgo: number): string {
   const d = new Date();
@@ -57,7 +53,7 @@ export interface DomainSessionStat {
 export function getLast7DayStats(history: SessionRecord[]): DayStats[] {
   return Array.from({ length: 7 }, (_, i) => {
     const daysAgo = 6 - i;
-    const date = dateStrFromOffset(daysAgo);
+    const date = daysAgoStr(daysAgo);
     const label = shortDayLabel(daysAgo);
     const sessions = history.filter((r) => r.date === date);
     if (sessions.length === 0) {
@@ -103,9 +99,9 @@ export function getScorePoints(history: SessionRecord[], n = 15): { x: number; y
 // ─── Week summary + delta ─────────────────────────────────────────────────────
 
 export function getWeekSummary(history: SessionRecord[]): WeekSummary {
-  const today = dateStrFromOffset(0);
-  const day7 = dateStrFromOffset(6);
-  const day14 = dateStrFromOffset(13);
+  const today = daysAgoStr(0);
+  const day7 = daysAgoStr(6);
+  const day14 = daysAgoStr(13);
 
   const thisWeek = history.filter((r) => r.date >= day7 && r.date <= today);
   const lastWeek = history.filter((r) => r.date >= day14 && r.date < day7);
@@ -177,12 +173,12 @@ export function suggestReminderHour(history: SessionRecord[]): number {
 // ─── Per-domain session breakdown (counts & accuracy from history) ────────────
 
 export function getDomainSessionStats(history: SessionRecord[]): DomainSessionStat[] {
-  const groups: Partial<Record<CognitiveDomain, SessionRecord[]>> = {};
-  history.forEach((r) => {
+  const groups: Partial<Record<CognitiveDomain, SessionCredit[]>> = {};
+  creditsOf(history).forEach((r) => {
     (groups[r.domain] ??= []).push(r);
   });
   const avg = (arr: number[]) => (arr.length > 0 ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
-  return (Object.entries(groups) as [CognitiveDomain, SessionRecord[]][]).map(([domain, recs]) => ({
+  return (Object.entries(groups) as [CognitiveDomain, SessionCredit[]][]).map(([domain, recs]) => ({
     domain,
     sessions: recs.length,
     avgAccuracy: avg(recs.map((r) => r.accuracy)),
@@ -210,13 +206,13 @@ const SPEED_TREND_MIN = 5;        // minimum sessions in a domain before judging
  * improving first; domains without enough data come last.
  */
 export function getDomainSpeedTrends(history: SessionRecord[]): DomainSpeedTrend[] {
-  const groups: Partial<Record<CognitiveDomain, SessionRecord[]>> = {};
-  history.forEach((r) => {
+  const groups: Partial<Record<CognitiveDomain, SessionCredit[]>> = {};
+  creditsOf(history).forEach((r) => {
     (groups[r.domain] ??= []).push(r);
   });
   const avg = (arr: number[]) => (arr.length > 0 ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
 
-  return (Object.entries(groups) as [CognitiveDomain, SessionRecord[]][])
+  return (Object.entries(groups) as [CognitiveDomain, SessionCredit[]][])
     .map(([domain, recs]) => {
       const sorted = [...recs].sort((a, b) => (a.completedAt < b.completedAt ? -1 : 1));
       const enough = sorted.length >= SPEED_TREND_MIN;

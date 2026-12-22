@@ -1,6 +1,7 @@
 import type { ExerciseType } from '../../types';
 import type { LevelProgression } from '../../utils/engines/levelSpec';
-import { assessUnlock, MasteryContext, MasterySessionLike } from '../../utils/masteryEngine';
+import { assessUnlock, MasteryContext } from '../../utils/masteryEngine';
+import { ladderSessions } from '../../utils/sessionCredit';
 import type { ExerciseLevelState } from '../progressMigration';
 import type { SessionRecord, PendingExerciseUnlock } from '../progressStore';
 
@@ -27,7 +28,7 @@ export function evaluateLevelUnlock(input: {
   playedLevel: number | undefined;
   progression: LevelProgression;
   prevState: ExerciseLevelState | undefined;
-  historyForType: readonly Pick<SessionRecord, 'level' | 'accuracy' | 'avgResponseTimeMs' | 'hintsUsed' | 'isBossRound'>[];
+  historyForType: readonly Pick<SessionRecord, 'level' | 'accuracy' | 'avgResponseTimeMs' | 'hintsUsed' | 'isBossRound' | 'parts' | 'ownShare'>[];
   /**
    * Mastery facts that don't live in session history, for Times Tables, how
    * much of the 12 x 12 grid is known. This is the path that actually *grants*
@@ -39,15 +40,12 @@ export function evaluateLevelUnlock(input: {
   const prev = input.prevState ?? { highestUnlocked: 1, currentLevel: 1 };
   const playedLevel = input.playedLevel ?? prev.currentLevel;
 
-  const masterySessions: MasterySessionLike[] = input.historyForType.map((r) => ({
-    level: r.level ?? prev.currentLevel,
-    accuracy: r.accuracy,
-    avgResponseTimeMs: r.avgResponseTimeMs,
-    hintsUsed: r.hintsUsed,
-    isBossRound: r.isBossRound,
-  }));
-
-  const assessment = assessUnlock(input.progression, playedLevel, masterySessions, input.context ?? {});
+  const assessment = assessUnlock(
+    input.progression,
+    playedLevel,
+    ladderSessions(input.historyForType, prev.currentLevel),
+    input.context ?? {},
+  );
   const nextHighest = Math.max(prev.highestUnlocked, assessment.highestUnlocked);
   const nextCurrent =
     nextHighest > prev.highestUnlocked && prev.currentLevel === prev.highestUnlocked

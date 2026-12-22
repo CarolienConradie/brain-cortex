@@ -2,6 +2,7 @@ import { ExerciseType } from '../types';
 import { getProgressedExerciseTypes } from './engines/progressions';
 import { getEngine } from './engines';
 import type { ExerciseLevelState } from '../store/progressMigration';
+import { lastPlayedByExercise, SessionPlay } from './sessionCredit';
 
 export interface RustySkill {
   exerciseType: ExerciseType;
@@ -14,7 +15,7 @@ export interface RustySkill {
 const RUSTY_THRESHOLD_DAYS = 5;
 
 export function findRustySkills(
-  sessionHistory: { exerciseType: ExerciseType; date: string }[],
+  sessionHistory: readonly SessionPlay[],
   exerciseLevels: Partial<Record<ExerciseType, ExerciseLevelState>>,
   todayStr: string,
   limit = 3,
@@ -22,18 +23,14 @@ export function findRustySkills(
   const todayMs = Date.parse(todayStr);
   if (isNaN(todayMs)) return [];
 
-  const lastPlayed = new Map<ExerciseType, string>();
-  for (const s of sessionHistory) {
-    const prev = lastPlayed.get(s.exerciseType);
-    if (!prev || s.date > prev) lastPlayed.set(s.exerciseType, s.date);
-  }
+  const lastPlayed = lastPlayedByExercise(sessionHistory);
 
   const rusty: RustySkill[] = [];
   for (const type of getProgressedExerciseTypes()) {
     const levelState = exerciseLevels[type];
     if (!levelState || levelState.highestUnlocked <= 1) continue;
 
-    const last = lastPlayed.get(type);
+    const last = lastPlayed[type];
     if (!last) continue;
 
     const daysSince = Math.floor((todayMs - Date.parse(last)) / 86_400_000);

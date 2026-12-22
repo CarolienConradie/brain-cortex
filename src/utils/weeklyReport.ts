@@ -1,5 +1,6 @@
 import type { CognitiveDomain } from '../types';
 import type { SessionRecord } from '../store/progressStore';
+import { creditsOf, SessionCredit } from './sessionCredit';
 
 /**
  * A week-over-week snapshot the app can show in a weekly summary card or
@@ -58,7 +59,7 @@ export function buildWeeklySummary(input: {
     return d >= 7 && d <= 13;
   });
 
-  const avgAccuracy = (rs: readonly SessionRecord[]) =>
+  const avgAccuracy = (rs: readonly SessionCredit[]) =>
     rs.length === 0 ? 0 : rs.reduce((s, r) => s + r.accuracy, 0) / rs.length;
 
   // Prefer the real duration. Records written before it was stored fall back
@@ -70,9 +71,9 @@ export function buildWeeklySummary(input: {
     return Math.round(totalMs / 60_000);
   };
 
-  const sessionsByDomain = (rs: readonly SessionRecord[]): Record<string, SessionRecord[]> => {
-    const out: Record<string, SessionRecord[]> = {};
-    for (const r of rs) (out[r.domain] ??= []).push(r);
+  const sessionsByDomain = (rs: readonly SessionRecord[]): Record<string, SessionCredit[]> => {
+    const out: Record<string, SessionCredit[]> = {};
+    for (const r of creditsOf(rs)) (out[r.domain] ??= []).push(r);
     return out;
   };
 

@@ -9,7 +9,7 @@ import {
 } from '../services/auth';
 import { User } from '../types';
 import { identify, resetAnalytics } from '../services/analytics';
-import { IS_DEMO_BUILD } from '../config/appMode';
+import { DEMO_PLAYER_ID, IS_DEMO_BUILD } from '../config/appMode';
 
 interface AuthState {
   /** Raw Firebase user, source of truth for auth status */
@@ -65,7 +65,7 @@ function buildUserProfile(firebaseUser: FirebaseUser): User {
 }
 
 const DEMO_USER: User = {
-  id: 'demo-local',
+  id: DEMO_PLAYER_ID,
   name: 'Demo Trainer',
   email: 'demo@braincortex.local',
   xp: 0,
@@ -88,9 +88,12 @@ const DEMO_SESSION = {
   cloudSyncError: null,
 } satisfies Partial<AuthState>;
 
-/** Lazy, to avoid an import cycle (progressStore → utils → … → authStore). */
+// Lazy, to avoid an import cycle: both reach eventLogStore, which reads this.
 function demoData() {
   return require('../utils/demoData') as typeof import('../utils/demoData');
+}
+function cloudSync() {
+  return require('../services/cloudSync') as typeof import('../services/cloudSync');
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -191,11 +194,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         await demoData().startDemoProfile();
         set(DEMO_SESSION);
       } else if (get().isDemo) {
-        // Pure-local sign-out: never call Firebase.
-        const { useProgressStore } = require('../store/progressStore') as {
-          useProgressStore: { getState: () => { reset: () => void } };
-        };
-        useProgressStore.getState().reset();
+        // Pure-local sign-out: never call Firebase. The seeded data is cleared
+        // by useCloudSync, the same as for any other player leaving.
         set({
           firebaseUser: null,
           user: null,
@@ -205,6 +205,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           cloudSyncError: null,
         });
       } else {
+        await cloudSync().flushCloudSync();
         await signOutUser();
       }
     } finally {

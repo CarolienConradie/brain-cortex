@@ -1,11 +1,13 @@
 import {
   CognitiveDomain,
   Difficulty,
+  ExerciseQuestion,
   ExerciseSource,
   ExerciseType,
   InteractionKind,
   SessionResult,
 } from '../types';
+import { toYMD } from './dates';
 import { getEngine } from './engines';
 
 // ─── Analytics schema (the data-science dataset) ──────────────────────────────
@@ -16,6 +18,7 @@ import { getEngine } from './engines';
 
 export interface QuestionLog {
   index: number;
+  /** The question as asked, see `questionText`. */
   prompt: string;
   correctAnswer: string;
   userAnswer: string | null;
@@ -39,6 +42,16 @@ export interface QuestionLog {
   exposureMs?: number;
   /** Canonical times-table fact, e.g. "7x8". Lets facts be analysed per cell. */
   factKey?: string;
+}
+
+/** Where one exercise's pitch stood when a session ended. */
+export interface SessionPitch {
+  exerciseType: ExerciseType;
+  /** The level it was asked at. */
+  level: number;
+  /** 0–1 within that level. */
+  intensity: number;
+  questionsAnswered: number;
 }
 
 export interface SessionLog {
@@ -67,11 +80,12 @@ export interface SessionLog {
   /** Hints surfaced during the session. 0 means a no-hint completion. */
   hintsUsed?: number;
   /**
-   * Where the adaptive staircase sat when the session ended, 0–1 within the
-   * level. Without it two sessions at "level 5" aren't comparable: one player
-   * may be at the floor of it and another at the ceiling.
+   * Where each exercise's pitch ended up. Without it two sessions at "level 5"
+   * aren't comparable: one player may be at the floor of it and another at the
+   * ceiling. Sessions logged before 22 December 2026 have one `calibration`
+   * number instead, for the launched exercise only, and none for a Marathon.
    */
-  calibration?: number;
+  pitches?: SessionPitch[];
   /** Distinct engines the session drew from, more than one for Marathon/Mix. */
   engines?: ExerciseType[];
   questions: QuestionLog[];
@@ -88,9 +102,21 @@ export interface ManualSessionInput {
   questions: QuestionLog[];
 }
 
+/**
+ * The question as asked: its instruction, then the question itself.
+ *
+ * Only the instruction used to be logged when there was one, so every
+ * times-table question went into the dataset as "What is" and no item could be
+ * told from another. Both parts matter: Stroop shows the same word whether it
+ * asks for the ink or the word.
+ */
+export function questionText(question: ExerciseQuestion): string {
+  return [question.prompt, question.displayText].filter(Boolean).join(' ');
+}
+
 function localParts(d: Date) {
   return {
-    date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+    date: toYMD(d),
     hourOfDay: d.getHours(),
     dayOfWeek: d.getDay(),
   };
@@ -105,8 +131,7 @@ export function buildSessionLog(
   result: SessionResult,
   source: ExerciseSource,
   startedAtMs: number,
-  /** Staircase position when the session ended, if the session was level-driven. */
-  calibration?: number,
+  pitches?: SessionPitch[],
 ): SessionLog {
   const meta = getEngine(result.exerciseType).meta;
   const { date, hourOfDay, dayOfWeek } = localParts(new Date(result.completedAt));
@@ -132,11 +157,11 @@ export function buildSessionLog(
     level: result.level,
     isBossRound: result.isBossRound,
     hintsUsed: result.hintsUsed,
-    calibration,
+    pitches,
     engines: [...new Set(result.questions.map((q) => q.exerciseType).filter(Boolean))],
     questions: result.questions.map((q, i) => ({
       index: i,
-      prompt: q.question.prompt ?? q.question.displayText,
+      prompt: questionText(q.question),
       correctAnswer: q.correctAnswerLabel,
       userAnswer: q.userAnswerLabel,
       isCorrect: q.isCorrect,

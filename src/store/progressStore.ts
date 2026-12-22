@@ -2,14 +2,16 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CognitiveDomain, Difficulty, ExerciseType, SessionResult } from '../types';
-import { getAdaptiveDifficulty } from '../utils/difficultyEngine';
+import { DIFFICULTY_ORDER, getAdaptiveDifficulty } from '../utils/difficultyEngine';
 import { getEngine } from '../utils/engines';
 import { getProgression } from '../utils/engines/progressions';
 import { currentFactStats, masteredCount } from '../utils/factMastery';
 import { getLevelFromXP } from '../constants/levels';
 import type { AchievementId, UnlockedAchievement } from '../constants/achievements';
 import { ExerciseLevelState, migrateProgressStore } from './progressMigration';
-import { todayStr, yesterdayStr } from './progress/dates';
+import { todayStr, yesterdayStr } from '../utils/dates';
+import { OwnShare, SessionPart, ownShareOf, splitByExercise } from '../utils/sessionCredit';
+import { DomainStats, aggregateBrainScore, creditDomain, emptyDomainStat, initDomains } from './progress/domains';
 import { applyStreakBonus, nextStreakAfterActivity, resolveStreakBreak, applyRestDay } from './progress/streaks';
 import { evaluateAchievements } from './progress/achievements';
 import { evaluateLevelUnlock } from './progress/levelUnlocks';
@@ -18,6 +20,7 @@ import { track } from '../services/analytics';
 
 export type { ExerciseLevelState } from './progressMigration';
 export { migrateProgressStore } from './progressMigration';
+export type { DomainStat } from './progress/domains';
 
 // Re-exported for backwards compatibility: the catalogs live in pure modules
 // (src/constants/levels.ts, src/constants/achievements.ts) with no React
@@ -55,6 +58,18 @@ export interface SessionRecord {
    * assumption for those rather than dropping them.
    */
   totalDurationMs?: number;
+  /**
+   * What each exercise contributed, set only when the session spanned several
+   * domains (the Daily Marathon). `exerciseType` and `domain` above are then
+   * just its label; see utils/sessionCredit for reading these.
+   */
+  parts?: SessionPart[];
+  /**
+   * In a Mix, how the launched exercise's own questions went: what counts
+   * toward `level`. Absent on a Mix recorded before 22 December 2026, which
+   * still counts as a whole.
+   */
+  ownShare?: OwnShare;
 }
 
 // ─── Per-exercise-type level state ───────────────────────────────────────────
@@ -124,51 +139,6 @@ export function mergeLevelBest(prev: LevelBest | undefined, result: SessionResul
   };
 }
 
-// ─── Per-domain cognitive stats ──────────────────────────────────────────────
-
-export interface DomainStat {
-  score: number;                  // 0–100 rolling EMA of accuracy in this domain
-  sessions: number;               // sessions completed in this domain
-  bestAccuracy: number;           // 0–1
-  lastPlayed: string | null;      // YYYY-MM-DD
-  adaptiveDifficulty: Difficulty; // per-domain recommended difficulty
-}
-
-export const COGNITIVE_DOMAINS: CognitiveDomain[] = [
-  'speed',
-  'memory',
-  'attention',
-  'reasoning',
-  'language',
-];
-
-function emptyDomainStat(): DomainStat {
-  return { score: 50, sessions: 0, bestAccuracy: 0, lastPlayed: null, adaptiveDifficulty: 'beginner' };
-}
-
-function initDomains(): Record<CognitiveDomain, DomainStat> {
-  return COGNITIVE_DOMAINS.reduce((acc, d) => {
-    acc[d] = emptyDomainStat();
-    return acc;
-  }, {} as Record<CognitiveDomain, DomainStat>);
-}
-
-/**
- * Aggregate brain score = mean of scores across "active" domains, those that
- * have been played OR calibrated via the baseline test.
- */
-function aggregateBrainScore(
-  domains: Record<CognitiveDomain, DomainStat>,
-  baselineScores: Partial<Record<CognitiveDomain, number>> = {}
-): number {
-  const active = COGNITIVE_DOMAINS
-    .map((d) => ({ stat: domains[d], baselined: baselineScores[d] != null }))
-    .filter(({ stat, baselined }) => stat && (stat.sessions > 0 || baselined))
-    .map(({ stat }) => stat);
-  if (active.length === 0) return 50;
-  return Math.round(active.reduce((sum, s) => sum + s.score, 0) / active.length);
-}
-
 // ─── Cloud sync snapshot ──────────────────────────────────────────────────────
 
 /** The persisted/syncable slice of progress (no transient fields, no actions). */
@@ -185,7 +155,7 @@ export interface ProgressSnapshot {
   xpEarnedToday: number;
   xpEarnedTodayDate: string | null;
   sessionHistory: SessionRecord[];
-  domains: Record<CognitiveDomain, DomainStat>;
+  domains: DomainStats;
   /** Per-exercise-type level state; only populated for types with a progression. */
   exerciseLevels: Partial<Record<ExerciseType, ExerciseLevelState>>;
   /**
@@ -214,39 +184,7 @@ export interface ProgressSnapshot {
 
 // ─── Store interface ──────────────────────────────────────────────────────────
 
-interface ProgressState {
-  xp: number;
-  level: number;
-  brainScore: number;
-  streak: number;
-  recoveryShields: number;
-  lastActiveDate: string | null;
-  totalExercisesCompleted: number;
-  bestAccuracy: number;
-  fastestAvgResponseTimeMs: number;
-  xpEarnedToday: number;
-  xpEarnedTodayDate: string | null;
-  unlockedAchievements: UnlockedAchievement[];
-
-  sessionHistory: SessionRecord[];
-  domains: Record<CognitiveDomain, DomainStat>;
-  exerciseLevels: Partial<Record<ExerciseType, ExerciseLevelState>>;
-  /**
-   * Per-(exercise, level) best-ever record. Keyed by exercise type, then by
-   * level number (as a numeric key, stored as string in JSON). Enables the
-   * "beat your best" loop and the Candy-Crush-style ⭐ ⭐⭐ ⭐⭐⭐ shown on
-   * each level of the Train ladder.
-   */
-  bestPerLevel: Partial<Record<ExerciseType, Record<number, LevelBest>>>;
-  baselineCompleted: boolean;
-  baselineScores: Partial<Record<CognitiveDomain, number>>;
-  puzzleSolvedDate: string | null;
-  lastBenchmarkDate: string | null;
-  lastMarathonDate: string | null;
-  marathonStreak: number;
-  researchConsent: boolean;
-  updatedAt: number;
-
+interface ProgressState extends ProgressSnapshot {
   // Transient, cleared after ResultsScreen reads them
   pendingLevelUps: number;
   pendingAchievements: AchievementId[];
@@ -272,7 +210,8 @@ interface ProgressState {
     isFirstClear: boolean;
   } | null;
 
-  recordExercise: (result: SessionResult) => void;
+  /** Record a finished session. Returns the XP awarded, streak bonus included. */
+  recordExercise: (result: SessionResult) => number;
   checkAndUpdateStreak: () => void;
   /**
    * Proactively spend a banked shield to cover today. Returns true if a rest
@@ -295,77 +234,74 @@ interface ProgressState {
   reset: () => void;
 }
 
-/** A clean-slate set of progress data (no actions), used at init and on reset. */
-function freshProgressState() {
+/** A clean slate: what a new player starts with, and what a reset returns to. */
+function freshSnapshot(): ProgressSnapshot {
   return {
     xp: 0,
     level: 1,
     brainScore: 50,
     streak: 0,
     recoveryShields: 0,
-    lastActiveDate: null as string | null,
+    lastActiveDate: null,
     totalExercisesCompleted: 0,
     bestAccuracy: 0,
     fastestAvgResponseTimeMs: 0,
     xpEarnedToday: 0,
-    xpEarnedTodayDate: null as string | null,
-    unlockedAchievements: [] as UnlockedAchievement[],
-    sessionHistory: [] as SessionRecord[],
+    xpEarnedTodayDate: null,
+    sessionHistory: [],
     domains: initDomains(),
-    exerciseLevels: {} as Partial<Record<ExerciseType, ExerciseLevelState>>,
-    bestPerLevel: {} as Partial<Record<ExerciseType, Record<number, LevelBest>>>,
+    exerciseLevels: {},
+    bestPerLevel: {},
+    unlockedAchievements: [],
     baselineCompleted: false,
-    baselineScores: {} as Partial<Record<CognitiveDomain, number>>,
-    puzzleSolvedDate: null as string | null,
-    lastBenchmarkDate: null as string | null,
-    lastMarathonDate: null as string | null,
+    baselineScores: {},
+    puzzleSolvedDate: null,
+    lastBenchmarkDate: null,
+    lastMarathonDate: null,
     marathonStreak: 0,
     researchConsent: false,
     updatedAt: 0,
-    pendingLevelUps: 0,
-    pendingAchievements: [] as AchievementId[],
-    pendingDifficultyChange: null as { from: Difficulty; to: Difficulty } | null,
-    pendingExerciseUnlocks: [] as PendingExerciseUnlock[],
-    pendingBestDelta: null as ProgressState['pendingBestDelta'],
   };
 }
 
+const NOTHING_PENDING = {
+  pendingLevelUps: 0,
+  pendingAchievements: [],
+  pendingDifficultyChange: null,
+  pendingExerciseUnlocks: [],
+  pendingBestDelta: null,
+} satisfies Partial<ProgressState>;
+
+/**
+ * Every field that is saved and synced, read off `freshSnapshot` so there is
+ * one list. The compiler makes that function name each field; a second,
+ * hand-kept list here is how a new field ends up saved but never restored.
+ */
+const SNAPSHOT_FIELDS = Object.keys(freshSnapshot()) as (keyof ProgressSnapshot)[];
+
+/** The snapshot fields `source` actually has a value for. */
+function pickSnapshot(source: Partial<ProgressSnapshot>): Partial<ProgressSnapshot> {
+  return Object.fromEntries(
+    SNAPSHOT_FIELDS.filter((f) => source[f] !== undefined).map((f) => [f, source[f]]),
+  );
+}
+
 /** Extract the syncable snapshot from full store state. */
-export function getProgressSnapshot(s: ProgressState): ProgressSnapshot {
-  return {
-    xp: s.xp,
-    level: s.level,
-    brainScore: s.brainScore,
-    streak: s.streak,
-    recoveryShields: s.recoveryShields,
-    lastActiveDate: s.lastActiveDate,
-    totalExercisesCompleted: s.totalExercisesCompleted,
-    bestAccuracy: s.bestAccuracy,
-    fastestAvgResponseTimeMs: s.fastestAvgResponseTimeMs,
-    xpEarnedToday: s.xpEarnedToday,
-    xpEarnedTodayDate: s.xpEarnedTodayDate,
-    sessionHistory: s.sessionHistory,
-    domains: s.domains,
-    exerciseLevels: s.exerciseLevels,
-    bestPerLevel: s.bestPerLevel,
-    unlockedAchievements: s.unlockedAchievements,
-    baselineCompleted: s.baselineCompleted,
-    baselineScores: s.baselineScores,
-    puzzleSolvedDate: s.puzzleSolvedDate,
-    lastBenchmarkDate: s.lastBenchmarkDate,
-    lastMarathonDate: s.lastMarathonDate,
-    marathonStreak: s.marathonStreak,
-    researchConsent: s.researchConsent,
-    updatedAt: s.updatedAt,
-  };
+export function getProgressSnapshot(s: ProgressSnapshot): ProgressSnapshot {
+  return pickSnapshot(s) as ProgressSnapshot;
 }
 
 export const useProgressStore = create<ProgressState>()(
   persist(
     (set, get) => ({
-      ...freshProgressState(),
+      ...freshSnapshot(),
+      ...NOTHING_PENDING,
 
       recordExercise: (result: SessionResult) => {
+        // Settle any missed days first, so a banked shield is spent on them.
+        // Doing that only when Home mounts isn't enough: a phone can keep the
+        // app suspended for days and hand it back on the same screen.
+        get().checkAndUpdateStreak();
         const state = get();
         const today = todayStr();
         const yesterday = yesterdayStr();
@@ -402,6 +338,8 @@ export const useProgressStore = create<ProgressState>()(
             : Math.min(state.fastestAvgResponseTimeMs, result.avgResponseTimeMs);
 
         // ── Session history ──────────────────────────────────────────────────────
+        const parts = splitByExercise(result.questions);
+        const ownShare = ownShareOf(result);
         const newRecord: SessionRecord = {
           date: today,
           exerciseType: result.exerciseType,
@@ -416,40 +354,36 @@ export const useProgressStore = create<ProgressState>()(
           hintsUsed: result.hintsUsed,
           isBossRound: result.isBossRound,
           totalDurationMs: result.totalDurationMs,
+          parts,
+          ownShare,
         };
         const newHistory = [...state.sessionHistory, newRecord].slice(-200);
 
         // ── Per-domain update ────────────────────────────────────────────────────
-        const prevDomain = state.domains[domain] ?? emptyDomainStat();
-        const newDomainScore = Math.min(
-          100,
-          Math.round(prevDomain.score * 0.65 + result.accuracy * 100 * 0.35)
-        );
-        const domainHistory = newHistory.filter((r) => r.domain === domain);
-        const newDomainAdaptive = getAdaptiveDifficulty(domainHistory, prevDomain.adaptiveDifficulty);
-        const newDomains: Record<CognitiveDomain, DomainStat> = {
-          ...state.domains,
-          [domain]: {
-            score: newDomainScore,
-            sessions: prevDomain.sessions + 1,
-            bestAccuracy: Math.max(prevDomain.bestAccuracy, result.accuracy),
-            lastPlayed: today,
-            adaptiveDifficulty: newDomainAdaptive,
-          },
-        };
-        const newBrainScore = aggregateBrainScore(newDomains, state.baselineScores);
+        const newDomains: DomainStats = { ...state.domains };
+        (parts ?? [{ domain, accuracy: result.accuracy, questions: null }]).forEach((credit) => {
+          newDomains[credit.domain] = creditDomain(state.domains[credit.domain], credit, today);
+        });
 
-        const newDifficultyChange: { from: Difficulty; to: Difficulty } | null =
-          newDomainAdaptive !== prevDomain.adaptiveDifficulty
-            ? { from: prevDomain.adaptiveDifficulty, to: newDomainAdaptive }
-            : null;
+        // A handful of questions per domain is too thin to promote anyone on,
+        // so a Marathon leaves the recommended difficulties where they were.
+        let newDifficultyChange: { from: Difficulty; to: Difficulty } | null = null;
+        if (!parts) {
+          const from = (state.domains[domain] ?? emptyDomainStat()).adaptiveDifficulty;
+          const domainHistory = newHistory.filter((r) => r.domain === domain && !r.parts);
+          const to = getAdaptiveDifficulty(domainHistory, from);
+          newDomains[domain].adaptiveDifficulty = to;
+          if (to !== from) newDifficultyChange = { from, to };
+        }
+        const newBrainScore = aggregateBrainScore(newDomains, state.baselineScores);
 
         // ── Level unlock evaluation ──────────────────────────────────────────────
         // Skipped (no-op) for exercise types that don't have a progression
-        // registered, keeps current behaviour for unmigrated exercises.
+        // registered, keeps current behaviour for unmigrated exercises. Also
+        // for a Marathon, which isn't a session on any one exercise's ladder.
         let newExerciseLevels = state.exerciseLevels;
         let newExerciseUnlocks = state.pendingExerciseUnlocks;
-        const progression = getProgression(result.exerciseType);
+        const progression = parts ? undefined : getProgression(result.exerciseType);
         if (progression) {
           const historyForType = newHistory.filter((r) => r.exerciseType === result.exerciseType);
           const { levelState, newUnlock } = evaluateLevelUnlock({
@@ -473,8 +407,10 @@ export const useProgressStore = create<ProgressState>()(
         }
 
         // ── Per-level best (Candy-Crush-style star system) ─────────────────────
-        const { bestPerLevel: newBestPerLevel, delta: newBestDelta } =
-          applyLevelBest(state.bestPerLevel, result);
+        // Not for a Mix: only some of its score was earned at this level.
+        const { bestPerLevel: newBestPerLevel, delta: newBestDelta } = ownShare
+          ? { bestPerLevel: state.bestPerLevel, delta: null }
+          : applyLevelBest(state.bestPerLevel, result);
 
         // ── Achievements ───────────────────────────────────────────────────────
         const alreadyUnlocked = new Set(state.unlockedAchievements.map((a) => a.id));
@@ -534,14 +470,12 @@ export const useProgressStore = create<ProgressState>()(
           durationMs: result.totalDurationMs,
         });
         if (newDifficultyChange) {
-          // Same order source-of-truth as difficultyEngine's DIFFICULTY_ORDER.
-          const ORDER: readonly Difficulty[] = ['beginner', 'easy', 'medium', 'hard'];
-          const isPromotion =
-            ORDER.indexOf(newDomainAdaptive) > ORDER.indexOf(prevDomain.adaptiveDifficulty);
+          const { from, to } = newDifficultyChange;
+          const isPromotion = DIFFICULTY_ORDER.indexOf(to) > DIFFICULTY_ORDER.indexOf(from);
           track({
             type: isPromotion ? 'difficulty_promoted' : 'difficulty_demoted',
-            from: prevDomain.adaptiveDifficulty,
-            to: newDomainAdaptive,
+            from,
+            to,
             domain,
           });
         }
@@ -559,6 +493,7 @@ export const useProgressStore = create<ProgressState>()(
         if (newStreak > state.streak) {
           track({ type: 'streak_extended', streak: newStreak });
         }
+        return bonusXP;
       },
 
       takeRestDay: () => {
@@ -586,7 +521,10 @@ export const useProgressStore = create<ProgressState>()(
           yesterday: yesterdayStr(),
         });
         if (patch) {
-          set({ ...patch, updatedAt: Date.now() });
+          // Not a change the player made, so `updatedAt` stays put. Bumping it
+          // made a device that had sat idle for days look like the newest copy
+          // the moment it was opened, and sync then overwrote the real one.
+          set(patch);
           track({
             type: 'streak_broken',
             previousStreak: state.streak,
@@ -595,39 +533,14 @@ export const useProgressStore = create<ProgressState>()(
         }
       },
 
-      clearPending: () => set({
-        pendingLevelUps: 0,
-        pendingAchievements: [],
-        pendingDifficultyChange: null,
-        pendingExerciseUnlocks: [],
-        pendingBestDelta: null,
-      }),
+      clearPending: () => set(NOTHING_PENDING),
 
       hydrateFromCloud: (snapshot) => set({
-        xp: snapshot.xp,
-        level: snapshot.level,
-        brainScore: snapshot.brainScore,
-        streak: snapshot.streak,
-        recoveryShields: snapshot.recoveryShields,
-        lastActiveDate: snapshot.lastActiveDate,
-        totalExercisesCompleted: snapshot.totalExercisesCompleted,
-        bestAccuracy: snapshot.bestAccuracy,
-        fastestAvgResponseTimeMs: snapshot.fastestAvgResponseTimeMs,
-        xpEarnedToday: snapshot.xpEarnedToday,
-        xpEarnedTodayDate: snapshot.xpEarnedTodayDate,
-        sessionHistory: snapshot.sessionHistory ?? [],
+        // Defaults first: a document written before a field existed lacks it.
+        ...freshSnapshot(),
+        ...pickSnapshot(snapshot),
         // Merge over a full domain set so every domain key always exists.
         domains: { ...initDomains(), ...(snapshot.domains ?? {}) },
-        exerciseLevels: snapshot.exerciseLevels ?? {},
-        bestPerLevel: snapshot.bestPerLevel ?? {},
-        unlockedAchievements: snapshot.unlockedAchievements ?? [],
-        baselineCompleted: snapshot.baselineCompleted ?? false,
-        baselineScores: snapshot.baselineScores ?? {},
-        puzzleSolvedDate: snapshot.puzzleSolvedDate ?? null,
-        lastBenchmarkDate: snapshot.lastBenchmarkDate ?? null,
-        lastMarathonDate: snapshot.lastMarathonDate ?? null,
-        marathonStreak: snapshot.marathonStreak ?? 0,
-        researchConsent: snapshot.researchConsent ?? false,
         updatedAt: snapshot.updatedAt ?? Date.now(),
       }),
 
@@ -667,7 +580,7 @@ export const useProgressStore = create<ProgressState>()(
         };
       }),
 
-      reset: () => set(freshProgressState()),
+      reset: () => set({ ...freshSnapshot(), ...NOTHING_PENDING }),
 
       solveDailyPuzzle: (amount) => set((state) => {
         const today = todayStr();

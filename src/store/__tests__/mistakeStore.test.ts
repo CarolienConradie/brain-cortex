@@ -1,8 +1,8 @@
 import { useMistakeStore, MistakeEntry } from '../mistakeStore';
 
-const base = {
-  exerciseType: 'analogies' as const,
-  difficulty: 'medium' as const,
+const base: Omit<MistakeEntry, 'prompt' | 'consecutiveCorrect' | 'lastSeen'> = {
+  exerciseType: 'analogies',
+  difficulty: 'medium',
   displayText: 'cat is to kitten as dog is to …',
   correctAnswer: 'puppy',
   userAnswer: 'bone',
@@ -39,11 +39,20 @@ describe('mistakeStore', () => {
     expect(entries()).toHaveLength(2);
   });
 
+  it('keeps every question that shares an instruction', () => {
+    // Every times-table fact is asked as "What is". Keyed on that alone, each
+    // new miss overwrote the one before it.
+    record('What is', { exerciseType: 'times-tables', displayText: '7 × 8' });
+    record('What is', { exerciseType: 'times-tables', displayText: '6 × 9' });
+    expect(entries().map((m) => m.displayText)).toEqual(['7 × 8', '6 × 9']);
+
+    useMistakeStore.getState().recordReview(entries()[0], true);
+    expect(entries().map((m) => m.consecutiveCorrect)).toEqual([1, 0]);
+  });
+
   it('graduates a question after three correct reviews', () => {
-    // This path existed from the start but was never called from anywhere in
-    // the app, mistakes were recorded and then never surfaced again.
     record('cat→kitten');
-    const review = () => useMistakeStore.getState().recordCorrectReview('analogies', 'cat→kitten');
+    const review = () => useMistakeStore.getState().recordReview(find('cat→kitten')!, true);
 
     review();
     expect(find('cat→kitten')!.consecutiveCorrect).toBe(1);
@@ -55,15 +64,22 @@ describe('mistakeStore', () => {
 
   it('sends a graduating question back to the start if it is missed again', () => {
     record('cat→kitten');
-    useMistakeStore.getState().recordCorrectReview('analogies', 'cat→kitten');
-    useMistakeStore.getState().recordCorrectReview('analogies', 'cat→kitten');
+    useMistakeStore.getState().recordReview(find('cat→kitten')!, true);
+    useMistakeStore.getState().recordReview(find('cat→kitten')!, true);
     record('cat→kitten');
     expect(find('cat→kitten')!.consecutiveCorrect).toBe(0);
   });
 
+  it('wants the three in a row: a missed review starts the count over', () => {
+    record('cat→kitten');
+    [true, true, false, true].forEach((knewIt) =>
+      useMistakeStore.getState().recordReview(find('cat→kitten')!, knewIt));
+    expect(find('cat→kitten')!.consecutiveCorrect).toBe(1);
+  });
+
   it('ignores a review for a question it has no record of', () => {
     expect(() =>
-      useMistakeStore.getState().recordCorrectReview('analogies', 'never seen'),
+      useMistakeStore.getState().recordReview({ ...base, prompt: 'never seen' }, true),
     ).not.toThrow();
     expect(entries()).toHaveLength(0);
   });

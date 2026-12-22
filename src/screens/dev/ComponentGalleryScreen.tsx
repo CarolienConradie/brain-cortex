@@ -23,6 +23,7 @@ import { UfovStage, UfovStimulus } from '../exercises/interactions/UfovDisplay';
 import { buildWeeklyProgress, WeekPoint } from '../../utils/progressChart';
 import { RustySkill } from '../../utils/rustySkills';
 import { buildMasterySummary } from '../../utils/masterySummary';
+import { toYMD } from '../../utils/dates';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -35,7 +36,7 @@ function makeMockHistory(): SessionRecord[] {
     if (Math.random() < 0.4) continue; // leave gaps
     const d = new Date(today);
     d.setDate(today.getDate() - i);
-    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const date = toYMD(d);
     const reps = 1 + Math.floor(Math.random() * 3);
     for (let k = 0; k < reps; k++) {
       out.push({
@@ -61,7 +62,7 @@ function makeMockProgressChart(): WeekPoint[] {
     if (Math.random() < 0.35) continue;
     const d = new Date(today);
     d.setDate(today.getDate() - i);
-    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const date = toYMD(d);
     sessions.push({ date, accuracy: 0.7 + Math.random() * 0.25, exerciseType: 'multiplication', level: Math.min(6, 1 + Math.floor(i / 10)) });
   }
   return buildWeeklyProgress(sessions);

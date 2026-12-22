@@ -1,5 +1,6 @@
 import { CognitiveDomain, Difficulty, ExerciseType } from '../types';
 import { AssignedExercise } from '../types/workout';
+import { DIFFICULTY_ORDER } from './difficultyEngine';
 import { getAvailableEngines, ExerciseEngine } from './engines';
 import { getProgression } from './engines/progressions';
 import { levelToLegacyDifficulty } from './engines/levelSpec';
@@ -8,7 +9,6 @@ import type { ExerciseLevelState } from '../store/progressMigration';
 
 const DURATION_BY_DIFFICULTY: Record<Difficulty, number> = { beginner: 1, easy: 2, medium: 3, hard: 4 };
 const XP_BY_DIFFICULTY: Record<Difficulty, number> = { beginner: 20, easy: 30, medium: 50, hard: 80 };
-const DIFF_ORDER: Difficulty[] = ['beginner', 'easy', 'medium', 'hard'];
 
 // ─── Seeded LCG RNG ───────────────────────────────────────────────────────────
 
@@ -30,7 +30,7 @@ function pick<T>(arr: T[], rng: () => number): T {
 }
 
 function stepDown(d: Difficulty): Difficulty {
-  return DIFF_ORDER[Math.max(0, DIFF_ORDER.indexOf(d) - 1)];
+  return DIFFICULTY_ORDER[Math.max(0, DIFFICULTY_ORDER.indexOf(d) - 1)];
 }
 
 /**
@@ -202,13 +202,5 @@ export function planWorkout(params: PlanParams): AssignedExercise[] {
       completed: false,
     };
   });
-}
-
-export function getTodayDateStr(): string {
-  const d = new Date();
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
 }
 

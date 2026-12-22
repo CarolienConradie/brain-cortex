@@ -55,7 +55,7 @@ import { buildWeeklyProgress } from '../utils/progressChart';
 import { getEngine } from '../utils/engines';
 import { useEntranceAnimation } from '../utils/animations';
 import { IS_DEMO_BUILD } from '../config/appMode';
-import { todayStr } from '../store/progress/dates';
+import { todayStr } from '../utils/dates';
 import {
   THEME_PREFERENCE_KEY,
   ThemePreference,

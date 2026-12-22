@@ -34,15 +34,24 @@ export default function QuitModal({ visible, onKeepGoing, onQuit }: Props) {
   }, [visible]);
 
   return (
-    <Modal visible={visible} transparent animationType="none" statusBarTranslucent>
-      <TouchableWithoutFeedback onPress={onKeepGoing}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="none"
+      statusBarTranslucent
+      onRequestClose={onKeepGoing}
+    >
+      {/* Not accessible themselves: iOS would read the dialog as one item, and
+          VoiceOver couldn't reach the buttons inside. */}
+      <TouchableWithoutFeedback onPress={onKeepGoing} accessible={false}>
         <View style={styles.overlay}>
-          <TouchableWithoutFeedback>
+          <TouchableWithoutFeedback accessible={false}>
             <Animated.View
               style={[
                 styles.dialog,
                 { opacity: opacityAnim, transform: [{ scale: scaleAnim }] },
               ]}
+              accessibilityRole="alert"
             >
               <Text style={styles.emoji}>🧠</Text>
               <Text style={styles.title}>Leave exercise?</Text>

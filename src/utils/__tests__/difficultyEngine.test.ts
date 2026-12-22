@@ -1,4 +1,4 @@
-import { assessDifficulty, getAdaptiveDifficulty, stepWithinSession, wilsonLowerBound } from '../difficultyEngine';
+import { assessDifficulty, getAdaptiveDifficulty, wilsonLowerBound } from '../difficultyEngine';
 import type { SessionRecord } from '../../store/progressStore';
 import type { CognitiveDomain, Difficulty } from '../../types';
 
@@ -162,29 +162,5 @@ describe('per-engine par time', () => {
       withoutLevelAssess.metrics.avgSpeedRatio,
       2,
     );
-  });
-});
-
-describe('stepWithinSession', () => {
-  it('holds until there are at least 3 recent answers', () => {
-    expect(stepWithinSession('easy', [true, true])).toBe('easy');
-  });
-
-  it('steps up after 3/3 correct', () => {
-    expect(stepWithinSession('easy', [true, true, true])).toBe('medium');
-    expect(stepWithinSession('beginner', [true, true, true])).toBe('easy');
-  });
-
-  it('steps down after ≤1/3 correct', () => {
-    expect(stepWithinSession('medium', [false, false, true])).toBe('easy');
-  });
-
-  it('holds on a mixed window (2/3)', () => {
-    expect(stepWithinSession('medium', [true, true, false])).toBe('medium');
-  });
-
-  it('cannot step past the ends of the ladder', () => {
-    expect(stepWithinSession('hard', [true, true, true])).toBe('hard');
-    expect(stepWithinSession('beginner', [false, false, false])).toBe('beginner');
   });
 });

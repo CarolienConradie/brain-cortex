@@ -1,39 +1,19 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { SessionResult, ExerciseType, ExerciseQuestion } from '../types';
+import { SessionResult } from '../types';
 import { DailyWorkout, AssignedExercise } from '../types/workout';
-import { planWorkout, getTodayDateStr, PlanParams } from '../utils/workoutScheduler';
-import { getEnginesForDomain, getEngine } from '../utils/engines';
+import { planWorkout, PlanParams } from '../utils/workoutScheduler';
+import { todayStr } from '../utils/dates';
 
 /** One balanced daily set, one exercise per cognitive domain. */
 export const DAILY_WORKOUT_COUNT = 5;
-
-/** Puzzle of the Day configuration, a timed, multi-step bonus challenge. */
-export const PUZZLE_QUESTION_COUNT = 4;
-
-/** One sub-puzzle inside the daily challenge. */
-export interface PuzzleStep {
-  exerciseType: ExerciseType;
-  question: ExerciseQuestion;
-}
-
-/**
- * A standalone, timed reasoning challenge refreshed once per day, worth bonus
- * XP. Several harder reasoning steps the player races a clock to solve.
- */
-export interface DailyPuzzle {
-  date: string;
-  steps: PuzzleStep[];
-}
 
 type TodaysWorkoutParams = Omit<PlanParams, 'dateStr'>;
 
 interface WorkoutState {
   workouts: Record<string, DailyWorkout>;
-  dailyPuzzle: DailyPuzzle | null;
   getTodaysWorkout: (params: TodaysWorkoutParams) => DailyWorkout;
-  ensureDailyPuzzle: () => DailyPuzzle;
   markExerciseComplete: (date: string, exerciseId: string, result: SessionResult) => void;
   /** Clear all workout data (e.g. on sign-out). */
   reset: () => void;
@@ -43,32 +23,11 @@ export const useWorkoutStore = create<WorkoutState>()(
   persist(
     (set, get) => ({
       workouts: {},
-      dailyPuzzle: null,
 
-      reset: () => set({ workouts: {}, dailyPuzzle: null }),
-
-      ensureDailyPuzzle: () => {
-        const date = getTodayDateStr();
-        const existing = get().dailyPuzzle;
-        // Regenerate for a new day, or if an older single-question puzzle is cached.
-        if (existing && existing.date === date && Array.isArray(existing.steps)) return existing;
-
-        // A timed challenge of several harder reasoning steps, mixing the
-        // reasoning games so each step feels different.
-        const engines = getEnginesForDomain('reasoning');
-        const pool = engines.length > 0 ? engines : [getEngine('pattern')];
-        const steps: PuzzleStep[] = [];
-        for (let i = 0; i < PUZZLE_QUESTION_COUNT; i++) {
-          const engine = pool[i % pool.length];
-          steps.push({ exerciseType: engine.meta.type, question: engine.generateOne('hard') });
-        }
-        const puzzle: DailyPuzzle = { date, steps };
-        set({ dailyPuzzle: puzzle });
-        return puzzle;
-      },
+      reset: () => set({ workouts: {} }),
 
       getTodaysWorkout: (params) => {
-        const date = getTodayDateStr();
+        const date = todayStr();
         const existing = get().workouts[date];
         const anyCompleted = existing?.exercises.some((e) => e.completed) ?? false;
 

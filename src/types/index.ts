@@ -11,31 +11,14 @@ export type RootStackParamList = {
   BrainHealth: undefined;
   Mistakes: undefined;
   ExerciseGame: {
-    difficulty: Difficulty;
-    exerciseType: ExerciseType;
-    workoutDate?: string;
-    workoutExerciseId?: string;
-    source?: ExerciseSource;
-    /** When true, rotate through the domain's games instead of one type. */
-    mix?: boolean;
-    /** Level the player picked, when the exercise has a registered progression. */
-    level?: number;
-    /**
-     * Daily Skill Marathon mode, rotates through ALL five anchor exercises
-     * (one from each domain), each at *its own* current level. Overrides `mix`.
-     * Player-facing title becomes "Daily Marathon".
-     */
-    marathon?: boolean;
-    /**
-     * Per-engine current level, used only in marathon mode. When missing,
-     * each engine falls back to level 1.
-     */
-    marathonLevels?: Partial<Record<ExerciseType, number>>;
+    session: SessionSpec;
+    /** The slot in the day's plan this fills, when it was started from one. */
+    assigned?: AssignedSlot;
   };
   Results: {
     sessionResult: SessionResult;
+    /** The day's plan it was played from, to offer the next exercise in it. */
     workoutDate?: string;
-    workoutExerciseId?: string;
     /** True when re-viewing a past result (no recording, no "next exercise"). */
     review?: boolean;
   };
@@ -95,6 +78,17 @@ export type ExerciseType =
 /** Cognitive domains the app trains. */
 export type CognitiveDomain = 'speed' | 'memory' | 'attention' | 'reasoning' | 'language';
 
+/** What to play: one of the three kinds of session. See GLOSSARY.md. */
+export type SessionSpec =
+  | { kind: 'level' | 'mix'; exerciseType: ExerciseType; level: number }
+  | { kind: 'marathon' };
+
+/** One exercise in one day's plan. */
+export interface AssignedSlot {
+  date: string;
+  exerciseId: string;
+}
+
 /** Where a session was launched from (for analytics). */
 export type ExerciseSource = 'workout' | 'train' | 'coach' | 'puzzle' | 'baseline' | 'benchmark' | 'marathon';
 
@@ -148,7 +142,8 @@ export interface QuestionResult {
    * every question to the session type silently mislabels most of them.
    */
   exerciseType: ExerciseType;
-  /** Display string of the user's answer; null if unanswered. */
+  /** Display string of the user's answer. Null only on results saved back when
+   *  questions could time out. */
   userAnswerLabel: string | null;
   /** Display string of the correct answer. */
   correctAnswerLabel: string;
@@ -158,8 +153,10 @@ export interface QuestionResult {
   pointsEarned: number;
   /** Reference "par" time used to scale speed points, not a limit. */
   parTimeMs: number;
-  /** The live (CAT) difficulty this question was generated at. */
+  /** The tier of the level this question was asked at. */
   difficulty: Difficulty;
+  /** True when the player asked to see its hint. */
+  hintUsed?: boolean;
 }
 
 export interface SessionResult {

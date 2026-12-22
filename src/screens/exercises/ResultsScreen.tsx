@@ -16,6 +16,8 @@ import { RootStackParamList } from '../../types';
 import { Colors, RARITY_COLORS, FontSize, FontWeight, Spacing, Radius, Shadow } from '../../constants/theme';
 import { gradeSession } from '../../utils/scoringEngine';
 import { getEngine } from '../../utils/engines';
+import { ownShareOf, splitByExercise } from '../../utils/sessionCredit';
+import { assignedLaunch } from './launchParams';
 import { useWorkoutStore } from '../../store/workoutStore';
 import {
   useProgressStore,
@@ -155,20 +157,23 @@ export default function ResultsScreen({ navigation, route }: Props) {
     level,
     isBossRound,
   } = sessionResult;
-  const engine = getEngine(exerciseType);
   // The session's level label (e.g. "Apprentice") is the user-facing tier.
   // The legacy `difficulty` enum stays available for the internal scoring/grade
   // helpers but is never shown in the UI.
   const progression = getProgression(exerciseType);
   const levelSpec = progression && level != null ? getLevel(progression, level) : undefined;
   const getCalibration = useCalibrationStore((s) => s.get);
-  const tierLabel = isBossRound
-    ? 'Boss Round'
+  // A Marathon is filed under one exercise but played across all five domains,
+  // so it goes by its own name.
+  const isMarathon = useMemo(() => splitByExercise(questions) != null, [questions]);
+  const title = isMarathon ? 'Daily Marathon' : getEngine(exerciseType).meta.title;
+  const badge = isBossRound
+    ? `👑 Boss Round · ${title}`
     : levelSpec
-      ? `Lv ${level} · ${levelSpec.label}`
-      : engine.meta.title;
+      ? `Lv ${level} · ${levelSpec.label} · ${title}`
+      : title;
 
-  // Read gamification outcomes that were set by recordExercise in finishGame
+  // Read gamification outcomes that were set when the session was recorded
   const {
     pendingLevelUps,
     pendingAchievements,
@@ -238,11 +243,14 @@ export default function ResultsScreen({ navigation, route }: Props) {
     [questions],
   );
 
-  const challenge = describeChallenge(accuracy, {
-    sessionsAtLevel: level == null ? 0 : getCalibration(exerciseType, level).sessions,
-    atTopOfLadder:
-      progression != null && level != null && getLevel(progression, level + 1) == null,
-  });
+  // It talks about "this level", so a session without one has nothing to read,
+  // and a Mix goes by the questions that were asked at it.
+  const challenge = progression && level != null
+    ? describeChallenge(ownShareOf(sessionResult)?.accuracy ?? accuracy, {
+      sessionsAtLevel: getCalibration(exerciseType, level).sessions,
+      atTopOfLadder: getLevel(progression, level + 1) == null,
+    })
+    : null;
   const gradeMeta = GRADE_META[grade];
   const correctCount = questions.filter((q) => q.isCorrect).length;
   const wrongQuestions = questions.filter((q) => !q.isCorrect);
@@ -273,17 +281,11 @@ export default function ResultsScreen({ navigation, route }: Props) {
   }, []);
 
   const handleNextExercise = () => {
-    if (!nextExercise) {
+    if (!workout || !nextExercise) {
       navigation.navigate('Main');
       return;
     }
-    navigation.replace('ExerciseGame', {
-      difficulty: nextExercise.difficulty,
-      exerciseType: nextExercise.exerciseType,
-      workoutDate,
-      workoutExerciseId: nextExercise.id,
-      mix: true,
-    });
+    navigation.replace('ExerciseGame', assignedLaunch(nextExercise, workout.date));
   };
 
   const handleBack = () => {
@@ -294,7 +296,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
   const handleShare = () => {
     Share.share({
       message:
-        `🧠 Brain Cortex: ${engine.meta.title}\n` +
+        `🧠 Brain Cortex: ${title}\n` +
         `Grade ${grade} · ${Math.round(accuracy * 100)}% accuracy · ${totalScore.toLocaleString()} pts`,
     }).catch(() => {});
   };
@@ -338,7 +340,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
         </View>
         <View style={[styles.difficultyBadge, { backgroundColor: isBossRound ? Colors.warningLight : Colors.primaryLight }]}>
           <Text style={[styles.difficultyText, { color: isBossRound ? Colors.warningText : Colors.primaryText }]}>
-            {isBossRound ? `👑 ${tierLabel} · ${engine.meta.title}` : `${tierLabel} · ${engine.meta.title}`}
+            {badge}
           </Text>
         </View>
       </Animated.View>
@@ -419,12 +421,14 @@ export default function ResultsScreen({ navigation, route }: Props) {
               Deliberately context-aware: a clean sweep is a good start on a
               new level and the goal at the top of a ladder, it only reads as
               "outgrown" in between. See utils/adaptiveDifficulty. */}
-          <View style={[styles.challengeRow, { backgroundColor: CHALLENGE_BG[challenge.band] }]}>
-            <Text style={[styles.challengeLabel, { color: CHALLENGE_FG[challenge.band] }]}>
-              {challenge.label}
-            </Text>
-            <Text style={styles.challengeDetail}>{challenge.detail}</Text>
-          </View>
+          {challenge && (
+            <View style={[styles.challengeRow, { backgroundColor: CHALLENGE_BG[challenge.band] }]}>
+              <Text style={[styles.challengeLabel, { color: CHALLENGE_FG[challenge.band] }]}>
+                {challenge.label}
+              </Text>
+              <Text style={styles.challengeDetail}>{challenge.detail}</Text>
+            </View>
+          )}
         </Card>
 
         {/* Wide Vision reports a threshold, not a score. Accuracy alone can't
@@ -454,7 +458,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
           <StatCard
             icon={isBossRound ? '👑' : '🎯'}
             label={levelSpec ? 'Level' : 'Mode'}
-            value={levelSpec ? `${level} · ${levelSpec.label}` : engine.meta.title}
+            value={levelSpec ? `${level} · ${levelSpec.label}` : isMarathon ? 'Marathon' : 'Practice'}
           />
         </View>
 
@@ -462,7 +466,7 @@ export default function ResultsScreen({ navigation, route }: Props) {
         <Text style={styles.breakdownTitle}>Question Breakdown</Text>
         <Card variant="default" padding="none" style={styles.breakdownCard}>
           {questions.map((result, i) => {
-            const label = result.question.prompt ?? result.question.displayText;
+            const label = result.question.displayText || result.question.prompt;
             return (
               <View
                 key={result.question.id}

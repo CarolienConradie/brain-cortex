@@ -21,3 +21,9 @@ export const DEMO_BANNER_TEXT = 'Demo: nothing here is saved to an account.';
 /** Shown wherever the app used to offer sign-up. */
 export const INVITE_ONLY_MESSAGE =
   'Brain Cortex is invite-only, so there is no sign-up. If you have been invited, sign in with that account.';
+
+/**
+ * The id demo data is filed under, here and in both builds' "Continue as demo".
+ * Never a real account's, so one signing in later doesn't inherit the demo's.
+ */
+export const DEMO_PLAYER_ID = 'demo-local';
